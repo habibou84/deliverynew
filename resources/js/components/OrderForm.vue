@@ -4,6 +4,35 @@
 
     <MerchantPicker v-if="!isMerchant" ref="pickerEl" v-model="form.merchant_id" :zones="zones" :errors="errors" @new-merchant="newMerchant = $event" />
 
+    <!-- Point de départ : le lieu habituel du marchand, modifiable ; obligatoire s'il n'en a pas de reconnu -->
+    <section v-if="home" id="pickup-field" :class="['card p-4 space-y-3', !homeUsable && !form.pickup_hub_id ? 'ring-2 ring-red-500' : '']">
+      <h3 class="font-semibold">Point de départ</h3>
+      <p v-if="form.pickup_hub_id" class="text-sm rounded bg-sky-50 text-sky-900 p-2">
+        🏬 Part de l'entrepôt {{ hubs.find((h) => h.id === form.pickup_hub_id)?.name }} (articles du stock) : pas de ramassage chez le marchand.
+      </p>
+      <template v-else>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label class="label" for="pzone">Commune / quartier de départ *</label>
+            <SearchSelect
+              id="pzone" v-model="form.pickup_zone_id" placeholder="Choisir le point de départ…" :allow-empty="false" :empty-value="null" search-placeholder="Commune, quartier…"
+              :options="pickupOptions" :input-class="['input', errors.pickup_zone_id ? 'ring-2 ring-red-500' : '']"
+            />
+            <p v-if="errors.pickup_zone_id" class="field-error">{{ errors.pickup_zone_id[0] }}</p>
+          </div>
+          <div>
+            <label class="label" for="paddress">Adresse et repère</label>
+            <input id="paddress" v-model="form.pickup_address" class="input" maxlength="500" placeholder="Ex. : boutique, face pharmacie">
+          </div>
+        </div>
+        <p v-if="homeUsable" class="text-sm text-slate-600">{{ isMerchant ? 'Votre lieu habituel' : 'Lieu habituel du marchand' }}. Modifiez-le si le colis part d'ailleurs cette fois.</p>
+        <p v-else class="text-sm text-red-700">{{ isMerchant ? 'Choisissez votre point de départ : il sera gardé pour vos prochaines courses.' : 'Ce marchand n\'a pas de lieu de ramassage reconnu : choisissez son point de départ, il sera gardé pour ses prochaines courses.' }}</p>
+        <label v-if="!isMerchant && homeUsable && pickupChanged" class="flex items-center gap-2 text-sm">
+          <input v-model="savePickup" type="checkbox"> Enregistrer comme lieu habituel de ce marchand
+        </label>
+      </template>
+    </section>
+
     <PasteMessage :merchant-id="merchantId" @parsed="applyParsed" />
 
     <section class="card p-4 space-y-3">
@@ -107,7 +136,7 @@
     </section>
 
     <details class="card p-4" :open="moreOpen" @toggle="moreOpen = $event.target.open">
-      <summary class="font-semibold cursor-pointer">Plus d'options <span class="text-sm font-normal text-slate-600">(second numéro, express, fragile, contenu, référence{{ products.length || hubs.length ? ', articles du stock' : '' }}, ramassage)</span></summary>
+      <summary class="font-semibold cursor-pointer">Plus d'options <span class="text-sm font-normal text-slate-600">(second numéro, express, fragile, contenu, référence{{ products.length || hubs.length ? ', articles du stock' : '' }})</span></summary>
       <div class="space-y-4 mt-3">
         <div class="grid sm:grid-cols-2 gap-3">
           <div>
@@ -156,20 +185,6 @@
           <p v-if="items.length" class="text-sm text-slate-600">Total des articles : <strong>{{ money(itemsTotal) }}</strong> (reporté dans le montant à encaisser, modifiable)</p>
         </div>
 
-        <div v-if="!form.pickup_hub_id" class="grid sm:grid-cols-2 gap-3 border-t pt-3">
-          <p class="sm:col-span-2 text-sm text-slate-600">Lieu de ramassage, s'il diffère de l'adresse habituelle du marchand :</p>
-          <div>
-            <label class="label" for="pzone">Zone de ramassage</label>
-            <SearchSelect
-              id="pzone" v-model="form.pickup_zone_id" placeholder="Adresse habituelle" :empty-value="null" search-placeholder="Commune, quartier…"
-              :options="zones.filter((z) => z.is_pickup !== false || z.id === form.pickup_zone_id).map((z) => ({ value: z.id, label: `${z.is_shipping ? '🚌 ' : ''}${z.full_name}`, search: z.name }))"
-            />
-          </div>
-          <div>
-            <label class="label" for="paddress">Adresse de ramassage</label>
-            <input id="paddress" v-model="form.pickup_address" class="input">
-          </div>
-        </div>
       </div>
     </details>
 
@@ -306,6 +321,37 @@ const itemsTotal = computed(() => items.value.reduce((sum, i) => sum + (i.quanti
 const merchantId = computed(() => (isMerchant.value ? auth.user.merchant_id : form.merchant_id))
 const hubZoneId = computed(() => hubs.value.find((h) => h.id === form.pickup_hub_id)?.zone_id)
 
+// Point de départ : lieu habituel du marchand choisi (ou du marchand connecté), reconnu s'il est encore une zone de
+// ramassage hors expédition ; sinon à choisir, et gardé comme lieu habituel
+const home = ref(null)
+const savePickup = ref(false)
+const pickupZoneList = computed(() => zones.value.filter((z) => z.is_pickup !== false && !z.is_shipping))
+const pickupOptions = computed(() => pickupZoneList.value.map((z) => ({ value: z.id, label: z.full_name, search: z.name })))
+const homeUsable = computed(() => !!home.value?.pickup_zone_id && pickupZoneList.value.some((z) => z.id === home.value.pickup_zone_id))
+const homeAddress = computed(() => joinAddress(home.value?.pickup_address, home.value?.pickup_landmark))
+const pickupChanged = computed(() => form.pickup_zone_id !== home.value?.pickup_zone_id || (form.pickup_address || '') !== homeAddress.value)
+
+function prefillPickup() {
+  savePickup.value = false
+  form.pickup_zone_id = homeUsable.value ? home.value.pickup_zone_id : null
+  form.pickup_address = homeUsable.value ? homeAddress.value : ''
+}
+
+async function loadHome() {
+  home.value = null
+  if (!merchantId.value) return
+  try {
+    home.value = isMerchant.value
+      ? (await http.get('/merchant/pickup-location')).data.data
+      : (await http.get(`/merchants/${merchantId.value}`)).data.data
+  } catch {
+    // Fiche illisible : le serveur prend le lieu habituel
+  }
+}
+
+watch(merchantId, () => loadHome())
+watch([home, zones], () => prefillPickup())
+
 // Disponible du produit à l'emplacement choisi (chez le marchand ou à l'entrepôt)
 function availableAt(product) {
   return product.levels?.find((l) => (l.hub_id ?? null) === (form.pickup_hub_id ?? null))?.available ?? 0
@@ -338,6 +384,7 @@ onMounted(async () => {
   zones.value = z.data.data
   hubs.value = h.data.data
   loadProducts()
+  if (isMerchant.value) loadHome()
 })
 
 watch(() => form.merchant_id, () => {
@@ -349,7 +396,7 @@ watch(() => form.merchant_id, () => {
 // Devis en direct
 let quoteTimer
 watch(
-  () => [form.merchant_id, newMerchant.value?.pickup_zone_id, form.delivery_zone_id, form.pickup_zone_id, form.pickup_hub_id, form.is_express, form.is_fragile],
+  () => [form.merchant_id, newMerchant.value?.pickup_zone_id, form.delivery_zone_id, form.pickup_zone_id, home.value, form.pickup_hub_id, form.is_express, form.is_fragile],
   () => {
     clearTimeout(quoteTimer)
     quoteTimer = setTimeout(fetchQuote, 250)
@@ -362,6 +409,8 @@ async function fetchQuote() {
   // Nouvel e-commerçant : tarifs par défaut depuis sa zone de ramassage
   const newZone = !isMerchant.value && !form.merchant_id ? newMerchant.value?.pickup_zone_id : null
   if (!form.delivery_zone_id || (!isMerchant.value && !form.merchant_id && !newZone)) return
+  // Point de départ encore à choisir : pas de prix
+  if (home.value && !homeUsable.value && !form.pickup_zone_id && !form.pickup_hub_id) return
   try {
     const { data } = await http.post('/quotes', {
       merchant_id: isMerchant.value ? undefined : form.merchant_id || undefined,
@@ -442,9 +491,20 @@ async function submit(again = false) {
     if (!shippingZone.value) delete payload.shipping_city
     if (isMerchant.value) delete payload.merchant_id
     if (!isMerchant.value && !form.merchant_id && newMerchant.value) payload.new_merchant = newMerchant.value
-    if (form.pickup_hub_id) {
+    if (form.pickup_hub_id || !home.value) {
       delete payload.pickup_zone_id
       delete payload.pickup_address
+    } else if (homeUsable.value && !pickupChanged.value) {
+      // Lieu habituel inchangé : le serveur reprend aussi son repère et sa position
+      delete payload.pickup_zone_id
+      delete payload.pickup_address
+    } else if (!form.pickup_zone_id) {
+      errors.value = { pickup_zone_id: ['Choisissez le point de départ.'] }
+      error.value = errors.value.pickup_zone_id[0]
+      document.getElementById('pickup-field')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      return
+    } else if (!isMerchant.value && savePickup.value) {
+      payload.save_pickup_as_default = true
     }
     const lines = items.value.filter((i) => i.product_id || i.label?.trim())
     if (lines.length) {
@@ -456,6 +516,8 @@ async function submit(again = false) {
     if (again) {
       emit('saved-again', data.data, data.meta)
       reset()
+      // Le point de départ a pu devenir le lieu habituel
+      if (home.value) loadHome()
       // La course suivante est pour le même e-commerçant, désormais inscrit
       if (data.meta?.new_merchant) pickerEl.value?.select(data.data.merchant ?? { id: data.meta.new_merchant.id, business_name: data.meta.new_merchant.business_name })
     } else {
