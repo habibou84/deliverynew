@@ -81,6 +81,16 @@ class Merchant extends Model
         return $this->pickup_lat !== null && $this->pickup_lng !== null;
     }
 
+    /**
+     * Lieu de ramassage reconnu : une zone de l'entreprise toujours proposée, où elle ramasse, hors expédition.
+     * Sinon le point de départ est à choisir à la prochaine course.
+     */
+    public function hasUsablePickupZone(): bool
+    {
+        return $this->pickup_zone_id !== null && Zone::forCompany($this->company_id)->pickup()
+            ->where('is_shipping', false)->whereKey($this->pickup_zone_id)->exists();
+    }
+
     protected function phone(): Attribute
     {
         return Attribute::make(set: fn (?string $value) => PhoneNumber::normalize($value) ?? $value);

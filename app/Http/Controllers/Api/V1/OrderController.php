@@ -376,8 +376,15 @@ class OrderController extends Controller
         if ($reuse !== null) {
             Gate::authorize('update', $reuse);
         }
-        $order = DB::transaction(function () use ($user, $merchant, $data, $source, $reuse) {
+        // Point de départ choisi dans le formulaire : il devient le lieu habituel du marchand s'il n'en avait pas de
+        // reconnu, ou sur demande de l'équipe. Le marchand change un lieu reconnu en validant sa position sur place.
+        $saveDefault = $reuse === null && empty($data['pickup_hub_id']) && ! empty($data['pickup_zone_id'])
+            && (! $merchant->hasUsablePickupZone() || ($user->merchant_id === null && $request->boolean('save_pickup_as_default')));
+        $order = DB::transaction(function () use ($user, $merchant, $data, $source, $reuse, $saveDefault) {
             $order = $this->orders->create($user, $merchant, $data, $source);
+            if ($saveDefault) {
+                $this->rememberPickup($merchant, $order);
+            }
             // Colis en retour réutilisé : la course part sans ramassage
             if ($reuse !== null) {
                 $order = app(OrderReassignments::class)->reassign($user, $reuse, $order);
@@ -387,6 +394,21 @@ class OrderController extends Controller
         });
 
         return OrderResource::make($this->loadDetail($order))->response()->setStatusCode(201);
+    }
+
+    /**
+     * Le point de départ de la course devient le lieu de ramassage habituel du marchand. La position GPS d'un autre
+     * lieu est retirée : elle ne correspond plus.
+     */
+    private function rememberPickup(Merchant $merchant, Order $order): void
+    {
+        $moved = $merchant->pickup_zone_id !== null && $merchant->pickup_zone_id !== $order->pickup_zone_id;
+        $merchant->forceFill([
+            'pickup_zone_id' => $order->pickup_zone_id,
+            'pickup_address' => $order->pickup_address ?? ($moved ? null : $merchant->pickup_address),
+            'pickup_landmark' => $order->pickup_landmark ?? ($moved ? null : $merchant->pickup_landmark),
+            ...($moved ? ['pickup_lat' => null, 'pickup_lng' => null, 'pickup_location_source' => null, 'pickup_located_at' => null, 'pickup_location_accuracy' => null] : []),
+        ])->save();
     }
 
     public function show(Order $order): OrderResource
