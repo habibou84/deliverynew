@@ -45,6 +45,50 @@
       <span class="min-w-0"><span class="block text-[15px] font-bold text-slate-900">{{ parsing ? 'Analyse du message…' : 'Coller le message du client' }}</span><span class="text-[12.5px] text-slate-600">Jibiat remplit tout seul : numéro, commune, montant.</span></span>
     </button>
 
+    <!-- 0. Point de départ : le prix en part. Lieu habituel proposé ; à choisir s'il manque (gardé ensuite) -->
+    <section v-if="!reuse" id="pickup-field" :class="['rounded-[22px] p-4 shadow-soft space-y-3', needsPickup ? 'bg-red-50 ring-2 ring-red-500' : 'bg-white']" aria-labelledby="step-pickup">
+      <h2 id="step-pickup" class="m-step"><ColorIcon name="lieu" :size="34" />{{ needsPickup ? 'D\'où part le colis ?' : 'Point de départ' }} <span v-if="needsPickup" class="text-red-600">*</span></h2>
+      <!-- Pas de lieu reconnu : choix obligatoire, il devient le lieu habituel -->
+      <div v-if="needsPickup" class="space-y-2">
+        <p class="text-sm text-slate-700">Choisissez votre point de départ. Nous le garderons pour vos prochaines courses.</p>
+        <label class="m-label" for="pickup-zone">Commune ou quartier <span class="text-red-600">*</span></label>
+        <PlacePicker id="pickup-zone" v-model="oneOff.zone_id" :zones="pickupZones" :invalid="!!missing.pickup" />
+        <input id="pickup-address" v-model.trim="oneOff.address" class="m-input" maxlength="255" placeholder="Adresse et repère du ramassage" aria-label="Adresse et repère du ramassage">
+        <p v-if="missing.pickup" class="text-sm font-medium text-red-600" role="alert">Choisissez votre point de départ pour envoyer la course.</p>
+      </div>
+      <template v-else>
+        <div class="flex items-start gap-2 text-sm">
+          <span aria-hidden="true">{{ source ? '🏬' : '📍' }}</span>
+          <p class="min-w-0 flex-1">
+            <b>{{ pickupLabel || '…' }}</b>
+            <span v-if="pickupAddress" class="block text-slate-600">{{ pickupAddress }}</span>
+            <span v-if="source" class="block text-xs text-slate-600">Préparé à l'entrepôt, sans ramassage</span>
+            <span v-else-if="oneOff.on" class="block text-xs text-amber-800">Pour cette course seulement</span>
+            <span v-else class="block text-xs text-slate-600">Votre lieu habituel. Le prix part d'ici.</span>
+          </p>
+          <button v-if="!source" type="button" class="shrink-0 font-bold text-[var(--app-color)]" :aria-expanded="pickupOpen" @click="pickupOpen = !pickupOpen">{{ pickupOpen ? 'Fermer' : 'Changer' }}</button>
+        </div>
+        <div v-if="pickupOpen && !source" class="space-y-2">
+          <button type="button" :class="['tap w-full rounded-xl px-3 py-2.5 text-left ring-1', oneOffChoice ? 'bg-white ring-[var(--app-color)]' : 'bg-white ring-slate-200']" @click="oneOffChoice = true">
+            <b class="block">Pour cette course seulement</b>
+            <span class="text-xs text-slate-600">Le colis part d'un autre endroit cette fois-ci</span>
+          </button>
+          <div v-if="oneOffChoice" class="space-y-2 rounded-xl bg-white p-3 ring-1 ring-slate-200">
+            <PlacePicker id="pickup-zone" v-model="oneOff.zone_id" :zones="pickupZones" />
+            <input id="pickup-address" v-model.trim="oneOff.address" class="m-input" maxlength="255" placeholder="Adresse et repère du ramassage" aria-label="Adresse et repère du ramassage">
+            <div class="flex gap-2">
+              <button type="button" class="m-btn-primary !py-2.5" :disabled="!oneOff.zone_id" @click="useOneOff">Utiliser ce lieu</button>
+              <button v-if="oneOff.on" type="button" class="m-btn-secondary !py-2.5" @click="resetOneOff">Revenir à mon lieu habituel</button>
+            </div>
+          </div>
+          <RouterLink to="/marchand/lieu-de-ramassage" class="tap block rounded-xl bg-white px-3 py-2.5 ring-1 ring-slate-200">
+            <b class="block">Changer mon lieu de ramassage habituel</b>
+            <span class="text-xs text-slate-600">Depuis votre boutique, validez votre position : toutes vos courses partiront de là</span>
+          </RouterLink>
+        </div>
+      </template>
+    </section>
+
     <!-- 1. Le client -->
     <section class="rounded-[22px] bg-white p-4 shadow-soft space-y-3" aria-labelledby="step-client" @pointerdown="enter(1)">
       <h2 id="step-client" class="m-step"><ColorIcon name="profil" :size="34" />Le client</h2>
@@ -106,35 +150,6 @@
           <span aria-hidden="true">⟳</span>
           <p class="min-w-0 flex-1"><b>Colis repris de <span class="font-mono">{{ reuse.tracking_code }}</span></b><span class="block text-xs text-emerald-900">Déjà chez le livreur : pas de ramassage. Il changera l'étiquette.</span></p>
           <button type="button" class="shrink-0 font-bold text-[var(--app-color)]" @click="reuse = null">Annuler</button>
-        </div>
-        <!-- Lieu de ramassage : le prix en part. Modifiable pour cette course, ou pour de bon (position validée sur place) -->
-        <div v-if="!reuse" class="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-sm">
-          <div class="flex items-start gap-2">
-            <span aria-hidden="true">📍</span>
-            <p class="min-w-0 flex-1">
-              <span class="text-slate-600">Lieu de ramassage :</span>&nbsp;<b>{{ pickupLabel || 'non renseigné' }}</b>
-              <span v-if="oneOff.on && !source" class="block text-xs text-amber-800">Pour cette course seulement</span>
-            </p>
-            <button v-if="!source" type="button" class="shrink-0 font-bold text-[var(--app-color)]" :aria-expanded="pickupOpen" @click="pickupOpen = !pickupOpen">{{ pickupOpen ? 'Fermer' : 'Modifier' }}</button>
-          </div>
-          <div v-if="pickupOpen && !source" class="mt-3 space-y-2">
-            <button type="button" :class="['tap w-full rounded-xl px-3 py-2.5 text-left ring-1', oneOffChoice ? 'bg-white ring-[var(--app-color)]' : 'bg-white ring-slate-200']" @click="oneOffChoice = true">
-              <b class="block">Pour cette course seulement</b>
-              <span class="text-xs text-slate-600">Le colis part d'un autre endroit cette fois-ci</span>
-            </button>
-            <div v-if="oneOffChoice" class="space-y-2 rounded-xl bg-white p-3 ring-1 ring-slate-200">
-              <PlacePicker id="pickup-zone" v-model="oneOff.zone_id" :zones="pickupZones" />
-              <input id="pickup-address" v-model.trim="oneOff.address" class="m-input" maxlength="255" placeholder="Adresse et repère du ramassage" aria-label="Adresse et repère du ramassage">
-              <div class="flex gap-2">
-                <button type="button" class="m-btn-primary !py-2.5" :disabled="!oneOff.zone_id" @click="useOneOff">Utiliser ce lieu</button>
-                <button v-if="oneOff.on" type="button" class="m-btn-secondary !py-2.5" @click="resetOneOff">Revenir à mon lieu habituel</button>
-              </div>
-            </div>
-            <RouterLink to="/marchand/lieu-de-ramassage" class="tap block rounded-xl bg-white px-3 py-2.5 ring-1 ring-slate-200">
-              <b class="block">Changer mon lieu de ramassage habituel</b>
-              <span class="text-xs text-slate-600">Depuis votre boutique, validez votre position : toutes vos courses partiront de là</span>
-            </RouterLink>
-          </div>
         </div>
         <p v-if="selectedZone?.is_shipping" class="mt-2 rounded-xl bg-indigo-50 text-indigo-900 text-sm p-3">
           <strong>Expédition</strong> : notre livreur dépose le colis à la gare et paie l'envoi
@@ -317,7 +332,7 @@ const form = reactive(blank())
 const showMore = ref(false)
 const showStock = ref(false)
 // Champs obligatoires oubliés, encadrés en rouge jusqu'à leur saisie
-const missing = reactive({ phone: false, zone: false, feePayer: false, date: false })
+const missing = reactive({ pickup: false, phone: false, zone: false, feePayer: false, date: false })
 const zones = ref([])
 const suggestions = ref([])
 const quote = ref(null)
@@ -349,11 +364,19 @@ const pickupOpen = ref(false)
 const oneOffChoice = ref(false)
 const oneOff = reactive({ on: false, zone_id: null, address: '' })
 const pickupZones = computed(() => zones.value.filter((z) => !z.is_shipping && z.is_pickup !== false))
-const pickupZoneId = computed(() => sourceZoneId.value || (oneOff.on ? oneOff.zone_id : null) || undefined)
+// Lieu habituel reconnu : une zone où l'agence ramasse encore (hors expédition). Sinon, choix obligatoire.
+const homeUsable = computed(() => !!home.value?.pickup_zone_id && pickupZones.value.some((z) => z.id === home.value.pickup_zone_id))
+const needsPickup = computed(() => home.value !== null && zones.value.length > 0 && !homeUsable.value && !source.value && !reuse.value)
+const pickupZoneId = computed(() => sourceZoneId.value || (oneOff.on || needsPickup.value ? oneOff.zone_id : null) || undefined)
 const pickupLabel = computed(() => {
   if (source.value) return sourceName.value
   const zone = oneOff.on ? zones.value.find((z) => z.id === oneOff.zone_id)?.full_name : home.value?.pickup_zone_full_name
   return (zone || '').split(' › ').reverse().join(', ')
+})
+const pickupAddress = computed(() => {
+  if (source.value) return ''
+  if (oneOff.on) return oneOff.address
+  return [home.value?.pickup_address, home.value?.pickup_landmark].filter(Boolean).join(', ')
 })
 function useOneOff() {
   oneOff.on = true
@@ -364,7 +387,6 @@ function resetOneOff() {
   oneOffChoice.value = false
   pickupOpen.value = false
 }
-watch(() => oneOff.on && oneOff.zone_id, () => fetchQuote())
 
 // Tout le catalogue : un produit sans stock suivi part de chez le marchand, sans limite
 const availableAt = (product) => limitAt(product, source.value)
@@ -375,6 +397,7 @@ const pickedItems = computed(() => products.value.filter((p) => picked[p.id] > 0
 const returningList = ref([])
 const dismissedMatch = ref(null)
 const reuse = ref(null)
+watch(pickupZoneId, () => fetchQuote())
 const returningMatch = computed(() => returningList.value.find((o) => o.id !== dismissedMatch.value) || null)
 let returningTimer
 watch(() => [form.description, pickedItems.value.map((i) => i.product_id).join(',')], () => {
@@ -444,7 +467,7 @@ watch(() => [form.delivery_zone_id, form.is_express, form.is_fragile], fetchQuot
 async function fetchQuote() {
   quote.value = null
   quoteError.value = ''
-  if (!form.delivery_zone_id) return
+  if (!form.delivery_zone_id || (needsPickup.value && !oneOff.zone_id)) return
   try {
     const { data } = await http.post('/quotes', {
       delivery_zone_id: form.delivery_zone_id,
@@ -527,8 +550,8 @@ async function checkDuplicates() {
 }
 
 // Ce qui manque encore, rappelé en bas de la page
-const SHORT = { phone: 'le numéro du client', zone: 'la commune', feePayer: 'qui paie la livraison', date: 'le jour de livraison' }
-const stillMissing = computed(() => [1, 2, 3]
+const SHORT = { pickup: 'le point de départ', phone: 'le numéro du client', zone: 'la commune', feePayer: 'qui paie la livraison', date: 'le jour de livraison' }
+const stillMissing = computed(() => [0, 1, 2, 3]
   .flatMap((n) => problemsOf(n))
   .filter(([bad]) => bad)
   .map(([, key]) => SHORT[key] || 'les articles de l\'entrepôt'))
@@ -630,6 +653,7 @@ async function offerClipboard() {
 
 // Champs obligatoires de chaque étape
 function problemsOf(n) {
+  if (n === 0) return [[needsPickup.value && !oneOff.zone_id, 'pickup', 'Choisissez votre point de départ.']]
   if (n === 1) return [[form.recipient_phone.replace(/\D/g, '').length < 8, 'phone', 'Indiquez le numéro de téléphone du client.']]
   if (n === 2) return [[!form.delivery_zone_id, 'zone', 'Choisissez la commune ou le quartier de livraison.']]
   if (n === 3) {
@@ -694,6 +718,7 @@ const quickZones = computed(() => {
 // Prix de la livraison des lieux proposés, affichés à côté de chacun (même calcul que le tarif de la course)
 const zoneFees = reactive({})
 watch([quickZones, pickupZoneId], () => {
+  if (needsPickup.value && !oneOff.zone_id) return
   quickZones.value.forEach(async (z) => {
     const key = `${z.id}-${pickupZoneId.value || ''}`
     if (zoneFees[`_${key}`]) return
@@ -726,10 +751,11 @@ async function submit() {
   error.value = ''
   suggestions.value = []
   // Champs obligatoires : le premier oublié est montré à l'écran
-  const bad = [1, 2, 3].find((n) => !validate(n))
-  if (bad) {
-    folded[PARTS.find(([, i]) => i === bad)?.[0]] = false
-    const target = { 1: 'phone', 2: 'zone-field', 3: missing.feePayer ? 'fee-payer' : missing.date ? 'when-field' : 'amount' }[bad]
+  const bad = [0, 1, 2, 3].find((n) => !validate(n))
+  if (bad !== undefined) {
+    const part = PARTS.find(([, i]) => i === bad)?.[0]
+    if (part) folded[part] = false
+    const target = { 0: 'pickup-field', 1: 'phone', 2: 'zone-field', 3: missing.feePayer ? 'fee-payer' : missing.date ? 'when-field' : 'amount' }[bad]
     setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
     return
   }
@@ -744,8 +770,11 @@ async function submit() {
     if (reuse.value) payload.reuse_order_id = reuse.value.id
     else if (source.value) payload.pickup_hub_id = source.value
     // Autre lieu de ramassage pour cette course seulement
-    else if (oneOff.on && oneOff.zone_id) Object.assign(payload, { pickup_zone_id: oneOff.zone_id, pickup_address: oneOff.address || undefined })
+    // Premier point de départ : il devient le lieu habituel (enregistré avec la course)
+    else if ((oneOff.on || needsPickup.value) && oneOff.zone_id) Object.assign(payload, { pickup_zone_id: oneOff.zone_id, pickup_address: oneOff.address || undefined })
+    const firstPickup = needsPickup.value
     created.value = (await http.post('/orders', payload)).data.data
+    if (firstPickup) loadHome()
     saveHabits()
     loadStock()
   } catch (e) {
@@ -754,6 +783,7 @@ async function submit() {
     if (field === 'fee_payer') missing.feePayer = true
     if (field === 'recipient_phone') missing.phone = true
     if (field === 'delivery_zone_id') missing.zone = true
+    if (field === 'pickup_zone_id') missing.pickup = true
     window.scrollTo({ top: 0, behavior: 'smooth' })
   } finally {
     saving.value = false
@@ -793,6 +823,7 @@ function reset(sameClient = false) {
 }
 
 // Champ oublié corrigé : plus de cadre rouge, et le message disparaît quand tout est rempli
+watch(() => oneOff.zone_id, (value) => { if (value) missing.pickup = false })
 watch(() => form.fee_payer, (value) => { if (value) missing.feePayer = false })
 watch(() => form.delivery_zone_id, (value) => { if (value) missing.zone = false })
 watch(() => form.recipient_phone, (value) => { if (value.replace(/\D/g, '').length >= 8) missing.phone = false })
@@ -808,8 +839,12 @@ async function loadStock() {
   hubs.value = h?.data.data || []
 }
 
+function loadHome() {
+  return http.get('/merchant/pickup-location').then(({ data }) => { home.value = data.data }).catch(() => {})
+}
+
 onMounted(async () => {
-  http.get('/merchant/pickup-location').then(({ data }) => { home.value = data.data }).catch(() => {})
+  loadHome()
   loadDeliveryDay().then(applyHabits)
   loadRecentZones()
   // « Coller un message » du menu : le message copié est analysé tout de suite s'il y en a un
