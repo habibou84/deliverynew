@@ -126,7 +126,7 @@
     <section class="rounded-[22px] bg-white p-4 shadow-soft space-y-3" aria-labelledby="step-where" @pointerdown="enter(2)">
       <h2 id="step-where" class="m-step"><ColorIcon name="lieu" :size="34" />Où livrer <span class="text-red-600">*</span></h2>
       <button v-if="folded.where" type="button" class="tap w-full flex items-center justify-between gap-3 text-left text-sm" @click="folded.where = false">
-        <span class="min-w-0 truncate font-semibold">{{ [zoneName, form.delivery_address].filter((v) => v && v !== '—').join(' · ') }}<span v-if="quote" class="font-normal text-slate-600"> · livraison {{ money(quote.total) }}</span></span>
+        <span class="min-w-0 truncate font-semibold">{{ [zoneName, form.delivery_address, form.description].filter((v) => v && v !== '—').join(' · ') }}<span v-if="quote" class="font-normal text-slate-600"> · livraison {{ money(quote.total) }}</span></span>
         <span class="shrink-0 font-bold text-[var(--app-color)]">Modifier</span>
       </button>
       <template v-else>
@@ -161,6 +161,10 @@
       <div>
         <label class="m-label" for="address">Adresse et repère</label>
         <input id="address" v-model="form.delivery_address" autocomplete="jibiat-off" class="m-input" placeholder="Ex. : résidence Les Palmiers, face pharmacie">
+      </div>
+      <div>
+        <label class="m-label" for="desc">Contenu du colis</label>
+        <input id="desc" v-model="form.description" autocomplete="jibiat-off" class="m-input" placeholder="Ex. : 2 robes, 1 sac">
       </div>
       </template>
     </section>
@@ -239,14 +243,10 @@
     <!-- Le reste, seulement si besoin -->
     <section class="rounded-[22px] bg-white px-4 py-1 shadow-soft" @pointerdown="enter(5)">
       <button type="button" class="tap w-full flex items-center justify-between py-3 text-[15px] font-semibold" :aria-expanded="showMore" @click="showMore = !showMore">
-        <span>{{ showMore ? '−' : '+' }} Contenu du colis, express, message au livreur</span>
+        <span>{{ showMore ? '−' : '+' }} Express, fragile, message au livreur</span>
         <span v-if="!showMore && extrasSummary" class="truncate pl-2 text-xs font-normal text-slate-600">{{ extrasSummary }}</span>
       </button>
       <div v-show="showMore" class="space-y-4 pt-1 pb-4">
-        <div>
-          <label class="m-label" for="desc">Que contient le colis ?</label>
-          <input id="desc" v-model="form.description" autocomplete="jibiat-off" class="m-input" placeholder="Ex. : 2 robes, 1 sac">
-        </div>
         <div class="grid grid-cols-2 gap-2">
           <label :class="['tap flex items-center gap-2 rounded-xl px-4 py-3 ring-1', form.is_express ? 'ring-2 ring-[var(--app-color)]' : 'ring-slate-200 bg-white']">
             <input v-model="form.is_express" type="checkbox" class="h-5 w-5 accent-[var(--app-color)]"> Express
@@ -443,7 +443,6 @@ const zoneName = computed(() => selectedZone.value?.full_name || '—')
 const zoneOf = (recipient) => zones.value.find((z) => z.id === recipient.zone_id)?.full_name
 // Options remplies, rappelées quand la section est repliée
 const extrasSummary = computed(() => [
-  form.description,
   form.is_express ? 'Express' : null,
   form.is_fragile ? 'Fragile' : null,
   form.merchant_note ? 'message au livreur' : null,
@@ -531,7 +530,7 @@ function applyParsed(data) {
   zoneChoices.value = data.zones || []
   // Commune la plus probable choisie, les autres proposées au-dessus du champ
   if (zoneChoices.value.length) form.delivery_zone_id = zoneChoices.value[0].id
-  if (data.description || data.merchant_note || data.recipient_phone2) showMore.value = true
+  if (data.merchant_note || data.recipient_phone2) showMore.value = true
   fromMessage.value = true
   pasteOpen.value = false
   checkDuplicates()
