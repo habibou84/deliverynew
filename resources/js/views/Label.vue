@@ -1,7 +1,7 @@
 <template>
   <div class="label-page p-4">
     <div class="no-print mb-4 flex flex-wrap items-center gap-3">
-      <button type="button" class="btn-secondary" @click="back">← Retour</button>
+      <button v-if="!shared" type="button" class="btn-secondary" @click="back">← Retour</button>
       <button class="btn-primary" :disabled="!orders.length" @click="print">🖨️ Imprimer {{ orders.length > 1 ? `les ${orders.length} étiquettes` : "l'étiquette" }}</button>
       <div class="flex rounded-lg bg-slate-100 p-1 text-sm" role="radiogroup" aria-label="Format d'impression">
         <button
@@ -50,7 +50,10 @@ const orders = ref([])
 const loading = ref(true)
 const error = ref('')
 const missing = ref(0)
-const companyName = computed(() => auth.user?.company?.name ?? '')
+// Lien partagé (label_url de l'API publique, ouvert depuis Jibiat Marchand) : sans connexion, lien signé
+const shared = route.name === 'label-shared'
+const sharedCompany = ref('')
+const companyName = computed(() => (shared ? sharedCompany.value : auth.user?.company?.name ?? ''))
 
 // Format retenu sur cet appareil
 const format = ref((() => {
@@ -96,6 +99,22 @@ async function print() {
 
 onMounted(async () => {
   document.head.appendChild(pageStyle)
+  if (shared) {
+    try {
+      const { data } = await http.get(`/public/v1/labels/${encodeURIComponent(route.params.id)}`, {
+        baseURL: '/api', params: { expires: route.params.expires, signature: route.params.signature },
+      })
+      sharedCompany.value = data.data.company.name
+      orders.value = [data.data.order]
+    } catch (e) {
+      error.value = e?.response?.status === 403
+        ? 'Ce lien d\'étiquette a expiré : rouvrez l\'étiquette depuis votre commande.'
+        : apiErrorMessage(e)
+    } finally {
+      loading.value = false
+    }
+    return
+  }
   const ids = route.params.id
     ? [Number(route.params.id)]
     : String(route.query.ids || '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 100)

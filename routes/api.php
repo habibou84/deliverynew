@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\NativeAppController;
 use App\Http\Controllers\Api\PublicV1\PublicAccountController;
 use App\Http\Controllers\Api\PublicV1\PublicApiController;
 use App\Http\Controllers\Api\PublicV1\PublicReturnHandoverController;
+use App\Http\Controllers\Api\PublicV1\SharedLabelController;
 use App\Http\Controllers\Api\V1\AccountDeletionController;
 use App\Http\Controllers\Api\V1\ApiKeyController;
 use App\Http\Controllers\Api\V1\AppearanceController;
@@ -231,6 +232,9 @@ Route::prefix('public/apps/builds/{build}')->name('public.apps.builds.')->whereN
 // Photo de preuve d'une course (lien signé et temporaire renvoyé par l'API publique, sans clé)
 Route::get('public/v1/attachments/{attachment}', [PublicApiController::class, 'attachment'])
     ->middleware('signed')->whereNumber('attachment')->name('public.attachments.show');
+// Étiquette d'une course (contrat 1.5, label_url) : lien signé sur le chemin seul, lu par /etiquette-partagee/{id}
+Route::get('public/v1/labels/{order}', [SharedLabelController::class, 'show'])
+    ->middleware(['signed:relative', 'throttle:60,1'])->whereNumber('order')->name('public.labels.show');
 
 Route::prefix('v1')->name('v1.')->group(function () {
     Route::post('auth/login', [AuthController::class, 'login'])

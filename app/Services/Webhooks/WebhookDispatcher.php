@@ -79,6 +79,9 @@ class WebhookDispatcher
             // Course modifiée (marchand ou agence) : les champs changés, sauf les détails internes du prix
             $event->type === OrderEventType::Edited => array_values(array_diff(array_keys($event->meta['changes'] ?? []), ['recipient_id', 'pricing_details'])),
             $event->type === OrderEventType::ReturnRequested => ['return_requested'],
+            // Modification demandée par le marchand puis refusée par l'agence : la course reste comme avant, mais
+            // Jibiat Marchand doit clore sa demande (acceptée, elle part comme une modification : Edited)
+            $event->type === OrderEventType::Note && ($event->meta['change_decision'] ?? null) === 'refused' => ['change_request'],
             // Journée de livraison fermée : livraison décalée au lendemain
             $event->type === OrderEventType::Note && isset($event->meta['postponed']) => ['delivery_scheduled_date'],
             // Colis pas ramassé à sa date : nouvelle date demandée à l'e-commerçant, ou demande réglée (contrat 1.10)

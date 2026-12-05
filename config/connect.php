@@ -11,6 +11,10 @@ return [
             'name' => 'Jibiat Marchand',
             // Hôtes acceptés pour l'adresse de retour (« *. » : tous les sous-domaines)
             'redirect_hosts' => array_values(array_filter(array_map('trim', explode(',', (string) env('CONNECT_JIBIAT_MARCHAND_HOSTS', 'jibiat-marchand.com,*.jibiat-marchand.com'))))),
+            // Chemins acceptés pour l'adresse de retour : l'écran « Entreprises » de la gestion de la boutique, et
+            // rien d'autre. Chaque boutique a son sous-domaine et ses propres traceurs (GA4, pixel Meta) sur sa
+            // vitrine : un retour vers une page quelconque d'une boutique laisserait le code à son gérant.
+            'redirect_paths' => array_values(array_filter(array_map('trim', explode(',', (string) env('CONNECT_JIBIAT_MARCHAND_PATHS', '/gestion/livraisons/entreprises'))))),
             'scopes' => ['orders:read', 'orders:write', 'webhooks:write', 'payouts:read', 'stock:read'],
             // Secret partagé avec Jibiat Marchand pour la connexion directe (requêtes signées dans les deux sens,
             // contrat socle 1.12) : sur le serveur seulement, jamais dans le code
