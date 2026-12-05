@@ -402,7 +402,8 @@ class OrderService
             $request->forceFill(['status' => OrderChangeRequest::REFUSED, 'decided_by' => $actor->id, 'decided_at' => now(), 'note' => $reason])->save();
             $this->journal->record($request->order, $actor, OrderEventType::Note, [
                 'note' => 'Modification refusée par l\'agence'.($reason ? ' : '.$reason : '.').' La course reste comme avant.',
-                'meta' => ['change_request_id' => $request->id],
+                // Webhook order.updated : l'application du marchand sait que sa demande est close (rien n'a changé)
+                'meta' => ['change_request_id' => $request->id, 'change_decision' => 'refused'],
             ]);
 
             return $request->order->fresh();

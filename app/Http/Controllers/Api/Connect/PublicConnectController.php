@@ -42,6 +42,8 @@ class PublicConnectController extends Controller
         return response()->json(['data' => [
             'client' => ['id' => $client['id'], 'name' => $client['name']],
             'redirect_uri' => $client['redirect_uri'],
+            // Boutique où revient le marchand : affichée sur la page d'autorisation
+            'redirect_host' => parse_url($client['redirect_uri'], PHP_URL_HOST),
             'scopes' => $client['scopes'],
             'company' => ['name' => $company->name, 'slug' => $company->slug],
             'accepts' => $company->merchant_signup ? 'signup' : 'request',
