@@ -337,13 +337,15 @@ const menu = computed(() => {
       ],
     },
     {
-      // Livraison : où et à quel prix, et ce qui se fait tout seul (validation, journée, ramassage et livraison automatiques)
+      // Livraison : où et à quel prix, ce qui se fait tout seul (validation, journée, ramassage et livraison automatiques), et les règles des livreurs
       id: 'livraison',
       label: 'Livraison',
       items: [
         { to: '/admin/livraison', icon: 'adresse', label: 'Zones et tarifs', permission: 'settings.manage' },
         { to: '/admin/automatisation', icon: 'automatisation', label: 'Automatisation', permission: 'settings.manage' },
         { to: '/admin/planning', icon: 'planning', label: 'Planning des livreurs', permission: 'orders.dispatch' },
+        // Relais entre livreurs, code de livraison, hors connexion, retours, dépôt, message du soir
+        { to: '/admin/reglages/courses', icon: 'regles-livreurs', label: 'Règles des livreurs', permission: 'settings.manage' },
       ],
     },
     {

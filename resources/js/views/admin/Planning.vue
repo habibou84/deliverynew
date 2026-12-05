@@ -8,7 +8,11 @@
       <button class="btn-primary" @click="openRule()">+ Nouvelle règle</button>
     </div>
 
-    <SettingsShortcut :blocks="['autoPickup', 'acceptance', 'autoDelivery']" title="Planning des livreurs" intro="Ce que le planning fait tout seul." more="/admin/automatisation" @saved="load" />
+    <!-- Réglage rapide : ce que le planning fait tout seul, les règles des livreurs (relais, code, dépôt) et leurs alertes -->
+    <SettingsShortcut
+      :blocks="['autoPickup', 'acceptance', 'autoDelivery', 'couriers', 'unassignedAlerts', 'holdAlert']" :summary-of="['autoPickup', 'acceptance', 'autoDelivery']" :summary-extra="relaySummary"
+      title="Planning des livreurs" intro="Ce que le planning fait tout seul, les règles des livreurs sur le terrain et leurs alertes." more="/admin/automatisation" @saved="load"
+    />
 
     <!-- Ramassage automatique : état et lien vers le réglage -->
     <div v-if="board?.automation?.paused" class="card px-3 py-2 text-sm bg-red-50 text-red-900 flex flex-wrap items-center gap-2">
@@ -231,6 +235,8 @@ const auth = useAuthStore()
 const toasts = useToastStore()
 
 const TYPES = { pickup: 'Ramassage', delivery: 'Livraison' }
+// Étiquette du haut de page : le relais entre livreurs se règle d'ici (panneau Réglages)
+const relaySummary = (f) => [['Relais entre livreurs', f.relay_required ? 'obligatoire' : 'libre']]
 const TARGETS = [{ value: 'zones', label: 'Des zones' }, { value: 'merchants', label: 'Des clients' }]
 const WHEN = [
   { value: 'always', label: 'Tous les jours' },

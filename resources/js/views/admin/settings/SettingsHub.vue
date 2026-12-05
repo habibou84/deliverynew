@@ -98,11 +98,11 @@ const ALL = computed(() => {
       keywords: 'automatisation automatique validation heure limite journée ouvrir fermer conseil tentatives assignation planning acceptation missions refus empêchement injoignable retard livraison jour même plafond',
     },
     {
-      key: 'orders', group: 'orders', icon: '📦', title: 'Courses et livreurs', to: '/admin/reglages/courses', permission: 'settings.manage',
-      also: [{ to: '/admin/livreurs', label: 'Livreurs' }],
-      description: 'Message du soir pour les courses pas ramassées, code de livraison, hors connexion, garde ou dépôt, fermeture du dépôt.',
+      key: 'orders', group: 'orders', icon: '📦', title: 'Règles des livreurs', to: '/admin/reglages/courses', permission: 'settings.manage',
+      also: [{ to: '/admin/livreurs', label: 'Livreurs' }, { to: '/admin/planning', label: 'Planning' }],
+      description: 'Relais entre livreurs, code de livraison, hors connexion, retours, garde ou dépôt, fermeture du dépôt, message du soir pour les courses pas ramassées.',
       summary: c && `${c.default_max_attempts} tentatives · code de livraison ${c.require_delivery_code ? 'exigé' : 'non'}`,
-      keywords: 'report message du soir pas ramassées code livraison hors connexion offline garde dépôt fermeture relais',
+      keywords: 'courses et livreurs report message du soir pas ramassées code livraison hors connexion offline garde dépôt fermeture relais',
     },
     {
       key: 'pricing', group: 'orders', icon: '🗺️', title: 'Zones et tarifs', permission: 'settings.manage',
@@ -113,7 +113,7 @@ const ALL = computed(() => {
     },
     {
       key: 'alerts', group: 'orders', icon: '⏰', title: 'Alertes et rappels', to: '/admin/reglages/alertes', permission: 'settings.manage',
-      also: [{ to: '/admin/disponibilites', label: 'Livreurs disponibles' }, { to: '/admin/colis-livreurs', label: 'Colis chez les livreurs' }, { to: '/admin/terrain', label: 'Remontées terrain' }, { to: '/admin/statistiques', label: 'Statistiques' }],
+      also: [{ to: '/admin/planning', label: 'Planning' }, { to: '/admin/disponibilites', label: 'Livreurs disponibles' }, { to: '/admin/colis-livreurs', label: 'Colis chez les livreurs' }, { to: '/admin/terrain', label: 'Remontées terrain' }, { to: '/admin/statistiques', label: 'Statistiques' }],
       description: 'Quand prévenir le dispatch : courses sans livreur, colis gardés, remontées terrain, point de la semaine.',
       summary: c && `Ramassage ${delay(c.pickup_assign_alert_minutes)} · livraison ${delay(c.delivery_assign_alert_minutes)} · point de la semaine : ${onOff(c.weekly_report)}`,
       keywords: 'alerte délai sans livreur colis gardé livreur relance remontées terrain point semaine rapport',

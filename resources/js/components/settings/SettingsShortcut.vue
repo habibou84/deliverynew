@@ -44,6 +44,10 @@ const props = defineProps({
   title: { type: String, required: true },
   intro: { type: String, default: '' },
   more: { type: String, default: '/admin/reglages' },
+  // Blocs résumés en étiquettes (tous par défaut) : un panneau long ne remplit pas le haut de la page
+  summaryOf: { type: Array, default: null },
+  // Étiquettes en plus, tirées des réglages chargés (ex. un seul réglage d'un bloc non résumé)
+  summaryExtra: { type: Function, default: null },
   // Seulement le bouton « Réglages », sans les étiquettes de résumé
   compact: { type: Boolean, default: false },
 })
@@ -56,7 +60,9 @@ const dirty = ref(false)
 const values = ref(null)
 const closeButton = ref(null)
 
-const summary = computed(() => (values.value ? props.blocks.flatMap((k) => BLOCKS[k].summary(values.value)) : []))
+const summary = computed(() => (values.value
+  ? [...(props.summaryOf || props.blocks).flatMap((k) => BLOCKS[k].summary(values.value)), ...(props.summaryExtra?.(values.value) || [])]
+  : []))
 
 async function close() {
   if (dirty.value && !await confirmDialog('Des modifications ne sont pas enregistrées. Fermer quand même ?')) return
