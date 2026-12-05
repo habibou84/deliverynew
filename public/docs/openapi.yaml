@@ -646,6 +646,20 @@ paths:
       responses:
         '200': { description: Image }
         '403': { description: Lien expiré ou invalide }
+  /labels/{order}:
+    get:
+      tags: [Courses]
+      summary: Étiquette d'une course
+      description: Données imprimées sur l'étiquette, lues par la page `label_url` d'une course (`/etiquette-partagee/{course}/{expiration}/{jeton}`, lien signé, 7 jours) ; ne demande pas de clé. Ouvrez directement `label_url` pour imprimer.
+      security: []
+      parameters:
+        - { name: order, in: path, required: true, schema: { type: integer } }
+        - { name: expires, in: query, required: true, schema: { type: integer } }
+        - { name: signature, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { description: "Course et nom de l'entreprise (champs de l'étiquette seulement)" }
+        '403': { description: Lien expiré ou invalide }
+        '404': { description: "Course annulée, refusée ou réaffectée : plus d'étiquette" }
 components:
   securitySchemes:
     bearer:
@@ -761,6 +775,7 @@ components:
         status: { $ref: '#/components/schemas/Status' }
         status_label: { type: string, example: En chemin }
         tracking_url: { type: string, format: uri, description: 'Page de suivi à envoyer au client' }
+        label_url: { type: [string, 'null'], format: uri, description: 'Étiquette à imprimer sans connexion (lien signé, 7 jours au moins) ; null pour une course annulée, refusée ou réaffectée' }
         delivery_code: { type: string, description: 'Code à donner au client, demandé par le livreur à la livraison' }
         recipient:
           type: object

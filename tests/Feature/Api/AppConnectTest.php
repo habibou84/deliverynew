@@ -26,7 +26,7 @@ class AppConnectTest extends TestCase
 {
     use BuildsDeliveryWorld, RefreshDatabase;
 
-    private const REDIRECT = 'https://awa.jibiat-marchand.com/gestion/livraisons/entreprises/retour';
+    private const REDIRECT = 'https://awa.jibiat-marchand.com/gestion/livraisons/entreprises';
 
     private const VERIFIER = 'un-code-verifier-assez-long-pour-pkce-0123456789abcdef';
 
@@ -192,6 +192,22 @@ class AppConnectTest extends TestCase
                 'client_id' => 'jibiat-marchand', 'redirect_uri' => $trap, 'state' => 's', 'code_challenge' => self::challenge(),
             ])->assertStatus(422)->assertJsonValidationErrors('redirect_uri');
         }
+        // Bon domaine, autre page : la vitrine d'une boutique (ses traceurs GA4, pixel Meta) ne reçoit jamais le code
+        foreach ([
+            'https://pirate.jibiat-marchand.com/',
+            'https://pirate.jibiat-marchand.com/produits/robe',
+            'https://pirate.jibiat-marchand.com/gestion/livraisons/entreprises/autre',
+            'https://pirate.jibiat-marchand.com/gestion/livraisons/entreprises?utm=1',
+            'https://pirate.jibiat-marchand.com/gestion/livraisons/entreprises#code',
+            'https://pirate.jibiat-marchand.com:8443/gestion/livraisons/entreprises',
+        ] as $page) {
+            $this->postJson($this->at('rapide', '/api/v1/connect/authorize'), [
+                'client_id' => 'jibiat-marchand', 'redirect_uri' => $page, 'state' => 's', 'code_challenge' => self::challenge(),
+            ])->assertStatus(422)->assertJsonValidationErrors('redirect_uri');
+        }
+        // Boutique hébergée par une autre : « ?boutique=<numéro> » seulement
+        $this->getJson($this->at('rapide', '/api/public/connect/client?'.http_build_query(['client_id' => 'jibiat-marchand', 'redirect_uri' => self::REDIRECT.'?boutique=12'])))
+            ->assertOk()->assertJsonPath('data.redirect_host', 'awa.jibiat-marchand.com');
         $this->getJson($this->at('rapide', '/api/public/connect/client?client_id=inconnue&redirect_uri='.urlencode(self::REDIRECT)))->assertStatus(422);
 
         // Seul le gérant d'une boutique autorise une application

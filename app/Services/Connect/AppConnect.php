@@ -37,7 +37,7 @@ class AppConnect
             throw new BusinessRuleException('Application inconnue.', 'client_id');
         }
 
-        if (! $this->redirectAllowed((string) $redirectUri, $client['redirect_hosts'] ?? [])) {
+        if (! $this->redirectAllowed((string) $redirectUri, $client['redirect_hosts'] ?? [], $client['redirect_paths'] ?? null)) {
             throw new BusinessRuleException('Adresse de retour non autorisée pour cette application.', 'redirect_uri');
         }
 
@@ -45,9 +45,13 @@ class AppConnect
     }
 
     /**
+     * Hôte, chemin exact (s'il y a une liste) et requête limitée à « boutique=<numéro> » (boutique hébergée par une
+     * autre) : jamais de fragment ni d'identifiant, pas de port hors développement.
+     *
      * @param  list<string>  $hosts
+     * @param  list<string>|null  $paths
      */
-    private function redirectAllowed(string $uri, array $hosts): bool
+    private function redirectAllowed(string $uri, array $hosts, ?array $paths = null): bool
     {
         // Antislash, espaces, caractères de contrôle ou encodés : le navigateur peut lire un autre hôte que
         // parse_url (« https://evil.com\.jibiat-marchand.com » part vers evil.com)
@@ -57,11 +61,17 @@ class AppConnect
         $parts = parse_url($uri);
         $host = mb_strtolower($parts['host'] ?? '');
         $scheme = $parts['scheme'] ?? '';
-        if ($host === '' || ! preg_match('/^[a-z0-9.-]+$/', $host) || isset($parts['user']) || ! in_array($scheme, ['https', 'http'], true)) {
+        if ($host === '' || ! preg_match('/^[a-z0-9.-]+$/', $host) || isset($parts['user']) || isset($parts['fragment']) || ! in_array($scheme, ['https', 'http'], true)) {
+            return false;
+        }
+        if ($paths !== null && (! in_array($parts['path'] ?? '', $paths, true) || (isset($parts['query']) && ! preg_match('/^boutique=\d{1,10}$/', $parts['query'])))) {
             return false;
         }
         // http seulement pour un poste de développement
         if ($scheme === 'http' && ! in_array($host, ['localhost', '127.0.0.1'], true) && ! str_ends_with($host, '.localhost')) {
+            return false;
+        }
+        if ($scheme === 'https' && isset($parts['port'])) {
             return false;
         }
 

@@ -9,6 +9,7 @@ use App\Jobs\SendWebhook;
 use App\Models\ApiKey;
 use App\Models\MerchantPayout;
 use App\Models\Order;
+use App\Models\OrderChangeRequest;
 use App\Models\OutboundMessage;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookSubscription;
@@ -99,6 +100,34 @@ class PublicSyncTest extends TestCase
         WebhookDelivery::query()->delete();
         app(OrderService::class)->addNote($this->dispatcher, $order->fresh(), 'Vérifié au dépôt', visibleToMerchant: false);
         $this->assertSame([], $this->sent());
+    }
+
+    public function test_a_change_waiting_for_the_agency_is_sent_when_refused_or_approved(): void
+    {
+        $this->subscribe();
+        $this->company->forceFill(['merchant_edit_approval' => 'price'])->save();
+        $order = $this->createOrder(['items_amount' => 10000]);
+        WebhookDelivery::query()->delete();
+
+        // Montant changé par Jibiat Marchand : demande à valider, la course reste comme avant (rien ne part)
+        $this->api('PATCH', "orders/{$order->tracking_code}", ['items_amount' => 12000])->assertOk()
+            ->assertJsonPath('data.amounts.items_amount', 10000);
+        $this->assertSame([], $this->sent());
+
+        // Refusée par l'agence : order.updated, pour que l'application du marchand clôture sa demande
+        $request = OrderChangeRequest::sole();
+        app(OrderService::class)->refuseChange($this->dispatcher, $request, 'Appelez-nous');
+        $this->assertSame([['event' => 'order.updated', 'fields' => ['change_request'], 'date' => null]], $this->sent());
+        $this->assertStringContainsString('Appelez-nous', (string) WebhookDelivery::sole()->payload['data']['change']['note']);
+        $this->assertSame(10000, WebhookDelivery::sole()->payload['data']['order']['amounts']['items_amount']);
+
+        // Nouvelle demande, acceptée : la modification part comme toute modification
+        WebhookDelivery::query()->delete();
+        $this->api('PATCH', "orders/{$order->tracking_code}", ['items_amount' => 12000])->assertOk();
+        app(OrderService::class)->approveChange($this->dispatcher, OrderChangeRequest::where('status', OrderChangeRequest::PENDING)->sole());
+        $this->assertSame('order.updated', $this->sent()[0]['event']);
+        $this->assertContains('items_amount', $this->sent()[0]['fields']);
+        $this->assertSame(12000, WebhookDelivery::first()->payload['data']['order']['amounts']['items_amount']);
     }
 
     /** Champs triés pour une comparaison stable */

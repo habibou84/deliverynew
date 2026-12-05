@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\PublicV1;
 
+use App\Http\Controllers\Api\PublicV1\SharedLabelController;
 use App\Models\Order;
 use App\Models\OrderAttachment;
 use App\Models\OrderEvent;
@@ -28,6 +29,8 @@ class PublicOrderResource extends JsonResource
             'status' => $this->status->value,
             'status_label' => $this->statusLabel(),
             'tracking_url' => $this->company->url('/suivi/'.$this->tracking_code),
+            // Contrat 1.5 : étiquette à imprimer sans connexion (lien signé, 7 jours), null quand il n'y a plus rien à imprimer
+            'label_url' => SharedLabelController::url($this->resource),
             'delivery_code' => $this->delivery_code,
             'recipient' => [
                 'name' => $this->recipient_name,
