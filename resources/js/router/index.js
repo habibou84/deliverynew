@@ -57,6 +57,8 @@ const routes = [
     component: () => import('../views/Label.vue'),
     meta: { roles: [...SPACES.admin, ...SPACES.marchand] },
   },
+  // Étiquette ouverte depuis Jibiat Marchand (label_url de l'API publique) : lien signé, sans connexion
+  { path: '/etiquette-partagee/:id/:expires/:signature', name: 'label-shared', component: () => import('../views/Label.vue'), meta: { public: true } },
   // Plusieurs étiquettes d'un coup : /etiquettes?ids=12,15,18
   {
     path: '/etiquettes',

@@ -31,6 +31,9 @@
               <strong>{{ info.client.name }}</strong> demande l'accès à votre compte <strong>{{ auth.user.merchant?.business_name || auth.user.name }}</strong>
               chez <strong>{{ info.company.name }}</strong>.
             </p>
+            <p v-if="info.redirect_host" class="text-sm text-slate-500">
+              Vous reviendrez ensuite sur <strong class="break-all">{{ info.redirect_host }}</strong> : vérifiez que c'est bien l'adresse de votre boutique.
+            </p>
           </div>
           <div v-if="auth.role === 'merchant_owner'" class="space-y-4">
             <div class="rounded-2xl bg-slate-50 p-4">
