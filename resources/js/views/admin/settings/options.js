@@ -61,3 +61,13 @@ export const RESCHEDULE_NO_ANSWER = [
   { value: 'remind', label: 'Rappel le lendemain à 08:00, puis file « À reporter » pour le dispatch', short: 'rappel' },
   { value: 'auto_next_day', label: 'Reporter tout seul au lendemain et le prévenir', short: 'report auto' },
 ]
+
+// Relais entre livreurs (colis chez un livreur, livraison confiée à un autre)
+export const RELAY_MODES = [
+  { value: 'off', label: 'Désactivés', short: 'désactivés', help: 'Pas de relais : celui qui livre part sans scanner, le colis passe chez lui au départ. Les livreurs se le remettent comme ils veulent (ou par le dépôt).' },
+  { value: 'free', label: 'Possibles', short: 'possibles', help: 'Les livreurs peuvent se remettre le colis par QR code, mais celui qui livre peut partir sans.' },
+  { value: 'required', label: 'Obligatoires', short: 'obligatoires', help: 'Celui qui livre doit d\'abord recevoir le colis en scannant le QR code de l\'autre livreur avant de partir livrer.' },
+]
+
+/** Mode de relais à partir des deux réglages de l'entreprise */
+export const relayMode = (f) => (f.relays_enabled === false ? 'off' : (f.relay_required ? 'required' : 'free'))

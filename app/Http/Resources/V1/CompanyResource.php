@@ -34,6 +34,8 @@ class CompanyResource extends JsonResource
             'validation_mode' => $this->validation_mode,
             'merchant_edit_approval' => $this->merchant_edit_approval ?? 'price',
             'relay_required' => (bool) ($this->relay_required ?? true),
+            // Relais entre livreurs coupés : pas d'écran Relais, le livreur qui livre part sans relais
+            'relays_enabled' => (bool) ($this->relays_enabled ?? true),
             'default_max_attempts' => $this->default_max_attempts,
             'require_delivery_code' => $this->require_delivery_code,
             'offline_courier_actions' => $this->offline_courier_actions,

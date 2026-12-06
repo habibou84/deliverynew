@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-4 pb-10">
-    <div class="flex rounded-xl bg-slate-200 p-1">
+    <div v-if="!disabled" class="flex rounded-xl bg-slate-200 p-1">
       <button v-for="t in tabs" :key="t.value" :class="['tap flex-1 rounded-lg py-2.5 text-sm font-semibold', tab === t.value ? 'bg-white shadow-sm text-[var(--app-color)]' : 'text-slate-600']" @click="tab = t.value">
         {{ t.label }}
         <span :class="['ml-1 rounded-full px-1.5 text-xs', parcels(t.value) ? 'bg-[var(--app-color)] text-white' : 'bg-slate-300 text-slate-600']">{{ parcels(t.value) }}</span>
@@ -8,6 +8,11 @@
     </div>
 
     <p v-if="loading" class="text-center text-slate-600 py-10">Chargement…</p>
+    <div v-else-if="disabled" class="text-center text-slate-600 py-12 space-y-1">
+      <div class="flex justify-center text-slate-400"><Icone nom="relais" taille="grande" class="!h-12 !w-12" /></div>
+      <p>Les relais entre livreurs sont désactivés par votre agence.</p>
+      <p class="text-sm">Pour une livraison, partez directement : le colis passe chez vous au départ.</p>
+    </div>
     <p v-else-if="error" class="text-center text-red-600 py-8">{{ error }}</p>
     <div v-else-if="!groups.length" class="text-center text-slate-600 py-12 space-y-1">
       <div class="flex justify-center text-slate-400"><Icone nom="relais" taille="grande" class="!h-12 !w-12" /></div>
@@ -113,6 +118,8 @@ const board = ref({ give: [], receive: [] })
 const tab = ref('receive')
 const loading = ref(true)
 const error = ref('')
+// Relais coupés par l'agence
+const disabled = ref(false)
 const busy = ref(false)
 const checked = reactive({})
 const codes = reactive({})
@@ -130,7 +137,9 @@ const time = (v) => new Date(v).toLocaleTimeString('fr-FR', { hour: '2-digit', m
 
 async function load(first = false) {
   try {
-    board.value = (await http.get('/courier/relays')).data.data
+    const { data } = await http.get('/courier/relays')
+    board.value = data.data
+    disabled.value = data.meta?.enabled === false
     // Tous les colis cochés par défaut (on garde les choix déjà faits)
     for (const g of [...board.value.give, ...board.value.receive]) {
       const ids = g.parcels.map((o) => o.id)
