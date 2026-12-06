@@ -8,7 +8,7 @@
 
     <div v-if="disabled" class="card p-6 space-y-2">
       <p class="font-semibold">Le dépôt des colis en libre-service n'est pas activé.</p>
-      <p class="text-sm text-slate-600">Activez-le dans <RouterLink to="/admin/reglages/courses" class="text-blue-700 underline">Réglages › Courses › Livreurs</RouterLink> pour afficher la borne.</p>
+      <p class="text-sm text-slate-600">Activez-le dans <RouterLink to="/admin/reglages/courses" class="text-blue-700 underline">Livraison › Règles des livreurs</RouterLink> pour afficher la borne.</p>
     </div>
     <div v-else class="card p-6 space-y-3">
       <img v-if="qr" :src="qr" alt="QR code de la borne de dépôt" class="mx-auto w-full max-w-sm">

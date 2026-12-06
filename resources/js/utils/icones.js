@@ -6,7 +6,7 @@
 import {
   ArrowLeft, ArrowUpDown, Award, Backpack, Ban, Banknote, Bell, Bike, Building2, Bus, Calendar, CalendarClock, CalendarDays, Camera,
   CarTaxiFront, ChartColumn, Check, CircleParking, Egg, MessageCircleMore, QrCode, ReceiptText, ScanLine, StickyNote, Target, ChevronDown, ChevronUp, CircleUserRound, ClipboardList, CloudOff, Coins, Handshake, ListOrdered, LocateFixed, MapPinned, Navigation, PackageCheck, PackagePlus, Power, LogOut, ChevronRight, CircleCheck, CirclePlus, CircleX, Clock, Compass, Download, FileText, Filter, HandCoins,
-  House, Info, Landmark, LayoutDashboard, LifeBuoy, Lock, Map, MapPin, Megaphone, Menu, MessageCircle, Monitor, Moon,
+  House, Info, Landmark, LayoutDashboard, ListChecks, LifeBuoy, Lock, Map, MapPin, Megaphone, Menu, MessageCircle, Monitor, Moon,
   Package, PackageOpen, Pause, Pencil, Phone, Plus, Printer, Receipt, RefreshCw, Repeat, Route, Search, Settings,
   ShieldAlert, SlidersHorizontal, Smartphone, Sparkles, Star, Store, Sun, Trash2, TrendingUp, TriangleAlert, Truck, Undo2, Upload, UserRound, Users,
   Volume2, VolumeX, Wallet, Warehouse, X, Zap,
@@ -42,6 +42,7 @@ export const ICONES = {
   deconnexion: LogOut,
   // Livraison › Automatisation ; Clients › Réglages clients
   automatisation: Zap,
+  'regles-livreurs': ListChecks,
   'reglages-clients': SlidersHorizontal,
   ia: Sparkles,
   assistance: LifeBuoy,
