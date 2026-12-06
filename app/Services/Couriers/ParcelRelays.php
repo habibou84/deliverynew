@@ -24,7 +24,8 @@ use Illuminate\Support\Facades\Notification;
  * Relais entre livreurs : un colis encore chez un livreur (ramassage, échec, report) alors que sa livraison est
  * confiée à un autre. Celui qui a le colis affiche un QR code (et son code à 4 chiffres en secours), celui qui le reçoit le scanne et coche les
  * colis reçus. Le dispatch peut valider à leur place (téléphone en panne). Sans relais, pas de départ en livraison
- * (réglage « Relais obligatoire »).
+ * (réglage « Relais obligatoire »). Relais coupés (réglage « Relais entre livreurs » désactivé) : rien à relayer, le
+ * livreur qui livre part sans relais et le colis passe chez lui au départ.
  */
 class ParcelRelays
 {
@@ -38,6 +39,20 @@ class ParcelRelays
 
     /** Livreur qui reçoit le colis : celui du retour s'il y en a un, sinon celui de la livraison */
     private const RECEIVER = 'COALESCE(orders.return_courier_id, orders.delivery_courier_id)';
+
+    /** Relais entre livreurs activés pour l'entreprise (oui par défaut) */
+    public static function enabled(?Company $company): bool
+    {
+        return (bool) ($company?->relays_enabled ?? true);
+    }
+
+    /** Refus clair quand les relais sont coupés */
+    private static function ensureEnabled(?int $companyId): void
+    {
+        if (! self::enabled($companyId ? Company::query()->find($companyId) : null)) {
+            throw new BusinessRuleException('Les relais entre livreurs sont désactivés par votre agence.', 'order_ids');
+        }
+    }
 
     public static function receiverId(Order $order): ?int
     {
@@ -62,7 +77,7 @@ class ParcelRelays
         $company = $company?->id === $order->company_id ? $company
             : ($order->relationLoaded('company') ? $order->company : Company::query()->find($order->company_id));
 
-        return (bool) ($company?->relay_required ?? true);
+        return self::enabled($company) && (bool) ($company?->relay_required ?? true);
     }
 
     /**
@@ -90,6 +105,10 @@ class ParcelRelays
      */
     public function board(Courier $courier): array
     {
+        if (! self::enabled(Company::query()->find($courier->company_id))) {
+            return ['give' => [], 'receive' => []];
+        }
+
         $orders = self::awaitingQuery()
             ->where(fn ($q) => $q->where('held_by_courier_id', $courier->id)->orWhereRaw(self::RECEIVER.' = ?', [$courier->id]))
             ->with(['holder.user', 'deliveryCourier.user', 'returnCourier.user', 'merchant:id,business_name', 'deliveryZone:id,name'])
@@ -131,6 +150,10 @@ class ParcelRelays
     /** Nombre de colis à remettre ou à recevoir (badge de l'application) */
     public function count(Courier $courier): int
     {
+        if (! self::enabled(Company::query()->find($courier->company_id))) {
+            return 0;
+        }
+
         return self::awaitingQuery()
             ->where(fn ($q) => $q->where('held_by_courier_id', $courier->id)->orWhereRaw(self::RECEIVER.' = ?', [$courier->id]))
             ->count();
@@ -143,6 +166,7 @@ class ParcelRelays
      */
     public function offer(Courier $from, Courier $to, array $orderIds, ?float $lat = null, ?float $lng = null): ParcelRelay
     {
+        self::ensureEnabled($from->company_id);
         $orderIds = array_values(array_unique(array_map('intval', $orderIds)));
         $orders = self::awaitingQuery()->whereIn('id', $orderIds)
             ->where('held_by_courier_id', $from->id)->whereRaw(self::RECEIVER.' = ?', [$to->id])
@@ -191,6 +215,8 @@ class ParcelRelays
             throw new BusinessRuleException('Ce relais ne vous est pas destiné.', 'code');
         }
 
+        self::ensureEnabled($to->company_id);
+
         if (! $relay->isOpen()) {
             throw new BusinessRuleException('Code expiré : demandez à l\'autre livreur d\'afficher un nouveau code.', 'code');
         }
@@ -220,6 +246,7 @@ class ParcelRelays
      */
     public function validateByDispatch(User $staff, Courier $from, Courier $to, array $orderIds, string $reason): ParcelRelay
     {
+        self::ensureEnabled($from->company_id);
         $orderIds = array_values(array_unique(array_map('intval', $orderIds)));
         $count = self::awaitingQuery()->whereIn('id', $orderIds)
             ->where('held_by_courier_id', $from->id)->whereRaw(self::RECEIVER.' = ?', [$to->id])

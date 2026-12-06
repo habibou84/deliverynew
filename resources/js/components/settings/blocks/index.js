@@ -1,6 +1,6 @@
 // Blocs de réglages de l'entreprise : un même bloc s'affiche dans la page Réglages et dans le panneau ⚙️ de la page
 // concernée. Chaque bloc déclare ses champs (chargés et enregistrés ensemble) et son résumé (étiquettes en haut de page).
-import { ACCEPT_MODES, AUTO_MODES, DELIVERY_MODES, EDIT_APPROVAL_MODES, RESCHEDULE_NO_ANSWER, VALIDATION_MODES } from '../../../views/admin/settings/options'
+import { ACCEPT_MODES, AUTO_MODES, DELIVERY_MODES, EDIT_APPROVAL_MODES, RELAY_MODES, RESCHEDULE_NO_ANSWER, VALIDATION_MODES, relayMode } from '../../../views/admin/settings/options'
 import AcceptanceBlock from './AcceptanceBlock.vue'
 import AutoDeliveryBlock from './AutoDeliveryBlock.vue'
 import AutoPickupBlock from './AutoPickupBlock.vue'
@@ -26,8 +26,8 @@ export const BLOCKS = {
   day: { component: DayBlock, fields: ['daily_cutoff_time', 'cutoff_by_day', 'default_max_attempts', 'day_advice'], summary: (f) => [['Heure limite', (f.daily_cutoff_time || '').slice(0, 5) || 'aucune']] },
   couriers: {
     component: CouriersBlock,
-    fields: ['require_delivery_code', 'offline_courier_actions', 'relay_required', 'return_confirmation', 'parcel_self_drop', 'pickup_mission_custody', 'depot_closes_at'],
-    summary: (f) => [['Code de livraison', f.require_delivery_code ? 'exigé' : 'non'], ['Hors connexion', f.offline_courier_actions ? 'oui' : 'non'], ['Relais', f.relay_required ? 'obligatoire' : 'libre'], ['Retours', f.return_confirmation ? 'confirmés par le marchand' : 'sans confirmation'], ['Dépôt libre-service', f.parcel_self_drop ? 'activé' : 'non']],
+    fields: ['require_delivery_code', 'offline_courier_actions', 'relay_required', 'relays_enabled', 'return_confirmation', 'parcel_self_drop', 'pickup_mission_custody', 'depot_closes_at'],
+    summary: (f) => [['Code de livraison', f.require_delivery_code ? 'exigé' : 'non'], ['Hors connexion', f.offline_courier_actions ? 'oui' : 'non'], ['Relais', short(RELAY_MODES, relayMode(f))], ['Retours', f.return_confirmation ? 'confirmés par le marchand' : 'sans confirmation'], ['Dépôt libre-service', f.parcel_self_drop ? 'activé' : 'non']],
   },
   autoPickup: { component: AutoPickupBlock, fields: ['auto_pickup'], summary: (f) => [['Ramassage auto', short(AUTO_MODES, f.auto_pickup)]] },
   autoDelivery: {

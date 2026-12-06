@@ -220,6 +220,7 @@ import SearchSelect from '../../components/SearchSelect.vue'
 // Onglet de « Activité des livreurs » : le titre de la page n'est pas répété
 defineProps({ embedded: { type: Boolean, default: false } })
 import SettingsShortcut from '../../components/settings/SettingsShortcut.vue'
+import { RELAY_MODES, relayMode } from './settings/options'
 import { computed, onMounted, reactive, ref } from 'vue'
 import http, { apiErrorMessage } from '../../bootstrap/axios'
 import Modal from '../../components/Modal.vue'
@@ -236,7 +237,7 @@ const toasts = useToastStore()
 
 const TYPES = { pickup: 'Ramassage', delivery: 'Livraison' }
 // Étiquette du haut de page : le relais entre livreurs se règle d'ici (panneau Réglages)
-const relaySummary = (f) => [['Relais entre livreurs', f.relay_required ? 'obligatoire' : 'libre']]
+const relaySummary = (f) => [['Relais entre livreurs', RELAY_MODES.find((m) => m.value === relayMode(f)).short]]
 const TARGETS = [{ value: 'zones', label: 'Des zones' }, { value: 'merchants', label: 'Des clients' }]
 const WHEN = [
   { value: 'always', label: 'Tous les jours' },
