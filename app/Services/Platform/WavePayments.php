@@ -70,15 +70,16 @@ class WavePayments
     }
 
     /**
-     * Décision du validateur : reçu (le paiement est enregistré sur la facture) ou non reçu.
+     * Décision du validateur : reçu (le paiement est enregistré sur la facture) ou non reçu. $note : validé autrement
+     * (notification de Wave Business, voir WaveNotifications).
      */
-    public function decide(PlatformWavePayment $payment, bool $received, ?User $actor): PlatformWavePayment
+    public function decide(PlatformWavePayment $payment, bool $received, ?User $actor, ?string $note = null): PlatformWavePayment
     {
         if ($payment->status !== PlatformWavePayment::PENDING) {
             return $payment;
         }
 
-        return DB::transaction(function () use ($payment, $received, $actor) {
+        return DB::transaction(function () use ($payment, $received, $actor, $note) {
             $invoice = PlatformInvoice::query()->lockForUpdate()->findOrFail($payment->platform_invoice_id);
             if ($received && $invoice->status === PlatformInvoice::OPEN && $invoice->balance() > 0) {
                 $this->billing->recordPayment($invoice, [
@@ -86,7 +87,7 @@ class WavePayments
                     'method' => 'mobile_money',
                     'reference' => 'Wave '.$payment->payer_phone,
                     'paid_on' => now()->toDateString(),
-                    'notes' => 'Lien marchand Wave, validé'.($actor ? '' : ' avec le code du validateur'),
+                    'notes' => $note ?? 'Lien marchand Wave, validé'.($actor ? '' : ' avec le code du validateur'),
                 ], $actor);
             }
             $payment->update(['status' => $received ? PlatformWavePayment::RECEIVED : PlatformWavePayment::MISSING, 'decided_by' => $actor?->id, 'decided_at' => now()]);

@@ -128,6 +128,7 @@ use App\Http\Controllers\Api\V1\ZonePriceController;
 use App\Http\Controllers\BrandingController;
 use App\Http\Controllers\CourierAppController;
 use App\Http\Controllers\Webhooks\PayDunyaWebhookController;
+use App\Http\Controllers\Webhooks\WaveNotificationController;
 use App\Http\Controllers\Webhooks\WhatsAppBridgeWebhookController;
 use App\Http\Controllers\Webhooks\WhatsAppWebhookController;
 use App\Http\Middleware\VerifyPartnerSignature;
@@ -141,6 +142,8 @@ Route::prefix('webhooks')->name('webhooks.')->group(function () {
     Route::post('whatsapp-bridge', WhatsAppBridgeWebhookController::class)->name('whatsapp-bridge');
     // PayDunya : paiements des e-commerçants (outil live)
     Route::post('paydunya', PayDunyaWebhookController::class)->middleware('throttle:120,1')->name('paydunya');
+    // Téléphone du compte marchand Wave (application Passerelle Wave) : notifications « Paiement réussi », avec son jeton
+    Route::post('wave-notifications', WaveNotificationController::class)->middleware('throttle:60,1')->name('wave-notifications');
 });
 
 // Reprise depuis l'ancienne application (Laravel 5.8) : paquets envoyés par son bouton, avec la clé de reprise
@@ -445,6 +448,9 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::delete('wave/qr', 'removeQr')->middleware($owner)->name('wave.qr.remove');
             Route::put('wave/mail', 'updateMail')->middleware($owner)->name('wave.mail');
             Route::post('wave/test-alert', 'testAlert')->middleware([$owner, 'throttle:5,1'])->name('wave.test-alert');
+            Route::post('wave/gateway', 'linkGateway')->middleware([$owner, 'throttle:10,1'])->name('wave.gateway.link');
+            Route::delete('wave/gateway', 'unlinkGateway')->middleware($owner)->name('wave.gateway.unlink');
+            Route::get('wave/notifications', 'notifications')->middleware($accounting)->name('wave.notifications');
             Route::get('wave/payments', 'pending')->middleware($accounting)->name('wave.pending');
             Route::post('wave/payments/{payment}/decide', 'decide')->middleware($accounting)->name('wave.decide');
         });
