@@ -20,6 +20,7 @@ use App\Services\Assignment\AutoAssigner;
 use App\Services\Couriers\ParcelRelays;
 use App\Services\Finance\FinanceRecorder;
 use App\Services\Merchants\MerchantLocation;
+use App\Services\Platform\DeliveryBilling;
 use App\Services\Stock\StockKeeper;
 use App\Support\Money;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -474,6 +475,8 @@ class OrderWorkflow
                     $order->shipping_reference = filled($context['shipping_reference'] ?? null) ? trim($context['shipping_reference']) : null;
                 }
                 $order->recipient?->increment('deliveries_count');
+                // Facturation à la course livrée : une course retirée du solde Pro
+                app(DeliveryBilling::class)->delivered($order);
 
                 return $delivery;
 

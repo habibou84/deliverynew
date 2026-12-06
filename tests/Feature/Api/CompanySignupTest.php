@@ -9,6 +9,7 @@ use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Models\Zone;
 use App\Notifications\CompanySignedUp;
+use App\Services\Platform\DeliveryBilling;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -141,6 +142,30 @@ class CompanySignupTest extends TestCase
         $this->postJson($this->url('/company-signup'), $this->payload(['slug' => 'trois', 'phone' => '0701020306']))->assertCreated();
         $this->postJson($this->url('/company-signup'), $this->payload(['slug' => 'quatre', 'phone' => '0701020307']))->assertUnprocessable();
         $this->assertSame(4, Company::count());
+    }
+
+    public function test_signup_per_delivery_needs_no_plan_and_starts_with_offered_deliveries(): void
+    {
+        Notification::fake();
+        DeliveryBilling::updateSettings(['default_mode' => DeliveryBilling::DELIVERY]);
+        // Ouvert même sans formule proposée
+        Plan::query()->update(['is_active' => false]);
+
+        $this->getJson($this->url('/company-signup'))->assertOk()
+            ->assertJsonPath('data.open', true)
+            ->assertJsonPath('data.plans', [])
+            ->assertJsonPath('data.delivery.welcome', 100)
+            ->assertJsonPath('data.delivery.packs.0', ['deliveries' => 100, 'price' => 2500, 'per_delivery' => 25]);
+
+        $this->postJson($this->url('/company-signup'), $this->payload(['plan_id' => null]))->assertCreated()
+            ->assertJsonPath('data.company.trial_ends_at', null)
+            ->assertJsonPath('data.company.billing_mode', 'delivery')
+            ->assertJsonPath('data.company.pro_credits', 100);
+
+        $company = Company::where('slug', 'rapide')->firstOrFail();
+        $this->assertSame([null, 'delivery', 100, 100], [$company->plan_id, $company->billing_mode, $company->pro_credits, $company->ai_credits]);
+        $this->assertFalse($company->onTrial());
+        $this->assertFalse($company->awaitsPlan());
     }
 
     public function test_console_can_close_signups(): void

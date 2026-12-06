@@ -42,6 +42,8 @@ use Illuminate\Validation\ValidationException;
  * Après coup (generate) : seulement ce qui n'a pas été payé d'avance, c'est-à-dire la période en cours au passage au
  * prépayé et la formule « À la livraison » (pourcentage de chaque course, retirée des nouvelles inscriptions).
  *
+ * À la course livrée (DeliveryBilling) : rien de tout cela, seulement des packs de courses Pro achetés ici (purchase).
+ *
  * Abonnement impayé : à l'échéance, rappel et bandeau ; 3 jours après, plus de nouvelles courses (« restricted »),
  * tout le reste restant consultable. Tout redevient normal dès que la facture est payée.
  */
@@ -66,7 +68,7 @@ class Billing
      */
     public function generate(string $period): Collection
     {
-        return Company::query()->whereNotNull('plan_id')->where('status', CompanyStatus::Active->value)->with('plan')->orderBy('id')->get()
+        return Company::query()->whereNotNull('plan_id')->where('billing_mode', DeliveryBilling::SUBSCRIPTION)->where('status', CompanyStatus::Active->value)->with('plan')->orderBy('id')->get()
             ->map(fn (Company $company) => $this->invoiceFor($company, $period))
             ->filter(fn (?PlatformInvoice $invoice) => $invoice?->wasRecentlyCreated)
             ->values();
@@ -91,7 +93,8 @@ class Billing
         }
 
         $plan = $company->loadMissing('plan')->plan;
-        if ($plan === null || ($prepaid && $plan->isPercent())) {
+        // À la course livrée : pas de facture de période
+        if ($plan === null || $company->isPerDelivery() || ($prepaid && $plan->isPercent())) {
             return null;
         }
 
@@ -308,7 +311,7 @@ class Billing
      */
     public function prepare(): Collection
     {
-        return Company::query()->whereNotNull('plan_id')->where('status', CompanyStatus::Active->value)->with('plan')->orderBy('id')->get()
+        return Company::query()->whereNotNull('plan_id')->where('billing_mode', DeliveryBilling::SUBSCRIPTION)->where('status', CompanyStatus::Active->value)->with('plan')->orderBy('id')->get()
             ->reject(fn (Company $company) => $company->plan->isPercent())
             ->flatMap(function (Company $company) {
                 $today = CarbonImmutable::now($company->timezone)->startOfDay();
@@ -349,7 +352,7 @@ class Billing
      */
     public function orderQuota(Company $company): ?array
     {
-        $invoice = $this->currentInvoice($company);
+        $invoice = $company->isPerDelivery() ? null : $this->currentInvoice($company);
         if ($invoice === null || ! $invoice->prepaid || $invoice->included_orders === null) {
             return null;
         }
@@ -369,6 +372,12 @@ class Billing
      */
     public function purchaseOptions(Company $company): array
     {
+        // À la course livrée : seulement les packs de courses Pro (actions Jibiat IA comprises)
+        if ($company->isPerDelivery()) {
+            return array_map(fn (array $p) => ['kind' => PlatformInvoice::PRO_PACK, 'label' => "Pack de {$p['deliveries']} courses Pro", 'quantity' => $p['deliveries'],
+                'unit_price' => $p['per_delivery'], 'total' => $p['price'], 'detail' => "{$p['deliveries']} courses livrées et {$p['deliveries']} actions Jibiat IA, sans date limite"],
+                app(DeliveryBilling::class)->packs());
+        }
         $plan = $company->loadMissing('plan')->plan;
         if ($plan === null) {
             return [];
@@ -407,9 +416,11 @@ class Billing
     /**
      * Achat payé tout de suite : facture à payer (par Wave), prise en compte dès le paiement validé.
      */
-    public function purchase(Company $company, string $kind): PlatformInvoice
+    public function purchase(Company $company, string $kind, ?int $quantity = null): PlatformInvoice
     {
-        $option = collect($this->purchaseOptions($company))->firstWhere('kind', $kind);
+        // Plusieurs tailles pour un même achat (packs de courses Pro) : celle demandée
+        $option = collect($this->purchaseOptions($company))->where('kind', $kind)
+            ->first(fn (array $o) => $quantity === null || $o['quantity'] === $quantity);
         if ($option === null) {
             throw ValidationException::withMessages(['kind' => 'Cet achat n\'est pas proposé pour votre formule en ce moment.']);
         }
@@ -458,10 +469,15 @@ class Billing
     /** Achat payé : livreur en plus ajouté (une fois) ; packs comptés d'après les achats payés */
     private function applyPurchase(PlatformInvoice $invoice): void
     {
-        if ($invoice->kind !== PlatformInvoice::COURIER || ($invoice->purchase['applied'] ?? false)) {
+        if (! in_array($invoice->kind, [PlatformInvoice::COURIER, PlatformInvoice::PRO_PACK], true) || ($invoice->purchase['applied'] ?? false)) {
             return;
         }
-        Company::query()->whereKey($invoice->company_id)->increment('extra_couriers', (int) ($invoice->purchase['quantity'] ?? 1));
+        if ($invoice->kind === PlatformInvoice::PRO_PACK) {
+            // Pack de courses Pro : ajouté au solde, même si l'entreprise est repassée à l'abonnement entre-temps
+            app(DeliveryBilling::class)->credit(Company::findOrFail($invoice->company_id), (int) ($invoice->purchase['quantity'] ?? 0));
+        } else {
+            Company::query()->whereKey($invoice->company_id)->increment('extra_couriers', (int) ($invoice->purchase['quantity'] ?? 1));
+        }
         $invoice->forceFill(['purchase' => [...$invoice->purchase, 'applied' => true]])->save();
     }
 
@@ -632,6 +648,13 @@ class Billing
                 $start = $afterTrial;
             }
         }
+        // Retour à l'abonnement après la course livrée : jamais les jours passés dans l'autre mode
+        if ($company->billing_mode_since) {
+            $since = CarbonImmutable::parse($company->billing_mode_since->toDateString(), $tz)->startOfDay();
+            if ($since->gt($start)) {
+                $start = $since;
+            }
+        }
         // Formule choisie par l'entreprise ou attribuée par la console : facturée à partir de ce jour
         if ($company->plan_started_at) {
             $chosen = CarbonImmutable::parse($company->plan_started_at->toDateString(), $tz)->startOfDay();
@@ -725,7 +748,12 @@ class Billing
         $daysLate = $overdue->isEmpty() ? 0 : (int) $overdue->first()->due_at->diffInDays($today);
 
         return [
-            'state' => $company->awaitsPlan() ? self::CHOOSE : $this->stateFor($daysLate, $overdue->isNotEmpty()),
+            'state' => match (true) {
+                $company->awaitsPlan() => self::CHOOSE,
+                // À la course livrée : une ancienne facture d'abonnement reste due, sans jamais suspendre les courses
+                $company->isPerDelivery() && $overdue->isNotEmpty() => self::DUE,
+                default => $this->stateFor($daysLate, $overdue->isNotEmpty()),
+            },
             'amount_due' => (int) $open->sum(fn (PlatformInvoice $i) => $i->balance()),
             'overdue_amount' => (int) $overdue->sum(fn (PlatformInvoice $i) => $i->balance()),
             'days_late' => $daysLate,
@@ -739,6 +767,10 @@ class Billing
      */
     public function isRestricted(Company $company): bool
     {
+        // À la course livrée : jamais de blocage des courses
+        if ($company->isPerDelivery()) {
+            return false;
+        }
         if ($company->awaitsPlan()) {
             return true;
         }
@@ -787,7 +819,7 @@ class Billing
      */
     public function totals(string $period): array
     {
-        $companies = Company::query()->whereNotNull('plan_id')->where('status', CompanyStatus::Active->value)->with('plan')->get();
+        $companies = Company::query()->whereNotNull('plan_id')->where('billing_mode', DeliveryBilling::SUBSCRIPTION)->where('status', CompanyStatus::Active->value)->with('plan')->get();
         // Les petites factures reportées sont comptées dans la facture qui les reprend
         $invoices = PlatformInvoice::query()->whereNotIn('status', [PlatformInvoice::VOID, PlatformInvoice::CARRIED]);
         [$y, $m] = explode('-', $period);

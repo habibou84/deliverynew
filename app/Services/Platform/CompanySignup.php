@@ -37,7 +37,13 @@ class CompanySignup
      */
     public function isOpen(): bool
     {
-        return Tenancy::enabled() && self::enabledInConsole() && $this->plans()->isNotEmpty();
+        return Tenancy::enabled() && self::enabledInConsole() && ($this->perDelivery() || $this->plans()->isNotEmpty());
+    }
+
+    /** Les nouvelles entreprises sont facturées à la course livrée : pas de formule à choisir, pas d'essai */
+    public function perDelivery(): bool
+    {
+        return DeliveryBilling::defaultMode() === DeliveryBilling::DELIVERY;
     }
 
     public static function enabledInConsole(): bool
@@ -80,7 +86,7 @@ class CompanySignup
     /**
      * Crée l'entreprise, prépare son espace et son premier administrateur.
      *
-     * @param  array{name: string, slug: string, plan_id: int, admin_name: string, phone: string, email?: ?string, password: string}  $data
+     * @param  array{name: string, slug: string, plan_id: ?int, admin_name: string, phone: string, email?: ?string, password: string}  $data
      * @return array{0: Company, 1: User}
      */
     public function register(array $data, ?string $ip = null): array
@@ -103,16 +109,21 @@ class CompanySignup
 
         [$company, $user] = DB::transaction(function () use ($data, $ip) {
             $trialDays = (int) config('platform.trial_days');
+            $perDelivery = $this->perDelivery();
 
             $company = Company::create([
                 'name' => $data['name'],
                 'slug' => $data['slug'],
                 'phone' => $data['phone'],
                 'email' => $data['email'] ?? null,
-                'plan_id' => $data['plan_id'],
-                'trial_ends_at' => $trialDays > 0 ? now()->addDays($trialDays)->toDateString() : null,
+                // À la course livrée : ni formule ni essai, des courses Pro offertes au départ
+                'plan_id' => $perDelivery ? null : $data['plan_id'],
+                'trial_ends_at' => ! $perDelivery && $trialDays > 0 ? now()->addDays($trialDays)->toDateString() : null,
             ]);
-            $company->forceFill(['source' => self::SOURCE, 'signup_ip' => $ip])->save();
+            $company->forceFill(['source' => self::SOURCE, 'signup_ip' => $ip, 'billing_mode' => $perDelivery ? DeliveryBilling::DELIVERY : DeliveryBilling::SUBSCRIPTION])->save();
+            if ($perDelivery) {
+                app(DeliveryBilling::class)->welcome($company);
+            }
 
             $this->provisioner->provision($company);
 

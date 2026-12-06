@@ -17,6 +17,7 @@ use App\Services\Messaging\WhatsAppBridge;
 use App\Services\Onboarding\SetupGuide;
 use App\Services\Platform\Billing;
 use App\Services\Platform\CompanySignup;
+use App\Services\Platform\DeliveryBilling;
 use App\Services\Platform\PlatformWhatsApp;
 use App\Services\Platform\Subscription;
 use App\Services\Premium\PremiumCards;
@@ -87,6 +88,30 @@ class ConsoleController extends Controller
     {
         $data = $request->validate(['billing_cycle' => ['required', 'in:monthly,weekly']], [], ['billing_cycle' => 'rythme de facturation']);
         $billing->setCycle($company, $data['billing_cycle']);
+
+        return $this->show($company->fresh(), $subscription);
+    }
+
+    /**
+     * Mode de facturation de l'entreprise, à partir d'aujourd'hui : abonnement (formule) ou à la course livrée
+     * (travail manuel gratuit, Pro en packs de courses). Réversible.
+     */
+    public function billingMode(Request $request, Company $company, DeliveryBilling $delivery, Subscription $subscription): JsonResponse
+    {
+        $data = $request->validate(['billing_mode' => ['required', 'in:'.implode(',', DeliveryBilling::MODES)]], [], ['billing_mode' => 'mode de facturation']);
+        $delivery->switch($company, $data['billing_mode']);
+
+        return $this->show($company->fresh(), $subscription);
+    }
+
+    /**
+     * Courses Pro offertes à l'entreprise par l'équipe (geste commercial), avec autant d'actions Jibiat IA.
+     */
+    public function grantPro(Request $request, Company $company, DeliveryBilling $delivery, Subscription $subscription): JsonResponse
+    {
+        abort_unless($company->isPerDelivery(), 422, 'Cette entreprise n\'est pas facturée à la course livrée.');
+        $data = $request->validate(['deliveries' => ['required', 'integer', 'min:1', 'max:100000']], [], ['deliveries' => 'courses']);
+        $delivery->credit($company, (int) $data['deliveries']);
 
         return $this->show($company->fresh(), $subscription);
     }
@@ -276,6 +301,8 @@ class ConsoleController extends Controller
             'last_order_at' => $c->last_order_at,
             'plan' => $c->plan ? ['id' => $c->plan->id, 'name' => $c->plan->name] : null,
             'must_choose_plan' => $c->awaitsPlan(),
+            'billing_mode' => $c->billing_mode ?: DeliveryBilling::SUBSCRIPTION,
+            'pro_credits' => (int) $c->pro_credits,
             'trial_ends_at' => $c->trial_ends_at?->toDateString(),
             'on_trial' => $c->onTrial(),
             // Inscrite seule en ligne (null : créée dans la console)

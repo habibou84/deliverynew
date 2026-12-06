@@ -111,6 +111,7 @@ class Order extends Model
             'prepared_at' => 'datetime',
             'picked_up_at' => 'datetime',
             'delivered_at' => 'datetime',
+            'pro_billed_at' => 'datetime',
             'rating_requested_at' => 'datetime',
             'delivery_code_unverified_at' => 'datetime',
             'held_since' => 'datetime',

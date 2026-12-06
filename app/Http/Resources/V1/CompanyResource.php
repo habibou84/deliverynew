@@ -87,6 +87,8 @@ class CompanyResource extends JsonResource
             // Programme Premium : ouvert par la console, ou niveaux déjà créés par l'entreprise (à gérer encore)
             'premium_program' => app(PremiumCards::class)->settings()['enabled'] || PremiumLevel::forCompany($this->resource->id)->exists(),
             'plan' => $this->whenLoaded('plan', fn () => $this->plan ? ['id' => $this->plan->id, 'name' => $this->plan->name] : null),
+            // Facturation : abonnement (formule) ou à la course livrée (gratuit + Pro en packs de courses)
+            'billing_mode' => $this->billing_mode ?: 'subscription',
             // Sans formule : en illimité (false) ou invitée à choisir la sienne (true)
             'must_choose_plan' => $this->resource->awaitsPlan(),
             'trial_ends_at' => $this->trial_ends_at?->toDateString(),
