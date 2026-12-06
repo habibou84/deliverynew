@@ -632,7 +632,7 @@ class Billing
                 $start = $afterTrial;
             }
         }
-        // Formule choisie par l'entreprise : facturée à partir de ce jour
+        // Formule choisie par l'entreprise ou attribuée par la console : facturée à partir de ce jour
         if ($company->plan_started_at) {
             $chosen = CarbonImmutable::parse($company->plan_started_at->toDateString(), $tz)->startOfDay();
             if ($chosen->gt($start)) {

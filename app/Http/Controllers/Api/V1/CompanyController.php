@@ -88,8 +88,12 @@ class CompanyController extends Controller
         // Une formule attribuée, ou l'illimité : l'entreprise n'a plus à choisir ; plus de formule : plus de début de formule
         if (array_key_exists('plan_id', $data)) {
             $data['must_choose_plan'] = $data['plan_id'] === null && (bool) ($data['must_choose_plan'] ?? false);
-            if ($data['plan_id'] !== $company->plan_id) {
+            // Formule attribuée à une entreprise qui n'en avait pas : facturée à partir d'aujourd'hui, pas depuis le
+            // début de la période. Changement de formule : la date de départ reste. Formule retirée : plus de date
+            if ($data['plan_id'] === null) {
                 $data['plan_started_at'] = null;
+            } elseif ($company->plan_id === null) {
+                $data['plan_started_at'] = now($company->timezone)->toDateString();
             }
         } else {
             unset($data['must_choose_plan']);
