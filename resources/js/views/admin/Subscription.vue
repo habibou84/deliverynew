@@ -3,6 +3,27 @@
     <h1 class="text-xl font-bold">Mon abonnement</h1>
 
     <template v-if="summary">
+      <!-- Formule à choisir par l'entreprise -->
+      <div v-if="summary.plan_offers" class="card space-y-3 p-4 text-sm ring-2 ring-red-300">
+        <div>
+          <h2 class="font-semibold">Choisissez votre formule</h2>
+          <p class="text-slate-600">La création de courses est suspendue tant qu'aucune formule n'est choisie. La formule commence aujourd'hui : le reste de la période en cours est à payer tout de suite.</p>
+        </div>
+        <p v-if="!summary.plan_offers.length" class="text-slate-600">Aucune formule n'est proposée pour le moment : contactez-nous.</p>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div v-for="o in summary.plan_offers" :key="o.id" class="flex flex-col gap-1 rounded-lg border p-3">
+            <p class="font-semibold">{{ o.name }}</p>
+            <p class="text-base font-bold">{{ o.pricing === 'percent' ? `${Number(o.percent_rate)} % des frais de livraison` : `${money(o.price_monthly)} / mois` }}</p>
+            <p v-if="o.description" class="text-slate-600">{{ o.description }}</p>
+            <p class="flex-1 text-xs text-slate-600">
+              <template v-if="o.pricing !== 'percent'">{{ o.included_orders !== null ? `${o.included_orders} courses incluses par mois` : 'Courses illimitées' }}</template>
+              <template v-if="o.max_couriers"> · {{ o.max_couriers }} livreur{{ o.max_couriers > 1 ? 's' : '' }}</template>
+            </p>
+            <button class="btn-primary !py-1" :disabled="choosing" @click="choosePlan(o)">Choisir cette formule</button>
+          </div>
+        </div>
+      </div>
+
       <!-- À payer -->
       <div v-if="summary.billing.amount_due" :class="['card p-4 space-y-2', summary.billing.state === 'ok' ? '' : 'ring-2', ringClass]">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -204,6 +225,7 @@ import { RouterLink } from 'vue-router'
 import http, { apiErrorMessage } from '../../bootstrap/axios'
 import InvoiceStatus from '../../components/InvoiceStatus.vue'
 import Modal from '../../components/Modal.vue'
+import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toasts'
 import AiInPlan from '../../components/AiInPlan.vue'
 import SubscriptionSummary from '../../components/SubscriptionSummary.vue'
@@ -329,6 +351,27 @@ async function buy(p) {
     toasts.error(apiErrorMessage(e))
   } finally {
     buying.value = false
+  }
+}
+
+// Entreprise sans formule : elle choisit la sienne, puis paie le reste de la période en cours
+const choosing = ref(false)
+async function choosePlan(offer) {
+  if (!await confirmDialog(`Choisir la formule ${offer.name} ? Elle commence aujourd'hui. Pour en changer ensuite, il faudra nous contacter.`)) return
+  choosing.value = true
+  try {
+    const invoice = (await http.post('/subscription/plan', { plan_id: offer.id })).data.data.invoice
+    // Le bandeau « choisissez votre formule » disparaît
+    await Promise.all([load(), useAuthStore().fetchUser().catch(() => {})])
+    if (invoice?.status === 'open' && summary.value.wave) {
+      openWave(invoice)
+    } else {
+      toasts.success(invoice ? `Formule ${offer.name} choisie : facture ${invoice.number} à payer.` : `Formule ${offer.name} choisie.`)
+    }
+  } catch (e) {
+    toasts.error(apiErrorMessage(e))
+  } finally {
+    choosing.value = false
   }
 }
 

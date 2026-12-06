@@ -3,7 +3,7 @@
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div>
         <p class="text-sm text-slate-600">Formule</p>
-        <p class="text-lg font-semibold">{{ summary.plan ? summary.plan.name : 'Sans formule (aucune limite)' }}</p>
+        <p class="text-lg font-semibold">{{ summary.plan ? summary.plan.name : (summary.must_choose_plan ? 'Sans formule : à choisir' : 'Illimité (aucune limite)') }}</p>
         <p v-if="summary.plan && isPercent" class="text-sm text-slate-600">
           {{ rate(summary.plan.percent_rate) }} des frais de livraison de chaque course prise en charge{{ limits }}
         </p>
