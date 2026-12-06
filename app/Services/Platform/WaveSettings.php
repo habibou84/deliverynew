@@ -186,6 +186,8 @@ class WaveSettings
             ],
             'sms_ready' => $this->smsReady(),
             'whatsapp_ready' => app(PlatformWhatsApp::class)->connected(),
+            // Téléphone du compte marchand relié : les paiements se valident seuls (voir WaveNotifications)
+            'gateway' => app(WaveNotifications::class)->state(),
         ];
     }
 

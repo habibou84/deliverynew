@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\PlatformWavePayment;
 use App\Rules\PhoneNumber as PhoneRule;
+use App\Services\Platform\WaveNotifications;
 use App\Services\Platform\WavePayments;
 use App\Services\Platform\WaveSettings;
 use App\Support\PhoneNumber;
@@ -89,6 +90,33 @@ class ConsoleWaveController extends Controller
     public function testAlert(): JsonResponse
     {
         return response()->json(['data' => $this->payments->test()]);
+    }
+
+    /**
+     * Relier le téléphone du compte marchand Wave (application Passerelle Wave) : nouveau code de liaison, montré une
+     * seule fois ; un téléphone déjà relié ne marche plus. Ce code valide des paiements : mot de passe redemandé.
+     */
+    public function linkGateway(Request $request, WaveNotifications $notifications): JsonResponse
+    {
+        $request->validate(['current_password' => ['required', 'string', 'current_password:sanctum']], ['current_password.current_password' => 'Mot de passe incorrect.'], ['current_password' => 'mot de passe']);
+        $token = $notifications->rotateToken();
+
+        return response()->json(['data' => [...$this->settings->present(), 'gateway_code' => WaveNotifications::endpoint().'#'.$token]]);
+    }
+
+    public function unlinkGateway(WaveNotifications $notifications): JsonResponse
+    {
+        $notifications->revokeToken();
+
+        return $this->show();
+    }
+
+    /**
+     * Dernières notifications de Wave Business reçues du téléphone, et ce qu'elles ont donné.
+     */
+    public function notifications(WaveNotifications $notifications): JsonResponse
+    {
+        return response()->json(['data' => $notifications->recent()]);
     }
 
     /**
