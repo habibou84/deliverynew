@@ -84,4 +84,25 @@ class PlanChoiceTest extends TestCase
         $this->assertFalse($this->company->fresh()->must_choose_plan);
         $this->getJson('/api/v1/console/companies')->assertOk()->assertJsonPath('data.0.must_choose_plan', false);
     }
+
+    public function test_a_plan_given_by_the_console_in_the_middle_of_the_month_is_billed_from_that_day(): void
+    {
+        // Entreprise en illimité depuis janvier ; la console lui attribue une formule le 6 décembre
+        Sanctum::actingAs($this->root);
+        $this->patchJson("/api/v1/companies/{$this->company->id}", ['plan_id' => $this->plan->id])->assertOk();
+        $this->assertSame('2026-12-06', $this->company->fresh()->plan_started_at->toDateString());
+
+        // Facture de décembre : du 6 au 31 (26 jours sur 31), pas le mois entier
+        $invoice = app(Billing::class)->invoiceMonth($this->company->fresh(), '2026-12');
+        $this->assertSame(['2026-12-06', '2026-12-31', 26000], [$invoice->period_start->toDateString(), $invoice->period_end->toDateString(), $invoice->base_amount]);
+
+        // Changer de formule ne déplace pas le départ ; la retirer l'efface
+        $other = Plan::create(['name' => 'Pro', 'price_monthly' => 62000, 'included_orders' => 500, 'overage_per_order' => 100, 'is_active' => true, 'position' => 2, 'features' => []]);
+        CarbonImmutable::setTestNow('2026-12-20 10:00:00');
+        Carbon::setTestNow('2026-12-20 10:00:00');
+        $this->patchJson("/api/v1/companies/{$this->company->id}", ['plan_id' => $other->id])->assertOk();
+        $this->assertSame('2026-12-06', $this->company->fresh()->plan_started_at->toDateString());
+        $this->patchJson("/api/v1/companies/{$this->company->id}", ['plan_id' => null])->assertOk();
+        $this->assertNull($this->company->fresh()->plan_started_at);
+    }
 }

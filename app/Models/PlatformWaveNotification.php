@@ -22,11 +22,11 @@ class PlatformWaveNotification extends Model
     /** Pas un paiement reçu, ou texte non compris */
     public const IGNORED = 'ignored';
 
-    protected $fillable = ['fingerprint', 'text', 'payer_name', 'payer_phone', 'amount', 'posted_at', 'outcome', 'platform_wave_payment_id'];
+    protected $fillable = ['fingerprint', 'text', 'payer_name', 'payer_phone', 'amount', 'posted_at', 'paid_at', 'outcome', 'platform_wave_payment_id'];
 
     protected function casts(): array
     {
-        return ['amount' => 'integer', 'posted_at' => 'datetime'];
+        return ['amount' => 'integer', 'posted_at' => 'datetime', 'paid_at' => 'datetime'];
     }
 
     public function payment(): BelongsTo

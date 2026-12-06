@@ -564,6 +564,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
         Route::delete('subscription/purchases/{invoice}', [SubscriptionController::class, 'cancelPurchase'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.purchase.cancel');
         Route::put('subscription/billing-cycle', [SubscriptionController::class, 'updateCycle'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.cycle');
         Route::post('subscription/invoices/{invoice}/wave', [SubscriptionController::class, 'waveStart'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.wave');
+        Route::get('subscription/wave-payments', [SubscriptionController::class, 'wavePayments'])->middleware('can:settings.manage')->name('subscription.wave.index');
         Route::post('subscription/wave-payments/{payment}/paid', [SubscriptionController::class, 'waveClaim'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.wave.paid');
 
         Route::get('roles', [RoleController::class, 'index'])->name('roles.index');

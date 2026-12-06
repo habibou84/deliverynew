@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\WavePaymentAutoValidated;
 use App\Services\Platform\WaveNotifications;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\BuildsDeliveryWorld;
@@ -65,9 +66,12 @@ class WaveNotificationTest extends TestCase
             ['Authorization' => 'Bearer '.($token ?? $this->token)]);
     }
 
-    private static function text(string $amount = '25 000F', string $phone = '0709980885'): string
+    /** Texte de Wave Business ; $paidAt : heure du paiement écrite par Wave (maintenant par défaut) */
+    private static function text(string $amount = '25 000F', string $phone = '0709980885', ?Carbon $paidAt = null): string
     {
-        return "Paiement À DISTANCE reçu: Mahamadou Adamu ({$phone}) a payé {$amount} le 06/12/2026 08h45.";
+        $when = ($paidAt ?? now())->copy()->setTimezone('Africa/Abidjan')->format('d/m/Y H\\hi');
+
+        return "Paiement À DISTANCE reçu: Mahamadou Adamu ({$phone}) a payé {$amount} le {$when}.";
     }
 
     public function test_the_wave_notification_validates_the_announced_payment(): void
@@ -116,8 +120,10 @@ class WaveNotificationTest extends TestCase
         $invoice = $this->invoice('FAC-202610-0001');
         $id = $this->announce($invoice);
 
-        // Payé une heure avant l'annonce : ce n'est pas ce paiement
-        $this->notify(self::text(), ['posted_at' => now()->subHour()->toIso8601String()])->assertJsonPath('data.outcome', 'unmatched');
+        // Payé une heure avant l'annonce (heure écrite par Wave), même si le téléphone ne le transmet que maintenant
+        $this->notify(self::text(paidAt: now()->subHour()))->assertJsonPath('data.outcome', 'unmatched');
+        // Texte sans heure : l'heure d'arrivée sur le téléphone sert de repère
+        $this->notify('Paiement reçu: Mahamadou Adamu (0709980885) a payé 25 000F.', ['posted_at' => now()->subHour()->toIso8601String()])->assertJsonPath('data.outcome', 'unmatched');
         // Annonce de plus de 48 heures
         PlatformWavePayment::query()->whereKey($id)->update(['created_at' => now()->subHours(50)]);
         $this->notify(self::text(), ['key' => 'autre'])->assertJsonPath('data.outcome', 'unmatched');
@@ -180,10 +186,38 @@ class WaveNotificationTest extends TestCase
         $this->getJson('/api/v1/console/wave/notifications')->assertForbidden();
     }
 
+    public function test_a_notification_delivered_late_is_dated_by_wave_and_the_company_screen_follows(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-06 23:50:00'));
+        $invoice = $this->invoice('FAC-202610-0001');
+        $id = $this->announce($invoice);
+        $this->getJson('/api/v1/subscription/wave-payments')->assertOk()->assertJsonPath('data.0.id', $id)->assertJsonPath('data.0.status', 'pending');
+
+        // Payé à 23h55 ; le téléphone, sans réseau, ne transmet que le lendemain matin
+        $paidAt = Carbon::parse('2026-12-06 23:55:00');
+        $this->travelTo(Carbon::parse('2026-12-07 07:30:00'));
+        $this->notify(self::text(paidAt: $paidAt), ['posted_at' => now()->toIso8601String()])->assertOk()->assertJsonPath('data.outcome', 'matched');
+
+        // Le paiement est daté du jour où Wave l'a reçu
+        $this->assertSame('2026-12-06', $invoice->payments()->sole()->paid_on->toDateString());
+        $this->assertSame('2026-12-06 23:55:00', PlatformWaveNotification::sole()->paid_at->toDateTimeString());
+
+        // L'écran de l'entreprise relit cet état pour se mettre à jour seul ; une autre entreprise ne le voit pas
+        Sanctum::actingAs($this->admin);
+        $this->getJson('/api/v1/subscription/wave-payments')->assertOk()->assertJsonPath('data.0.status', 'received')->assertJsonPath('data.0.invoice_id', $invoice->id);
+        Sanctum::actingAs($this->root);
+        $this->getJson('/api/v1/subscription/wave-payments')->assertNotFound();
+        $this->getJson('/api/v1/console/wave/notifications')->assertJsonPath('data.0.paid_at', fn ($v) => str_starts_with((string) $v, '2026-12-06T23:55'));
+    }
+
     public function test_reading_the_wave_business_text(): void
     {
-        $this->assertSame(['name' => 'Mahamadou Adamu', 'phone' => '+2250709980885', 'amount' => 200],
-            WaveNotifications::parse('Paiement À DISTANCE reçu: Mahamadou Adamu (0709980885) a payé 200F le 06/12/2026 08h45.'));
+        $read = WaveNotifications::parse('Paiement À DISTANCE reçu: Mahamadou Adamu (0709980885) a payé 200F le 06/12/2026 08h45.');
+        $this->assertSame(['Mahamadou Adamu', '+2250709980885', 200, '2026-12-06 08:45:00'], [$read['name'], $read['phone'], $read['amount'], $read['paid_at']->toDateTimeString()]);
+        // Date sans heure, ou pas de date : le reste est lu quand même
+        $this->assertSame('2026-12-06 00:00:00', WaveNotifications::parse('Paiement reçu: Awa (0709980885) a payé 200F le 06/12/2026.')['paid_at']->toDateTimeString());
+        $this->assertNull(WaveNotifications::parse('Paiement reçu: Awa (0709980885) a payé 200F.')['paid_at']);
+        $this->assertNull(WaveNotifications::parse('Paiement reçu: Awa (0709980885) a payé 200F le 31/02/2026 08h45.')['paid_at']);
         // Montants avec séparateurs (espace insécable, point), paiement sur place
         $this->assertSame(25000, WaveNotifications::parse("Paiement reçu: Awa K. (07 09 98 08 85) a payé 25\u{202F}000F le 06/12/2026 08h45.")['amount']);
         $this->assertSame(1250000, WaveNotifications::parse('Paiement reçu: Awa (+2250709980885) a payé 1.250.000 FCFA le 06/12/2026.')['amount']);
