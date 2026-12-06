@@ -22,7 +22,12 @@ class ParcelRelayController extends Controller
     /** Livreur : colis à remettre et à recevoir */
     public function mine(Request $request): JsonResponse
     {
-        return response()->json(['data' => $this->relays->board($this->courier($request))]);
+        $courier = $this->courier($request);
+
+        return response()->json([
+            'data' => $this->relays->board($courier),
+            'meta' => ['enabled' => ParcelRelays::enabled($request->user()->company)],
+        ]);
     }
 
     /** Livreur qui a les colis : prépare le relais et obtient le code à montrer */
@@ -68,11 +73,16 @@ class ParcelRelayController extends Controller
     }
 
     /** Dispatch : relais à faire et relais faits aujourd'hui */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         Gate::authorize('dispatch', Order::class);
 
-        return response()->json(['data' => $this->relays->today(), 'meta' => ['awaiting' => ParcelRelays::awaitingCount()]]);
+        // Relais coupés : rien à afficher (d'anciens colis « à relayer » ne comptent plus)
+        if (! ParcelRelays::enabled($request->user()->company)) {
+            return response()->json(['data' => ['awaiting' => [], 'done' => []], 'meta' => ['awaiting' => 0, 'enabled' => false]]);
+        }
+
+        return response()->json(['data' => $this->relays->today(), 'meta' => ['awaiting' => ParcelRelays::awaitingCount(), 'enabled' => true]]);
     }
 
     /** Dispatch : valide le relais à la place des livreurs (téléphone en panne), avec un motif */

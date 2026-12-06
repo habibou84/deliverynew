@@ -10,12 +10,18 @@
         <span class="block text-slate-600">Sans réseau, le livreur enregistre quand même ses étapes ; l'application les envoie au retour du réseau.</span>
       </span>
     </label>
-    <label class="flex items-start gap-2 text-sm">
-      <input v-model="form.relay_required" type="checkbox" class="mt-1">
-      <span>Relais obligatoire entre livreurs
-        <span class="block text-slate-600">Si le colis est chez un autre livreur, celui qui livre doit d'abord le recevoir en scannant le QR code de l'autre livreur avant de partir livrer.</span>
-      </span>
-    </label>
+    <!-- Relais entre livreurs : coupés, possibles ou obligatoires (deux réglages : relays_enabled et relay_required) -->
+    <fieldset>
+      <legend class="label">Relais entre livreurs</legend>
+      <p class="text-xs text-slate-600 mb-2">Quand le colis est chez un livreur et que la livraison est confiée à un autre.</p>
+      <div :class="['grid gap-2', panel ? '' : 'sm:grid-cols-3']">
+        <label v-for="m in RELAY_MODES" :key="m.value" :class="['rounded-lg border p-3 text-sm cursor-pointer', relayMode === m.value ? 'border-slate-900 ring-1 ring-slate-900' : 'border-slate-200']">
+          <input v-model="relayMode" type="radio" :value="m.value" :name="`relay-mode${uid}`" class="mr-1">
+          <strong>{{ m.label }}</strong>
+          <span class="block text-xs text-slate-600 mt-1">{{ m.help }}</span>
+        </label>
+      </div>
+    </fieldset>
     <label class="flex items-start gap-2 text-sm">
       <input v-model="form.return_confirmation" type="checkbox" class="mt-1">
       <span>Faire confirmer chaque retour par le marchand
@@ -61,8 +67,18 @@
 <script setup>
 import SettingsBlock from '../SettingsBlock.vue'
 import MoreHelp from '../MoreHelp.vue'
-import { CUSTODY_MODES } from '../../../views/admin/settings/options'
+import { computed } from 'vue'
+import { CUSTODY_MODES, RELAY_MODES, relayMode as modeOf } from '../../../views/admin/settings/options'
 
 const props = defineProps({ form: { type: Object, required: true }, panel: Boolean })
 const uid = props.panel ? '-panel' : ''
+
+// Un seul choix pour l'utilisateur, deux réglages enregistrés
+const relayMode = computed({
+  get: () => modeOf(props.form),
+  set: (v) => {
+    props.form.relays_enabled = v !== 'off'
+    if (v !== 'off') props.form.relay_required = v === 'required'
+  },
+})
 </script>

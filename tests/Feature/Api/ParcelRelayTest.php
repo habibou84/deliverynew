@@ -203,4 +203,39 @@ class ParcelRelayTest extends TestCase
         Sanctum::actingAs($this->admin);
         $this->patchJson("/api/v1/companies/{$this->company->id}", ['relay_required' => true])->assertOk()->assertJsonPath('data.relay_required', true);
     }
+
+    public function test_relays_switched_off_nothing_to_relay_and_the_delivery_starts(): void
+    {
+        $this->company->update(['relays_enabled' => false]);
+        $order = $this->heldByA();
+
+        // Rien à relayer, même avec « Relais obligatoire » resté coché
+        Sanctum::actingAs($this->courierB->user);
+        $this->getJson('/api/v1/courier/missions')->assertOk()
+            ->assertJsonPath('data.0.relay_from', null)
+            ->assertJsonPath('meta.relays', 0);
+        $this->getJson('/api/v1/courier/relays')->assertOk()
+            ->assertJsonPath('data.receive', [])
+            ->assertJsonPath('meta.enabled', false);
+
+        // A ne peut plus préparer de relais, le dispatch non plus
+        Sanctum::actingAs($this->courierA->user);
+        $this->postJson('/api/v1/courier/relays', ['to_courier_id' => $this->courierB->id, 'order_ids' => [$order->id]])
+            ->assertStatus(422)->assertJsonPath('errors.order_ids.0', 'Les relais entre livreurs sont désactivés par votre agence.');
+        Sanctum::actingAs($this->dispatcher);
+        $this->getJson('/api/v1/relays')->assertOk()->assertJsonPath('data.awaiting', [])->assertJsonPath('meta.enabled', false);
+        $this->getJson("/api/v1/orders/{$order->id}")->assertJsonPath('data.relay_needed', false);
+        $this->postJson('/api/v1/relays/validate', [
+            'from_courier_id' => $this->courierA->id, 'to_courier_id' => $this->courierB->id, 'order_ids' => [$order->id], 'reason' => 'téléphone en panne',
+        ])->assertStatus(422);
+
+        // B part livrer sans relais : le colis passe chez lui
+        $this->move($order, $this->courierB->user, 'out_for_delivery')->assertOk();
+        $this->assertSame($this->courierB->id, $order->fresh()->held_by_courier_id);
+        $this->assertSame(0, ParcelRelay::count());
+
+        // Réglage modifiable par l'administrateur
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/v1/companies/{$this->company->id}", ['relays_enabled' => true])->assertOk()->assertJsonPath('data.relays_enabled', true);
+    }
 }
