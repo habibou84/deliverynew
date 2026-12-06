@@ -71,22 +71,22 @@ class WavePayments
 
     /**
      * Décision du validateur : reçu (le paiement est enregistré sur la facture) ou non reçu. $note : validé autrement
-     * (notification de Wave Business, voir WaveNotifications).
+     * (notification de Wave Business, voir WaveNotifications), $paidOn : jour du paiement écrit par Wave.
      */
-    public function decide(PlatformWavePayment $payment, bool $received, ?User $actor, ?string $note = null): PlatformWavePayment
+    public function decide(PlatformWavePayment $payment, bool $received, ?User $actor, ?string $note = null, ?string $paidOn = null): PlatformWavePayment
     {
         if ($payment->status !== PlatformWavePayment::PENDING) {
             return $payment;
         }
 
-        return DB::transaction(function () use ($payment, $received, $actor, $note) {
+        return DB::transaction(function () use ($payment, $received, $actor, $note, $paidOn) {
             $invoice = PlatformInvoice::query()->lockForUpdate()->findOrFail($payment->platform_invoice_id);
             if ($received && $invoice->status === PlatformInvoice::OPEN && $invoice->balance() > 0) {
                 $this->billing->recordPayment($invoice, [
                     'amount' => min($payment->amount, $invoice->balance()),
                     'method' => 'mobile_money',
                     'reference' => 'Wave '.$payment->payer_phone,
-                    'paid_on' => now()->toDateString(),
+                    'paid_on' => $paidOn ?? now()->toDateString(),
                     'notes' => $note ?? 'Lien marchand Wave, validé'.($actor ? '' : ' avec le code du validateur'),
                 ], $actor);
             }

@@ -159,6 +159,19 @@ class SubscriptionController extends Controller
     }
 
     /**
+     * Paiements Wave annoncés depuis deux jours et leur état : l'écran les relit pour se mettre à jour seul dès que
+     * le paiement est validé.
+     */
+    public function wavePayments(Request $request): JsonResponse
+    {
+        abort_if($request->user()->company_id === null, 404, 'Aucune entreprise.');
+        $payments = PlatformWavePayment::query()->where('company_id', $request->user()->company_id)->where('created_at', '>=', now()->subDays(2))
+            ->latest('id')->limit(20)->get(['id', 'platform_invoice_id', 'status']);
+
+        return response()->json(['data' => $payments->map(fn (PlatformWavePayment $p) => ['id' => $p->id, 'invoice_id' => $p->platform_invoice_id, 'status' => $p->status])->values()]);
+    }
+
+    /**
      * « J'ai payé » : le validateur est prévenu une seconde fois.
      */
     public function waveClaim(Request $request, PlatformWavePayment $payment, WavePayments $payments, WaveSettings $wave): JsonResponse

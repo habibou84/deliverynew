@@ -220,7 +220,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import http, { apiErrorMessage } from '../../bootstrap/axios'
 import InvoiceStatus from '../../components/InvoiceStatus.vue'
@@ -406,13 +406,49 @@ async function startWave() {
   }
 }
 
+// Paiement validé (seul, par la notification de Wave Business, ou par le validateur) : l'écran se met à jour sans
+// rechargement. Tant qu'un paiement est annoncé, son état est relu toutes les 4 secondes, et tout de suite au
+// retour de l'application Wave.
+let waveTimer = null
+let waveChecking = false
+const waveWatched = () => [...(summary.value?.wave_pending ?? []).map((p) => p.id), ...(wave.open && wave.payment ? [wave.payment.id] : [])]
+
+async function checkWave() {
+  const watched = waveWatched()
+  if (!watched.length || waveChecking || document.hidden) return
+  waveChecking = true
+  try {
+    const states = (await http.get('/subscription/wave-payments')).data.data
+    const decided = states.filter((s) => watched.includes(s.id) && s.status !== 'pending')
+    if (!decided.length) return
+    const received = decided.find((s) => s.status === 'received')
+    if (wave.open && decided.some((s) => s.id === wave.payment?.id)) wave.open = false
+    await Promise.all([load(), useAuthStore().fetchUser().catch(() => {})])
+    if (received) toasts.success('Paiement reçu : votre facture est payée. Merci !')
+    else toasts.error('Votre paiement Wave n\'a pas été retrouvé. Vérifiez dans Wave, puis réessayez ou contactez-nous.')
+  } catch {
+    // Réseau coupé un instant : nouvel essai au prochain tour
+  } finally {
+    waveChecking = false
+  }
+}
+
+onMounted(() => {
+  waveTimer = setInterval(checkWave, 4000)
+  document.addEventListener('visibilitychange', checkWave)
+})
+onUnmounted(() => {
+  clearInterval(waveTimer)
+  document.removeEventListener('visibilitychange', checkWave)
+})
+
 async function claimWave() {
   wave.busy = true
   wave.error = ''
   try {
     await http.post(`/subscription/wave-payments/${wave.payment.id}/paid`)
     wave.open = false
-    toasts.success(`Merci ! Nous vérifions votre paiement de ${money(wave.payment.amount)}. Il sera enregistré sur la facture dès qu'il est confirmé.`)
+    toasts.success(`Merci ! Nous vérifions votre paiement de ${money(wave.payment.amount)}. Cette page se met à jour dès qu'il est confirmé.`)
     await load()
   } catch (e) {
     wave.error = apiErrorMessage(e)
