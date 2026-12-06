@@ -96,6 +96,8 @@ class Company extends Model
         'whatsapp_qr_enabled',
         'status',
         'plan_id',
+        'must_choose_plan',
+        'plan_started_at',
         'trial_ends_at',
     ];
 
@@ -172,6 +174,8 @@ class Company extends Model
             'same_courier_delivery' => 'boolean',
             'status' => CompanyStatus::class,
             'trial_ends_at' => 'date:Y-m-d',
+            'must_choose_plan' => 'boolean',
+            'plan_started_at' => 'date:Y-m-d',
             'legacy_import_key_expires_at' => 'datetime',
             'legacy_import_used_at' => 'datetime',
             'legacy_switch_at' => 'datetime',
@@ -399,6 +403,15 @@ class Company extends Model
             fn (PlatformFeature $f) => $f->value,
             array_filter(PlatformFeature::cases(), fn (PlatformFeature $f) => $this->hasFeature($f)),
         ));
+    }
+
+    /**
+     * Sans formule et invitée à choisir la sienne (« Mon abonnement ») : plus de nouvelles courses d'ici là.
+     * Sans formule et sans cette invitation : illimité.
+     */
+    public function awaitsPlan(): bool
+    {
+        return $this->plan_id === null && (bool) $this->must_choose_plan;
     }
 
     public function onTrial(): bool

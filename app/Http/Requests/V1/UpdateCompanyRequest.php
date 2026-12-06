@@ -22,7 +22,7 @@ class UpdateCompanyRequest extends FormRequest
         }
 
         // Statut, adresse (slug), formule et essai : gérés par le super administrateur
-        if ($this->hasAny(['status', 'slug', 'plan_id', 'trial_ends_at'])) {
+        if ($this->hasAny(['status', 'slug', 'plan_id', 'must_choose_plan', 'trial_ends_at'])) {
             return $this->user()->can('changeStatus', $company);
         }
 
@@ -104,6 +104,8 @@ class UpdateCompanyRequest extends FormRequest
             'status' => ['sometimes', 'required', new Enum(CompanyStatus::class)],
             // Vide = sans formule (aucune limite)
             'plan_id' => ['sometimes', 'nullable', 'integer', 'exists:plans,id'],
+            // Sans formule : l'entreprise choisit la sienne (sinon illimité)
+            'must_choose_plan' => ['sometimes', 'boolean'],
             'trial_ends_at' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
         ];
     }

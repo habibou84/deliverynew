@@ -87,10 +87,12 @@ class CompanyResource extends JsonResource
             // Programme Premium : ouvert par la console, ou niveaux déjà créés par l'entreprise (à gérer encore)
             'premium_program' => app(PremiumCards::class)->settings()['enabled'] || PremiumLevel::forCompany($this->resource->id)->exists(),
             'plan' => $this->whenLoaded('plan', fn () => $this->plan ? ['id' => $this->plan->id, 'name' => $this->plan->name] : null),
+            // Sans formule : en illimité (false) ou invitée à choisir la sienne (true)
+            'must_choose_plan' => $this->resource->awaitsPlan(),
             'trial_ends_at' => $this->trial_ends_at?->toDateString(),
             // Facture impayée (bandeau du back-office) : seulement pour qui gère l'abonnement
             'billing_state' => $this->when(
-                $this->plan_id !== null && (bool) $request->user()?->can('settings.manage') && ! $request->user()->isSuperAdmin(),
+                ($this->plan_id !== null || $this->resource->awaitsPlan()) && (bool) $request->user()?->can('settings.manage') && ! $request->user()->isSuperAdmin(),
                 fn () => app(Billing::class)->state($this->resource)['state'],
             ),
             // Mode sans carte du numéro WhatsApp de l'agence (bandeau du back-office) : pour qui gère les réglages

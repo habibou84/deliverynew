@@ -72,13 +72,15 @@
             <div>
               <label class="label" for="s-plan">Formule</label>
               <select id="s-plan" v-model="sub.plan_id" class="input">
-                <option :value="null">Sans formule (aucune limite)</option>
+                <option value="unlimited">Illimité (aucune limite, aucune facture)</option>
+                <option value="choose">Sans formule : l'entreprise choisit elle-même</option>
                 <option v-for="p in plans" :key="p.id" :value="p.id" :disabled="!p.is_active && p.id !== company.plan?.id">
                   {{ p.name }} · {{ money(p.price_monthly) }} / mois{{ p.is_active ? '' : ' (retirée)' }}
                 </option>
               </select>
+              <p v-if="sub.plan_id === 'choose'" class="mt-1 text-xs text-amber-700">L'entreprise ne peut plus créer de courses tant qu'elle n'a pas choisi sa formule dans « Mon abonnement ».</p>
             </div>
-            <div>
+            <div v-if="typeof sub.plan_id === 'number'">
               <label class="label" for="s-trial">Fin de l'essai gratuit</label>
               <input id="s-trial" v-model="sub.trial_ends_at" type="date" class="input">
               <p class="text-xs text-slate-600 mt-1">Vide : pas d'essai. Date incluse ; la facturation commence le lendemain.</p>
@@ -259,7 +261,7 @@ async function load() {
   company.value = (await http.get(`/console/companies/${route.params.id}`)).data.data
   domain.value = company.value.domain
   premiumQuota.value = company.value.premium?.quota ?? ''
-  Object.assign(sub, { plan_id: company.value.plan?.id ?? null, trial_ends_at: company.value.trial_ends_at || '' })
+  Object.assign(sub, { plan_id: company.value.plan?.id ?? (company.value.must_choose_plan ? 'choose' : 'unlimited'), trial_ends_at: company.value.trial_ends_at || '' })
   Object.assign(edit, {
     name: company.value.name, slug: company.value.slug, phone: company.value.phone || '',
     email: company.value.email || '', timezone: company.value.timezone || 'Africa/Abidjan',
@@ -305,7 +307,8 @@ async function saveSubscription() {
   subSaving.value = true
   subError.value = ''
   try {
-    await http.patch(`/companies/${company.value.id}`, { plan_id: sub.plan_id, trial_ends_at: sub.trial_ends_at || null })
+    const hasPlan = typeof sub.plan_id === 'number'
+    await http.patch(`/companies/${company.value.id}`, { plan_id: hasPlan ? sub.plan_id : null, must_choose_plan: sub.plan_id === 'choose', trial_ends_at: hasPlan ? (sub.trial_ends_at || null) : null })
     await load()
     toasts.success('Abonnement enregistré.')
   } catch (e) {
