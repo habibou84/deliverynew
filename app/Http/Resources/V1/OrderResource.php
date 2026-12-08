@@ -111,7 +111,7 @@ class OrderResource extends JsonResource
                 'collected_amount' => $this->collected_amount,
             ],
             // Preuve d'appel : appels du livreur pour cette course (fiche seulement, jamais montrés à l'e-commerçant)
-            'calls' => $this->when($user?->merchant_id === null && ! $request->routeIs('*.index') && app(CallProofs::class)->enabled($this->company),
+            'calls' => $this->when($user?->merchant_id === null && ! $request->routeIs('*.index') && app(CallProofs::class)->enabled($user?->company),
                 fn () => app(CallProofs::class)->of($this->resource)),
             // Réponse du client au message du matin (mobile_money ou cash) ; « usual » : son choix habituel, sans réponse
             'payment_choice' => $this->when($this->payment_choice !== null || $this->payment_choice_asked_at !== null, fn () => [
