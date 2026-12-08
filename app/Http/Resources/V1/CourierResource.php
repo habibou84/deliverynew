@@ -37,6 +37,8 @@ class CourierResource extends JsonResource
             // Zones principales ; les zones de secours à part
             'zones' => ZoneResource::collection($this->whenLoaded('zones', fn () => $this->zones->reject(fn ($z) => (bool) $z->pivot?->is_backup)->values())),
             'backup_zones' => ZoneResource::collection($this->whenLoaded('zones', fn () => $this->zones->filter(fn ($z) => (bool) $z->pivot?->is_backup)->values())),
+            // Chemin retour : communes traversées pour rentrer, dans l'ordre du trajet
+            'return_zone_ids' => array_values($this->return_zone_ids ?? []),
             'max_parcels' => $this->max_parcels,
             'max_cash' => $this->max_cash,
             'shift_ends_at' => $this->shift_ends_at,

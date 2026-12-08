@@ -171,11 +171,14 @@ class CourierController extends Controller
             // Zones de secours : servies par la livraison automatique quand personne de la zone principale n'est libre
             'backup_zone_ids' => ['sometimes', 'array'],
             'backup_zone_ids.*' => ['integer', Rule::exists('zones', 'id')->where('company_id', $courier->company_id)],
+            // Chemin retour : communes traversées pour rentrer, dans l'ordre du trajet
+            'return_zone_ids' => ['sometimes', 'array', 'max:30'],
+            'return_zone_ids.*' => ['integer', 'distinct', Rule::exists('zones', 'id')->where('company_id', $courier->company_id)],
             'max_parcels' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:200'],
             'max_cash' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'shift_ends_at' => ['sometimes', 'nullable', 'date_format:H:i'],
         ], [], [
-            'backup_zone_ids' => 'zones de secours', 'max_parcels' => 'colis au maximum', 'max_cash' => 'argent en main au maximum',
+            'backup_zone_ids' => 'zones de secours', 'return_zone_ids' => 'communes retour', 'max_parcels' => 'colis au maximum', 'max_cash' => 'argent en main au maximum',
             'shift_ends_at' => 'fin de service',
         ]);
 
@@ -184,6 +187,9 @@ class CourierController extends Controller
         abort_if(array_key_exists('mission_acceptance', $data) && $data['mission_acceptance'] !== $courier->mission_acceptance
             && ! $request->user()->can(Permission::SettingsManage->value), 403, 'Seul un administrateur peut changer la règle d\'acceptation des missions.');
 
+        if (array_key_exists('return_zone_ids', $data)) {
+            $data['return_zone_ids'] = array_values(array_map('intval', $data['return_zone_ids'])) ?: null;
+        }
         $courier->update(collect($data)->except(['zone_ids', 'backup_zone_ids'])->all());
 
         // Une zone est principale ou de secours, pas les deux
