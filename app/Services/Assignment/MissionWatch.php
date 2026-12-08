@@ -105,7 +105,11 @@ class MissionWatch
         $moved = [];
         foreach ($list as $assignment) {
             // Missions confiées par l'automatisme seulement : ramassages du planning, livraisons automatiques
-            $pickup = $assignment->type === AssignmentType::Pickup && $assignment->source === AutoAssigner::SOURCE_PLANNING && $company->auto_pickup === Company::AUTO_ON;
+            $pickup = $assignment->type === AssignmentType::Pickup && (
+                ($assignment->source === AutoAssigner::SOURCE_PLANNING && $company->auto_pickup === Company::AUTO_ON)
+                // Ramassage du chemin retour : il revient à un autre livreur sur le retour, sinon au planning
+                || ($assignment->source === ReturnTrips::SOURCE && $company->return_trips === Company::AUTO_ON)
+            );
             $delivery = $assignment->type === AssignmentType::Delivery && $assignment->source !== null && $company->auto_delivery === Company::AUTO_ON;
             if (! $pickup && ! $delivery) {
                 continue;

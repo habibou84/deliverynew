@@ -663,6 +663,23 @@ principale avant la zone de secours, celui qui livre déjà dans le secteur, le 
 cours »). Zones principales et de secours, colis et argent en main au plus, fin de service : fiche de chaque livreur.
 L'**heure limite** peut être différente certains jours de la semaine (`cutoff_by_day`).
 
+**Chemin retour** (Réglages › Automatisation : désactivé, à l'essai, actif ; `App\Services\Assignment\ReturnTrips`) :
+en fin de tournée, un livreur récupère près de là où il termine les colis qu'il peut livrer le jour même en rentrant.
+Chaque livreur a ses **communes retour**, dans l'ordre du trajet (fiche du livreur), à part de ses zones desservies.
+Il est en **phase retour** quand il est en service, a déjà fait au moins une livraison de départ aujourd'hui et qu'il
+lui en reste au plus le nombre réglé (2 par défaut) ; il « termine » dans les communes de ses livraisons restantes, ou
+de sa dernière livraison. La phase s'arrête à sa première livraison retour faite. **Tri des colis** : un ramassage dans
+la commune où il termine lui revient seulement si la livraison va vers une de ses communes retour et reste possible
+aujourd'hui (jour, heure limite, téléphone, plafond du montant de la livraison automatique, véhicule, capacité, argent
+en main) ; les autres colis du même e-commerçant suivent le ramassage habituel. Il passe avant le planning : à la
+validation d'une course, et toutes les cinq minutes pour les ramassages sans livreur ou du planning pas encore
+commencés ; les ramassages confiés à la main par l'équipe ne bougent pas. Sous le **minimum de colis** (2 par défaut)
+il ne se déplace pas ; un **maximum de colis retour** par livreur et par jour est possible. Une fois le colis récupéré,
+la livraison lui est confiée dans la foulée, même sans livraison automatique. Les missions portent la source `return`
+et la course la note « Ramassage confié automatiquement à…, sur son chemin retour (il termine à Cocody, il livre à
+Plateau en rentrant) ». Une course validée ne rejoint pas d'office un ramassage du chemin retour en cours chez le même
+e-commerçant. Un livreur injoignable rend ses ramassages retour pas commencés. Fait partie du module `automation`.
+
 ### Courses sans livreur
 
 Une course **validée sans livreur de ramassage**, ou un colis **récupéré / à l'entrepôt / reporté à aujourd'hui sans
