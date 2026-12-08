@@ -84,7 +84,7 @@ class CourierAvailabilityTest extends TestCase
         $this->assertSame(0, $a['remaining']['total']);
         $this->assertSame(1, $a['done_today']);
         $this->assertSame('Cocody', $a['arrival_zone']['name']);
-        $this->assertSame(['count' => 2, 'stops' => 1, 'for_tomorrow' => 1], $a['nearby']);
+        $this->assertSame(['count' => 2, 'on_return_path' => 0, 'stops' => 1, 'for_tomorrow' => 1], $a['nearby']);
 
         $this->assertSame('busy', $board[$this->courierB->id]['state']);
         $this->assertSame(3, $board[$this->courierB->id]['remaining']['delivery']);

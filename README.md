@@ -679,6 +679,11 @@ la livraison lui est confiée dans la foulée, même sans livraison automatique.
 et la course la note « Ramassage confié automatiquement à…, sur son chemin retour (il termine à Cocody, il livre à
 Plateau en rentrant) ». Une course validée ne rejoint pas d'office un ramassage du chemin retour en cours chez le même
 e-commerçant. Un livreur injoignable rend ses ramassages retour pas commencés. Fait partie du module `automation`.
+**À l'écran** : dans l'application du livreur, un bandeau « Chemin retour : N colis » et l'étiquette « Chemin retour »
+sur les missions concernées ; dans la liste des courses de l'agence, la pastille « ↩ Chemin retour » (`return_trip`) ;
+sur **Livreurs libres** (`GET /couriers/availability`), la pastille « ↩ Sur le retour », la commune où il termine, ses
+communes retour, et pour une mission ramassage confiée à la main les colis « ↩ sur son retour » (`on_return_path`),
+même quand le chemin retour automatique est à l'arrêt.
 
 ### Courses sans livreur
 

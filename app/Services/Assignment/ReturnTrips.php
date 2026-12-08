@@ -214,6 +214,16 @@ class ReturnTrips
     }
 
     /**
+     * La zone est-elle sur le chemin retour du livreur (une de ses communes retour, ou un de leurs quartiers) ?
+     *
+     * @param  Collection<int, int|null>  $parents  zone parente de chaque zone de l'entreprise
+     */
+    public function onPath(Courier $courier, ?int $zoneId, Collection $parents): bool
+    {
+        return $this->step($zoneId, array_map('intval', $courier->return_zone_ids ?? []), $parents) !== null;
+    }
+
+    /**
      * Livreurs en phase retour, avec la commune où ils terminent.
      *
      * @return list<array{courier: Courier, area: list<int>, active: int, return_today: int, cod: int}>

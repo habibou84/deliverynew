@@ -13,6 +13,7 @@ use App\Models\Company;
 use App\Models\Courier;
 use App\Models\Merchant;
 use App\Models\Order;
+use App\Services\Assignment\ReturnTrips;
 use App\Services\Merchants\QuickMerchant;
 use App\Services\Orders\AwaitingCourier;
 use App\Services\Orders\OrderReassignments;
@@ -47,6 +48,8 @@ class OrderController extends Controller
 
         $orders = $this->filtered($request)
             ->with(self::LIST_RELATIONS)
+            // Mission en cours confiée par le chemin retour
+            ->withExists(['assignments as on_return_trip' => fn ($q) => $q->active()->where('source', ReturnTrips::SOURCE)])
             ->latest('id')
             ->paginate(min(max($request->integer('per_page', 30), 1), 500));
 
