@@ -119,6 +119,16 @@
           </div>
           <div><p class="text-slate-600">À encaisser</p><p class="font-semibold text-lg">{{ money(order.amounts.cod_amount) }}</p></div>
           <div><p class="text-slate-600">Encaissé</p><p class="font-semibold">{{ money(order.amounts.collected_amount) }}</p></div>
+          <div v-if="order.calls" class="sm:col-span-4 rounded bg-slate-50 p-2 text-slate-800">
+            <p>📞 <strong>Appels du livreur</strong><template v-if="!order.calls.length"> : aucun appel noté pour cette course</template></p>
+            <ul v-if="order.calls.length" class="mt-1 space-y-0.5">
+              <li v-for="c in order.calls" :key="c.id">
+                {{ dateTime(c.started_at) }} · {{ c.by }} → {{ c.party === 'recipient' ? 'client' : 'e-commerçant' }} ·
+                <template v-if="c.verified"><strong :class="c.answered ? 'text-emerald-700' : 'text-amber-700'">{{ c.answered ? `décroché, ${c.duration_seconds} s` : 'sans réponse' }}</strong> (journal du téléphone)</template>
+                <template v-else>appui sur « Appeler », durée inconnue</template>
+              </li>
+            </ul>
+          </div>
           <p v-if="order.payment_choice" class="sm:col-span-4 rounded bg-slate-50 p-2 text-slate-800">
             💬 Paiement prévu par le client :
             <strong v-if="order.payment_choice.choice">{{ order.payment_choice.label }}</strong>

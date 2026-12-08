@@ -5,6 +5,7 @@ namespace App\Http\Resources\V1;
 use App\Enums\OrderEventType;
 use App\Enums\OrderStatus;
 use App\Models\Order;
+use App\Services\Couriers\CallProofs;
 use App\Services\Couriers\CourierRatings;
 use App\Services\Couriers\ParcelRelays;
 use App\Services\Orders\AwaitingCourier;
@@ -109,6 +110,9 @@ class OrderResource extends JsonResource
                 'cod_amount' => $this->cod_amount,
                 'collected_amount' => $this->collected_amount,
             ],
+            // Preuve d'appel : appels du livreur pour cette course (fiche seulement, jamais montrés à l'e-commerçant)
+            'calls' => $this->when($user?->merchant_id === null && ! $request->routeIs('*.index') && app(CallProofs::class)->enabled($this->company),
+                fn () => app(CallProofs::class)->of($this->resource)),
             // Réponse du client au message du matin (mobile_money ou cash) ; « usual » : son choix habituel, sans réponse
             'payment_choice' => $this->when($this->payment_choice !== null || $this->payment_choice_asked_at !== null, fn () => [
                 'choice' => $this->payment_choice,

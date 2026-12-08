@@ -15,6 +15,7 @@ use App\Models\Courier;
 use App\Models\CourierRating;
 use App\Models\Order;
 use App\Models\OrderAttachment;
+use App\Services\Couriers\CallProofs;
 use App\Services\Couriers\CourierRatings;
 use App\Services\Orders\Cancellations;
 use App\Services\Orders\OrderDecisions;
@@ -215,6 +216,28 @@ class OrderActionController extends Controller
         }
 
         return response()->json(['data' => $result]);
+    }
+
+    /**
+     * Preuve d'appel : l'application du livreur envoie ses appels vers les numéros de la course (appui sur
+     * « Appeler », ou journal d'appels du téléphone sur Android).
+     */
+    public function calls(Request $request, Order $order, CallProofs $proofs): JsonResponse
+    {
+        Gate::authorize('addNote', $order);
+        abort_unless($request->user()->isCourier(), 403, 'Réservé aux livreurs.');
+
+        $data = $request->validate([
+            'calls' => ['required', 'array', 'max:50'],
+            'calls.*.phone' => ['required', 'string', 'max:30'],
+            'calls.*.started_at' => ['required', 'date'],
+            'calls.*.duration' => ['nullable', 'integer', 'min:0', 'max:86400'],
+            'calls.*.verified' => ['sometimes', 'boolean'],
+        ]);
+
+        $proofs->record($request->user(), $order, $data['calls']);
+
+        return response()->json(['data' => $proofs->of($order)]);
     }
 
     public function note(Request $request, Order $order): JsonResponse
