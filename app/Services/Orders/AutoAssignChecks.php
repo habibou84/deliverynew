@@ -2,6 +2,7 @@
 
 namespace App\Services\Orders;
 
+use App\Enums\PlatformFeature;
 use App\Models\Company;
 use App\Models\CourierRule;
 
@@ -19,6 +20,11 @@ class AutoAssignChecks
         $pickup = $company->auto_pickup ?? 'off';
         $delivery = $company->auto_delivery ?? 'off';
 
+        if (! $company->hasFeature(PlatformFeature::Automation)) {
+            $items[] = $this->item('pro', $company->isPerDelivery() ? 'Assignation automatique à l\'arrêt : elle fait partie du Pro' : 'Assignation automatique non comprise dans votre formule',
+                $company->isPerDelivery() ? 'Allumez le Pro ou rechargez votre solde : d\'ici là, chaque course attend qu\'un dispatcher choisisse le livreur.' : 'Chaque course attend qu\'un dispatcher choisisse le livreur.',
+                'Voir mon abonnement', null, '/admin/abonnement');
+        }
         if ($company->automationPaused()) {
             $items[] = $this->item('paused', 'Assignation automatique suspendue',
                 'Depuis le '.$company->automation_paused_at->format('d/m/Y à H:i').', plus aucune course n\'est assignée automatiquement.', 'Reprendre', null, '/admin/planning');
