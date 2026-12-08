@@ -12,6 +12,7 @@ import EditApprovalBlock from './EditApprovalBlock.vue'
 import FieldReminderBlock from './FieldReminderBlock.vue'
 import HoldAlertBlock from './HoldAlertBlock.vue'
 import MerchantSignupBlock from './MerchantSignupBlock.vue'
+import PaymentAskBlock from './PaymentAskBlock.vue'
 import RescheduleBlock from './RescheduleBlock.vue'
 import UnassignedAlertsBlock from './UnassignedAlertsBlock.vue'
 import ValidationBlock from './ValidationBlock.vue'
@@ -44,6 +45,11 @@ export const BLOCKS = {
     component: RescheduleBlock,
     fields: ['reschedule_evening', 'reschedule_evening_time', 'reschedule_channel', 'reschedule_no_answer'],
     summary: (f) => [['Colis non ramassés', f.reschedule_evening ? `message à ${(f.reschedule_evening_time || '').slice(0, 5)}` : 'pas de message'], ['Sans réponse', short(RESCHEDULE_NO_ANSWER, f.reschedule_no_answer)]],
+  },
+  paymentAsk: {
+    component: PaymentAskBlock,
+    fields: ['payment_ask', 'payment_ask_time'],
+    summary: (f) => [['Confirmation du client', f.payment_ask ? `message à ${(f.payment_ask_time || '').slice(0, 5)}` : 'pas de message']],
   },
   unassignedAlerts: {
     component: UnassignedAlertsBlock,

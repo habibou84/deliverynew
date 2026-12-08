@@ -119,6 +119,11 @@
           </div>
           <div><p class="text-slate-600">À encaisser</p><p class="font-semibold text-lg">{{ money(order.amounts.cod_amount) }}</p></div>
           <div><p class="text-slate-600">Encaissé</p><p class="font-semibold">{{ money(order.amounts.collected_amount) }}</p></div>
+          <p v-if="order.payment_choice" class="sm:col-span-4 rounded bg-slate-50 p-2 text-slate-800">
+            💬 Paiement prévu par le client :
+            <strong v-if="order.payment_choice.choice">{{ order.payment_choice.label }}</strong>
+            <template v-else>pas encore de réponse au message du matin<template v-if="order.payment_choice.usual"> (d'habitude : {{ order.payment_choice.usual === 'cash' ? 'espèces' : 'mobile money' }})</template></template>
+          </p>
           <div v-if="order.is_shipping" class="sm:col-span-4 rounded bg-indigo-50 text-indigo-900 p-2">
             🚌 <strong>Expédition<template v-if="order.shipping.city"> vers {{ order.shipping.city }}</template></strong> ·
             <template v-if="order.shipping.carrier">

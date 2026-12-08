@@ -98,6 +98,8 @@ class UpdateCompanyRequest extends FormRequest
             'reschedule_evening_time' => ['sometimes', 'date_format:H:i'],
             'reschedule_channel' => ['sometimes', Rule::in(Reschedules::CHANNELS)],
             'reschedule_no_answer' => ['sometimes', Rule::in(Reschedules::NO_ANSWER)],
+            // Confirmation du client le matin : heure du message (l'interrupteur est dans WhatsApp › Messages automatiques)
+            'payment_ask_time' => ['sometimes', 'date_format:H:i', 'before:19:00'],
             'courier_available_alert' => ['sometimes', 'boolean'],
             'directory_listed' => ['sometimes', 'boolean'],
             'directory_pitch' => ['sometimes', 'nullable', 'string', 'max:240'],

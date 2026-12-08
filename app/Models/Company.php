@@ -77,6 +77,8 @@ class Company extends Model
         'reschedule_evening_time',
         'reschedule_channel',
         'reschedule_no_answer',
+        'payment_ask',
+        'payment_ask_time',
         'merchant_whatsapp_events', 'merchant_messages_locked', 'message_settings',
         // Alerte « livreur libre avec des ramassages près de lui »
         'courier_available_alert',
@@ -155,6 +157,7 @@ class Company extends Model
             'unreachable_minutes' => 'integer',
             'late_pickup_alert_minutes' => 'integer',
             'reschedule_evening' => 'boolean',
+            'payment_ask' => 'boolean',
             'merchant_whatsapp_events' => 'array',
             'message_settings' => 'array',
             'day_advice' => 'array',

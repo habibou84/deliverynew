@@ -3,6 +3,7 @@
 namespace App\Services\Messaging;
 
 use App\Enums\NotificationEvent;
+use App\Enums\PlatformFeature;
 use App\Enums\WhatsAppTemplate;
 use App\Models\Company;
 use App\Models\MetaTemplate;
@@ -33,6 +34,9 @@ class AutomaticMessages
             // Clients
             ['id' => 'out_for_delivery', 'audience' => 'client', 'title' => 'Colis en route', 'when' => 'Quand le livreur part livrer, avec le code de livraison',
                 'templates' => $t(WhatsAppTemplate::OutForDelivery), 'setting' => true],
+            ['id' => 'payment_choice', 'audience' => 'client', 'title' => 'Livraison aujourd\'hui', 'when' => 'Le matin de la livraison : montant à payer, et le client choisit Mobile money ou Espèces',
+                'templates' => $t(WhatsAppTemplate::DeliveryToday), 'column' => 'payment_ask', 'feature' => PlatformFeature::ClientConfirmation,
+                'link' => fn (Company $c) => ['label' => 'Heure : '.substr((string) ($c->payment_ask_time ?? '08:00'), 0, 5), 'to' => '/admin/reglages/courses']],
             ['id' => 'shipped_recipient', 'audience' => 'client', 'title' => 'Colis expédié', 'when' => 'Quand son colis est déposé à la gare',
                 'templates' => $t(WhatsAppTemplate::ShippedRecipient), 'setting' => true],
             ['id' => 'rating', 'audience' => 'client', 'title' => 'Avis sur la livraison', 'when' => 'Après la livraison : noter le livreur de 1 à 5',
@@ -118,7 +122,10 @@ class AutomaticMessages
                 'fixed' => $m['fixed'] ?? null,
                 'on' => isset($m['fixed']) ? null : $this->isOn($company, $m),
                 'link' => isset($m['link']) ? $m['link']($company) : null,
-                'note' => isset($m['note']) ? $m['note']($company) : null,
+                'note' => isset($m['note']) ? $m['note']($company) : ($this->locked($company, $m)
+                    ? ($company->isPerDelivery() ? 'Compris dans le Pro : rechargez ou activez le Pro dans « Mon abonnement ».' : 'Module « '.$m['feature']->label().' » : pas compris dans votre formule.')
+                    : null),
+                'locked' => $this->locked($company, $m),
                 // Ce que la personne reçoit, avec des exemples à la place des {{1}}, {{2}}…
                 'text' => $main->render($main->example()),
                 'templates' => array_map(fn (WhatsAppTemplate $t) => $t->value, $m['templates']),
@@ -131,6 +138,7 @@ class AutomaticMessages
     {
         $m = collect($this->catalog())->firstWhere('id', $id);
         abort_if($m === null || isset($m['fixed']), 404, 'Message inconnu.');
+        abort_if($on && $this->locked($company, $m), 403, 'Ce message fait partie du Pro : activez-le dans « Mon abonnement ».');
 
         if (isset($m['event'])) {
             $company->update(['merchant_whatsapp_events' => [...($company->merchant_whatsapp_events ?? []), $m['event']->value => $on]]);
@@ -151,10 +159,21 @@ class AutomaticMessages
     private function isOn(Company $company, array $m): bool
     {
         return match (true) {
+            $this->locked($company, $m) => false,
             isset($m['event']) => $company->merchantWantsByDefault($m['event']),
             isset($m['column']) => (bool) $company->{$m['column']},
             default => $company->messageOn($m['templates'][0]),
         };
+    }
+
+    /**
+     * Message réservé à un module que l'entreprise n'a pas (ex. Pro épuisé) : il ne part pas.
+     *
+     * @param  array<string, mixed>  $m
+     */
+    private function locked(Company $company, array $m): bool
+    {
+        return isset($m['feature']) && ! $company->hasFeature($m['feature']);
     }
 
     private function cashThreshold(Company $company): string

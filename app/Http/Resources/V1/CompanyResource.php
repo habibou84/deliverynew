@@ -63,6 +63,8 @@ class CompanyResource extends JsonResource
             'reschedule_evening_time' => $this->reschedule_evening_time ?? '18:00',
             'reschedule_channel' => $this->reschedule_channel ?? 'app_first',
             'reschedule_no_answer' => $this->reschedule_no_answer ?? 'remind',
+            'payment_ask' => (bool) $this->payment_ask,
+            'payment_ask_time' => substr((string) ($this->payment_ask_time ?? '08:00'), 0, 5),
             'courier_available_alert' => (bool) ($this->courier_available_alert ?? true),
             'directory_listed' => (bool) $this->directory_listed,
             // Reprise de l'ancienne application : rubrique « Adresses de l'ancienne application » visible
