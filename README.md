@@ -406,6 +406,16 @@ réponse de suite (avoir le montant sur son compte, ou préparer le montant exac
 fiche de la course ; sans réponse, le livreur voit le choix habituel du client. Interrupteur : WhatsApp › Messages
 automatiques (`companies.payment_ask`, éteint par défaut). Code : `App\Services\Orders\PaymentChoices`.
 
+
+#### Preuve d'appel (module « Preuve d'appel », compris dans le Pro)
+
+Dans la mission du livreur, chaque appui sur « Appeler » est noté sur la course (`order_calls`). Dans l'application
+Android (hors Play Store, autorisation `READ_CALL_LOG`, module natif `Calls`), le journal d'appels du téléphone est relu au
+retour dans l'application, **pour les seuls numéros de la course** : heure et durée réelles (« décroché, 42 s » ou « sans
+réponse »). Le dispatch voit les appels sur la fiche de la course ; le livreur qui déclare le client injoignable ou
+absent sans aucun appel noté est averti (sans blocage). Jamais montré à l'e-commerçant. Code :
+`App\Services\Couriers\CallProofs`, `resources/js/native/calls.js`, `mobile/livreur/.../calls/CallsPlugin.java`.
+
 ### Abonnements des entreprises : factures et paiements
 
 - **Facture mensuelle** (`billing:invoice`, le 1er à 01:30 pour le mois écoulé ; ou « Générer » dans la console,

@@ -1,7 +1,7 @@
 <template>
   <!-- Appeler, écrire sur WhatsApp, aller sur place : trois grands boutons -->
   <div class="grid grid-cols-3 gap-2">
-    <a :href="telLink(phone)" :class="btn"><Icone nom="appeler" taille="grande" />Appeler</a>
+    <a :href="telLink(phone)" :class="btn" @click="$emit('call', phone)"><Icone nom="appeler" taille="grande" />Appeler</a>
     <a :href="whatsappLink(phone)" target="_blank" rel="noopener" :class="btn"><Icone nom="ecrire" taille="grande" />WhatsApp</a>
     <a v-if="mapsHref" :href="mapsHref" target="_blank" rel="noopener" :class="btn"><Icone nom="trajet" taille="grande" />{{ mapsLabel }}</a>
     <span v-else :class="[btn, 'opacity-40']"><Icone nom="trajet" taille="grande" />Position ?</span>
@@ -13,6 +13,7 @@ import { computed } from 'vue'
 import Icone from '../ui/Icone.vue'
 import { telLink, whatsappLink } from '../../utils/format'
 
+defineEmits(['call'])
 const props = defineProps({
   phone: { type: String, default: '' },
   mapsHref: { type: String, default: null },
