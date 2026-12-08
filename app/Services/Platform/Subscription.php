@@ -51,7 +51,8 @@ class Subscription
     public function ensureCourierRoom(Company $company, string $field = 'role'): void
     {
         $plan = $company->loadMissing('plan')->plan;
-        $max = $plan?->max_couriers;
+        // À la course livrée : pas de limite de livreurs
+        $max = $company->isPerDelivery() ? null : $plan?->max_couriers;
         if ($max === null) {
             return;
         }
@@ -136,6 +137,9 @@ class Subscription
                 'lines' => PlatformCredit::query()->where('company_id', $company->id)->latest('id')->limit(10)
                     ->get(['amount', 'label', 'created_at'])->map(fn (PlatformCredit $c) => ['amount' => $c->amount, 'label' => $c->label, 'date' => $c->created_at->toDateString()])->all(),
             ],
+            // Mode de facturation : abonnement (formule ci-dessus) ou à la course livrée (solde de courses Pro)
+            'billing_mode' => $company->billing_mode ?: DeliveryBilling::SUBSCRIPTION,
+            'pro' => $company->isPerDelivery() ? app(DeliveryBilling::class)->state($company) : null,
             // Sans formule : en illimité, ou invitée à choisir la sienne
             'must_choose_plan' => $company->awaitsPlan(),
             'trial_ends_at' => $company->trial_ends_at?->toDateString(),

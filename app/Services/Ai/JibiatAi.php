@@ -13,6 +13,7 @@ use App\Models\PlatformInvoice;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Notifications\JibiatAiNotice;
+use App\Services\Platform\DeliveryBilling;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -133,6 +134,10 @@ class JibiatAi
      */
     public function monthlyPoints(Company $company): int
     {
+        // À la course livrée : le solde d'actions des packs (sans échéance), plus ce qui a déjà servi ce mois-ci
+        if ($company->isPerDelivery()) {
+            return max(0, (int) $company->ai_credits) + $this->pointsUsed($company);
+        }
         $points = (int) ($company->loadMissing('plan')->plan?->ai_points ?? 0);
         $legacy = $this->legacyTier($company);
         $points = $legacy !== null ? max($points, $legacy['orders']) : $points;
@@ -160,6 +165,9 @@ class JibiatAi
     /** Plafond de coût réel du mois (F), repère interne ; null : pas de plafond */
     public function costCap(Company $company): ?int
     {
+        if ($company->isPerDelivery()) {
+            return null;
+        }
         $cap = $company->loadMissing('plan')->plan?->ai_cost_cap;
         $legacy = $this->legacyTier($company);
         if ($legacy !== null) {
@@ -172,6 +180,11 @@ class JibiatAi
     /** L'IA est en service pour l'entreprise : allumée, pas coupée, des points dans sa formule */
     public function isOn(Company $company): bool
     {
+        // À la course livrée : l'IA fait partie du Pro
+        if ($company->isPerDelivery()) {
+            return $this->enabled() && ! $company->ai_disabled && $company->ai_credits > 0 && app(DeliveryBilling::class)->proActive($company);
+        }
+
         return $this->enabled() && ! $company->ai_disabled && $this->monthlyPoints($company) > 0;
     }
 
@@ -206,6 +219,16 @@ class JibiatAi
             'cost_millis' => DB::raw('cost_millis + '.$cost),
             'updated_at' => now(),
         ]);
+        // À la course livrée : les actions sortent du solde des packs ; alerte quand il est vide
+        if ($company->isPerDelivery()) {
+            Company::query()->whereKey($company->id)->decrement('ai_credits', $this->pointsFor($feature));
+            $company->refresh();
+            if ($company->ai_credits <= 0) {
+                $this->alert($company, 'points_100', ['used' => $this->pointsUsed($company), 'points' => $this->pointsUsed($company)]);
+            }
+
+            return;
+        }
 
         $cap = $this->costCap($company);
         if ($cap !== null && ! $this->isPaused($company) && $this->costThisMonth($company) >= $cap) {

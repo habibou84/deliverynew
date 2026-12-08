@@ -17,6 +17,7 @@
             Gardez-la : c'est aussi celle de vos marchands et de vos livreurs.
           </p>
           <p v-if="done.company.trial_ends_at" class="text-sm text-slate-600">Essai gratuit jusqu'au {{ date(done.company.trial_ends_at) }}.</p>
+          <p v-else-if="done.company.billing_mode === 'delivery' && done.company.pro_credits" class="text-sm text-slate-600">{{ done.company.pro_credits }} courses Pro offertes pour commencer.</p>
           <a :href="done.login_url" class="inline-block rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white">Ouvrir mon espace →</a>
         </div>
 
@@ -29,7 +30,8 @@
           <div class="text-center space-y-1">
             <h1 class="text-2xl font-bold">Créer mon entreprise de livraison</h1>
             <p class="text-sm text-slate-600">
-              <template v-if="options.trial_days">{{ options.trial_days }} jours d'essai gratuit, sans engagement.</template>
+              <template v-if="options.delivery">Gratuit, sans limite de durée.</template>
+              <template v-else-if="options.trial_days">{{ options.trial_days }} jours d'essai gratuit, sans engagement.</template>
               Votre espace est prêt en 2 minutes.
             </p>
           </div>
@@ -49,7 +51,24 @@
             <p v-else-if="!slugState" class="mt-1 text-xs text-slate-600">Minuscules, chiffres et tirets.</p>
           </Field>
 
-          <fieldset class="space-y-2">
+          <!-- À la course livrée : rien à choisir -->
+          <div v-if="options.delivery" class="space-y-3 rounded-2xl border border-slate-300 p-4">
+            <div>
+              <p class="font-semibold">Gratuit <span class="font-normal text-slate-600">· pour toujours</span></p>
+              <p class="text-sm text-slate-600">Courses, livreurs, caisse, reversements, étiquettes et suivi : sans limite.</p>
+            </div>
+            <div class="border-t border-slate-200 pt-3">
+              <p class="font-semibold">Pro <span class="font-normal text-slate-600">· payé seulement à la course livrée</span></p>
+              <p class="text-sm text-slate-600">
+                Automatisation, modules avancés et Jibiat IA. Vous rechargez un pack quand vous voulez
+                <template v-if="options.delivery.packs.length">({{ options.delivery.packs.map((p) => `${p.deliveries} courses : ${money(p.price)}`).join(' · ') }})</template>.
+                Une course annulée ou échouée ne coûte rien.
+              </p>
+              <p v-if="options.delivery.welcome" class="mt-1 text-sm font-medium text-emerald-700">{{ options.delivery.welcome }} courses Pro offertes à l'inscription.</p>
+            </div>
+          </div>
+
+          <fieldset v-else class="space-y-2">
             <legend class="block text-sm font-medium text-slate-700 mb-1">Formule (après l'essai gratuit)</legend>
             <label
               v-for="p in options.plans"
@@ -105,7 +124,8 @@
             <input v-model="form.accept_terms" type="checkbox" class="mt-0.5">
             <span>
               J'accepte les <a href="/conditions" target="_blank" rel="noopener" class="font-medium text-blue-600 underline">conditions générales</a>
-              et d'être facturé selon la formule choisie à la fin de l'essai gratuit (paiement mensuel), sauf si j'arrête avant.
+              <template v-if="options.delivery">. Le Pro se paie d'avance, par packs de courses : rien n'est prélevé sans votre accord.</template>
+              <template v-else>et d'être facturé selon la formule choisie à la fin de l'essai gratuit (paiement mensuel), sauf si j'arrête avant.</template>
             </span>
           </label>
           <p v-if="errors.accept_terms" class="-mt-3 text-sm text-red-600">{{ errors.accept_terms }}</p>

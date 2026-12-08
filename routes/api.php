@@ -337,6 +337,8 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::post('companies/{company}/support-session', 'supportSession')->middleware([$support, 'throttle:10,1'])->name('companies.support');
             Route::delete('companies/{company}/support-sessions/{session}', 'closeSupportSession')->middleware($support)->name('companies.support.close');
             Route::put('companies/{company}/billing-cycle', 'billingCycle')->middleware($accounting)->name('companies.billing-cycle');
+            Route::put('companies/{company}/billing-mode', 'billingMode')->middleware($accounting)->name('companies.billing-mode');
+            Route::post('companies/{company}/pro-credits', 'grantPro')->middleware($accounting)->name('companies.pro-credits');
             Route::put('companies/{company}/whatsapp-qr', 'whatsappQr')->middleware($support)->name('companies.whatsapp-qr');
         });
         Route::get('console/dashboard', [ConsoleDashboardController::class, 'show'])->middleware($team)->name('console.dashboard');
@@ -562,6 +564,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
         Route::post('subscription/plan', [SubscriptionController::class, 'choosePlan'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.plan');
         Route::post('subscription/purchases', [SubscriptionController::class, 'purchase'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.purchase');
         Route::delete('subscription/purchases/{invoice}', [SubscriptionController::class, 'cancelPurchase'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.purchase.cancel');
+        Route::put('subscription/pro', [SubscriptionController::class, 'updatePro'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.pro');
         Route::put('subscription/billing-cycle', [SubscriptionController::class, 'updateCycle'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.cycle');
         Route::post('subscription/invoices/{invoice}/wave', [SubscriptionController::class, 'waveStart'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.wave');
         Route::get('subscription/wave-payments', [SubscriptionController::class, 'wavePayments'])->middleware('can:settings.manage')->name('subscription.wave.index');

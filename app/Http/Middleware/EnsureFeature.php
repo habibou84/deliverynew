@@ -25,7 +25,9 @@ class EnsureFeature
         }
 
         return response()->json([
-            'message' => '« '.$wanted[0]->label().' » n\'est pas inclus dans la formule de votre entreprise. Contactez-nous pour changer de formule.',
+            'message' => $company->isPerDelivery()
+                ? '« '.$wanted[0]->label().' » fait partie du Pro. Allumez le Pro ou rechargez votre solde dans « Mon abonnement ».'
+                : '« '.$wanted[0]->label().' » n\'est pas inclus dans la formule de votre entreprise. Contactez-nous pour changer de formule.',
             'feature' => $wanted[0]->value,
         ], 403);
     }

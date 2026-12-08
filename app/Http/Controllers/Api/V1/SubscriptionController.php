@@ -11,6 +11,7 @@ use App\Rules\PhoneNumber as PhoneRule;
 use App\Services\Platform\AppOptions;
 use App\Services\Platform\Billing;
 use App\Services\Platform\BillingSettings;
+use App\Services\Platform\DeliveryBilling;
 use App\Services\Platform\Subscription;
 use App\Services\Platform\WavePayments;
 use App\Services\Platform\WaveSettings;
@@ -63,10 +64,28 @@ class SubscriptionController extends Controller
     {
         $company = $request->user()->company;
         abort_if($company === null, 404, 'Aucune entreprise.');
-        $data = $request->validate(['kind' => ['required', 'in:'.implode(',', PlatformInvoice::PURCHASES)]], [], ['kind' => 'achat']);
-        $invoice = $billing->purchase($company, $data['kind']);
+        $data = $request->validate([
+            'kind' => ['required', 'in:'.implode(',', PlatformInvoice::PURCHASES)],
+            // Taille du pack, quand l'achat en propose plusieurs (courses Pro)
+            'quantity' => ['nullable', 'integer', 'min:1'],
+        ], [], ['kind' => 'achat', 'quantity' => 'quantité']);
+        $invoice = $billing->purchase($company, $data['kind'], isset($data['quantity']) ? (int) $data['quantity'] : null);
 
         return response()->json(['data' => ConsoleBillingController::invoiceData($invoice)], 201);
+    }
+
+    /**
+     * Facturation à la course livrée : Pro allumé ou éteint par l'entreprise. Éteint : plus aucune course n'est
+     * comptée et les modules du Pro s'arrêtent ; le solde est gardé.
+     */
+    public function updatePro(Request $request, DeliveryBilling $delivery, Subscription $subscription): JsonResponse
+    {
+        $company = $request->user()->company;
+        abort_if($company === null || ! $company->isPerDelivery(), 404, 'Votre entreprise n\'est pas facturée à la course livrée.');
+        $data = $request->validate(['enabled' => ['required', 'boolean']]);
+        $delivery->setEnabled($company, (bool) $data['enabled']);
+
+        return response()->json(['data' => $subscription->summary($company->fresh())]);
     }
 
     /** Achat pas encore payé, annulé */

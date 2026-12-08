@@ -7,6 +7,7 @@ use App\Enums\NotificationEvent;
 use App\Enums\PlatformFeature;
 use App\Enums\WhatsAppTemplate;
 use App\Services\Connect\Directory;
+use App\Services\Platform\DeliveryBilling;
 use App\Support\Tenancy;
 use Carbon\CarbonImmutable;
 use Database\Factories\CompanyFactory;
@@ -175,6 +176,13 @@ class Company extends Model
             'status' => CompanyStatus::class,
             'trial_ends_at' => 'date:Y-m-d',
             'must_choose_plan' => 'boolean',
+            'billing_mode_since' => 'date:Y-m-d',
+            'pro_credits' => 'integer',
+            'pro_exhausted_on' => 'date:Y-m-d',
+            'pro_enabled' => 'boolean',
+            'pro_welcomed_at' => 'datetime',
+            'pro_low_alerted_at' => 'datetime',
+            'ai_credits' => 'integer',
             'plan_started_at' => 'date:Y-m-d',
             'legacy_import_key_expires_at' => 'datetime',
             'legacy_import_used_at' => 'datetime',
@@ -389,7 +397,21 @@ class Company extends Model
      */
     public function hasFeature(PlatformFeature $feature): bool
     {
+        // À la course livrée : tous les modules avec le Pro, aucun sans
+        if ($this->isPerDelivery()) {
+            return app(DeliveryBilling::class)->proActive($this);
+        }
+
         return $this->plan_id === null || (bool) $this->loadMissing('plan')->plan?->includes($feature);
+    }
+
+    /**
+     * Facturée à la course livrée (travail manuel gratuit, Pro payé d'avance en packs de courses) plutôt qu'à
+     * l'abonnement.
+     */
+    public function isPerDelivery(): bool
+    {
+        return $this->billing_mode === DeliveryBilling::DELIVERY;
     }
 
     /**
@@ -411,7 +433,7 @@ class Company extends Model
      */
     public function awaitsPlan(): bool
     {
-        return $this->plan_id === null && (bool) $this->must_choose_plan;
+        return ! $this->isPerDelivery() && $this->plan_id === null && (bool) $this->must_choose_plan;
     }
 
     public function onTrial(): bool

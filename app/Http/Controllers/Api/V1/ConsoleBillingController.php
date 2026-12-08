@@ -9,6 +9,7 @@ use App\Models\PlatformSetting;
 use App\Services\Platform\Billing;
 use App\Services\Platform\BillingSettings;
 use App\Services\Platform\CompanySignup;
+use App\Services\Platform\DeliveryBilling;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -105,6 +106,8 @@ class ConsoleBillingController extends Controller
             'legacy_enabled' => PlatformSetting::get('legacy_enabled', '1') === '1',
             // Prépayé : bandeau, délai de grâce, préavis de la facture d'avance, pack de courses
             'prepaid' => BillingSettings::all(),
+            // À la course livrée : mode des nouvelles entreprises, courses offertes, alerte de solde bas, packs
+            'delivery' => DeliveryBilling::settings(),
         ]]);
     }
 
@@ -117,12 +120,24 @@ class ConsoleBillingController extends Controller
             'legacy_enabled' => ['sometimes', 'boolean'],
             'prepaid' => ['sometimes', 'array'],
             ...collect(BillingSettings::LIMITS)->mapWithKeys(fn (array $l, string $key) => ["prepaid.{$key}" => ['sometimes', 'integer', "min:{$l[0]}", "max:{$l[1]}"]])->all(),
+            'delivery' => ['sometimes', 'array'],
+            'delivery.default_mode' => ['sometimes', 'in:'.implode(',', DeliveryBilling::MODES)],
+            'delivery.welcome' => ['sometimes', 'integer', 'min:0', 'max:100000'],
+            'delivery.low' => ['sometimes', 'integer', 'min:0', 'max:100000'],
+            'delivery.packs' => ['sometimes', 'array', 'min:1', 'max:'.DeliveryBilling::MAX_PACKS],
+            'delivery.packs.*.deliveries' => ['required', 'integer', 'min:1', 'max:1000000', 'distinct'],
+            'delivery.packs.*.price' => ['required', 'integer', 'min:1', 'max:100000000'],
         ], [], [
+            'delivery.default_mode' => 'mode de facturation', 'delivery.welcome' => 'courses offertes', 'delivery.low' => 'alerte de solde bas',
+            'delivery.packs' => 'packs', 'delivery.packs.*.deliveries' => 'courses du pack', 'delivery.packs.*.price' => 'prix du pack',
             'payment_instructions' => 'instructions de paiement', 'invoice_issuer' => 'émetteur des factures', 'company_signup' => 'inscription en ligne',
             'prepaid.warning_days' => 'bandeau d\'alerte', 'prepaid.grace_days' => 'délai de grâce', 'prepaid.notice_days' => 'préavis (mois)',
             'prepaid.weekly_notice_days' => 'préavis (semaine)', 'prepaid.orders_pack' => 'pack de courses',
         ]);
 
+        if (isset($data['delivery'])) {
+            DeliveryBilling::updateSettings($data['delivery']);
+        }
         if (isset($data['prepaid'])) {
             BillingSettings::update($data['prepaid']);
         }
