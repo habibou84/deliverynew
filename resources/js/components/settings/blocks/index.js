@@ -12,6 +12,7 @@ import EditApprovalBlock from './EditApprovalBlock.vue'
 import FieldReminderBlock from './FieldReminderBlock.vue'
 import HoldAlertBlock from './HoldAlertBlock.vue'
 import MerchantSignupBlock from './MerchantSignupBlock.vue'
+import DoorPaymentBlock from './DoorPaymentBlock.vue'
 import PaymentAskBlock from './PaymentAskBlock.vue'
 import RescheduleBlock from './RescheduleBlock.vue'
 import UnassignedAlertsBlock from './UnassignedAlertsBlock.vue'
@@ -45,6 +46,11 @@ export const BLOCKS = {
     component: RescheduleBlock,
     fields: ['reschedule_evening', 'reschedule_evening_time', 'reschedule_channel', 'reschedule_no_answer'],
     summary: (f) => [['Colis non ramassés', f.reschedule_evening ? `message à ${(f.reschedule_evening_time || '').slice(0, 5)}` : 'pas de message'], ['Sans réponse', short(RESCHEDULE_NO_ANSWER, f.reschedule_no_answer)]],
+  },
+  doorPayment: {
+    component: DoorPaymentBlock,
+    fields: ['wave_door_link', 'wave_gateway'],
+    summary: (f) => [['Wave à la porte', f.wave_door_link ? (f.wave_gateway?.linked ? 'confirmation automatique' : 'sans confirmation automatique') : 'non réglé']],
   },
   paymentAsk: {
     component: PaymentAskBlock,

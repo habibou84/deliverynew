@@ -50,6 +50,7 @@ use App\Http\Controllers\Api\V1\CourierSpaceController;
 use App\Http\Controllers\Api\V1\CustomDomainController;
 use App\Http\Controllers\Api\V1\DeliveryDayController;
 use App\Http\Controllers\Api\V1\DemoAccountController;
+use App\Http\Controllers\Api\V1\DoorPaymentController;
 use App\Http\Controllers\Api\V1\FieldReportController;
 use App\Http\Controllers\Api\V1\FinanceController;
 use App\Http\Controllers\Api\V1\HubController;
@@ -832,6 +833,11 @@ Route::prefix('v1')->name('v1.')->group(function () {
         Route::post('orders/{order}/lost', [OrderActionController::class, 'declareLost'])->name('orders.lost');
         Route::post('orders/{order}/notes', [OrderActionController::class, 'note'])->name('orders.notes');
         Route::post('orders/{order}/calls', [OrderActionController::class, 'calls'])->name('orders.calls');
+        // Paiement Wave à la porte : demandé par le livreur, confirmé par le téléphone de l'agence
+        Route::post('orders/{order}/door-payment', [DoorPaymentController::class, 'start'])->middleware('throttle:30,1')->name('orders.door-payment.start');
+        Route::get('orders/{order}/door-payment', [DoorPaymentController::class, 'show'])->name('orders.door-payment.show');
+        Route::post('door-payments/gateway', [DoorPaymentController::class, 'linkGateway'])->middleware('throttle:10,1')->name('door-payments.gateway.link');
+        Route::delete('door-payments/gateway', [DoorPaymentController::class, 'unlinkGateway'])->name('door-payments.gateway.unlink');
         Route::post('orders/{order}/rating', [OrderActionController::class, 'rate'])->name('orders.rating');
         Route::post('orders/{order}/verify-delivery-code', [OrderActionController::class, 'verifyDeliveryCode'])->name('orders.verify-delivery-code');
         Route::post('orders/{order}/return-request', [OrderActionController::class, 'requestReturn'])->name('orders.return-request');

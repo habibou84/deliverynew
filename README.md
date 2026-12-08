@@ -416,6 +416,19 @@ réponse »). Le dispatch voit les appels sur la fiche de la course ; le livreur
 absent sans aucun appel noté est averti (sans blocage). Jamais montré à l'e-commerçant. Code :
 `App\Services\Couriers\CallProofs`, `resources/js/native/calls.js`, `mobile/livreur/.../calls/CallsPlugin.java`.
 
+
+#### Paiement Wave à la porte (module « Paiement Wave à la porte », compris dans le Pro)
+
+L'agence renseigne son lien marchand Wave (Règles des livreurs, `companies.wave_door_link`) et relie le téléphone où
+Wave Business reçoit ses paiements : même application **Passerelle Wave** que la plateforme, avec le code de liaison de
+l'agence (`POST door-payments/gateway`, jeton haché dans `companies.wave_gateway_token`). À la livraison, le livreur
+touche « Faire payer par Wave » : QR code du lien avec le montant (`door_payments`, en attente 45 minutes). La
+notification de Wave Business arrive sur `/api/webhooks/wave-notifications` avec le jeton de l'agence ; un paiement
+demandé du même montant est confirmé (deux courses au même montant : il faut le numéro du client, sinon rien n'est
+confirmé). L'écran du livreur passe au vert et l'encaissement, livré avec la référence `WAVE-<id>`, est validé d'office
+à la caisse (`company_confirmed_at`). Sans téléphone relié ou sans notification : référence saisie à la main et
+vérification par la caisse, comme avant. Code : `App\Services\Payments\DoorPayments`.
+
 ### Abonnements des entreprises : factures et paiements
 
 - **Facture mensuelle** (`billing:invoice`, le 1er à 01:30 pour le mois écoulé ; ou « Générer » dans la console,

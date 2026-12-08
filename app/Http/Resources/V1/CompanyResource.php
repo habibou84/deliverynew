@@ -5,6 +5,7 @@ namespace App\Http\Resources\V1;
 use App\Models\Company;
 use App\Models\PremiumLevel;
 use App\Models\WhatsAppAccount;
+use App\Services\Payments\DoorPayments;
 use App\Services\Platform\Billing;
 use App\Services\Premium\PremiumCards;
 use App\Support\Branding;
@@ -63,6 +64,10 @@ class CompanyResource extends JsonResource
             'reschedule_evening_time' => $this->reschedule_evening_time ?? '18:00',
             'reschedule_channel' => $this->reschedule_channel ?? 'app_first',
             'reschedule_no_answer' => $this->reschedule_no_answer ?? 'remind',
+            'wave_door_link' => $this->wave_door_link,
+            'wave_gateway' => ['linked' => filled($this->wave_gateway_token), 'seen_at' => $this->wave_gateway_seen_at],
+            // Paiement Wave à la porte proposé au livreur (lien renseigné et module compris)
+            'door_payment' => app(DoorPayments::class)->enabled($this->resource),
             'payment_ask' => (bool) $this->payment_ask,
             'payment_ask_time' => substr((string) ($this->payment_ask_time ?? '08:00'), 0, 5),
             'courier_available_alert' => (bool) ($this->courier_available_alert ?? true),
