@@ -1,6 +1,6 @@
 // Blocs de réglages de l'entreprise : un même bloc s'affiche dans la page Réglages et dans le panneau ⚙️ de la page
 // concernée. Chaque bloc déclare ses champs (chargés et enregistrés ensemble) et son résumé (étiquettes en haut de page).
-import { ACCEPT_MODES, AUTO_MODES, DELIVERY_MODES, EDIT_APPROVAL_MODES, RELAY_MODES, RESCHEDULE_NO_ANSWER, VALIDATION_MODES, relayMode } from '../../../views/admin/settings/options'
+import { ACCEPT_MODES, AUTO_MODES, DELIVERY_MODES, EDIT_APPROVAL_MODES, RELAY_MODES, RESCHEDULE_NO_ANSWER, RETURN_MODES, VALIDATION_MODES, relayMode } from '../../../views/admin/settings/options'
 import AcceptanceBlock from './AcceptanceBlock.vue'
 import AutoDeliveryBlock from './AutoDeliveryBlock.vue'
 import AutoPickupBlock from './AutoPickupBlock.vue'
@@ -15,6 +15,7 @@ import MerchantSignupBlock from './MerchantSignupBlock.vue'
 import DoorPaymentBlock from './DoorPaymentBlock.vue'
 import PaymentAskBlock from './PaymentAskBlock.vue'
 import RescheduleBlock from './RescheduleBlock.vue'
+import ReturnTripBlock from './ReturnTripBlock.vue'
 import UnassignedAlertsBlock from './UnassignedAlertsBlock.vue'
 import ValidationBlock from './ValidationBlock.vue'
 import WeeklyReportBlock from './WeeklyReportBlock.vue'
@@ -36,6 +37,11 @@ export const BLOCKS = {
     component: AutoDeliveryBlock,
     fields: ['auto_delivery', 'auto_delivery_max_cod', 'same_courier_delivery'],
     summary: (f) => [['Livraison', short(DELIVERY_MODES, f.auto_delivery)]],
+  },
+  returnTrip: {
+    component: ReturnTripBlock,
+    fields: ['return_trips', 'return_trips_remaining', 'return_trips_min_parcels', 'return_trips_max_parcels'],
+    summary: (f) => [['Chemin retour', short(RETURN_MODES, f.return_trips)]],
   },
   acceptance: {
     component: AcceptanceBlock,

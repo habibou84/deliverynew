@@ -7,6 +7,7 @@ use App\Enums\VehicleType;
 use App\Models\Concerns\BelongsToCompany;
 use Carbon\CarbonInterface;
 use Database\Factories\CourierFactory;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -110,6 +111,22 @@ class Courier extends Model
     public function zones(): BelongsToMany
     {
         return $this->belongsToMany(Zone::class)->withPivot('is_backup');
+    }
+
+    /**
+     * Communes retour, dans l'ordre du trajet (les zones supprimées depuis sont ignorées).
+     *
+     * @return Collection<int, Zone>
+     */
+    public function returnZones(): Collection
+    {
+        $ids = $this->return_zone_ids ?? [];
+        if ($ids === []) {
+            return new Collection;
+        }
+        $zones = Zone::withoutGlobalScopes()->where('company_id', $this->company_id)->whereIn('id', $ids)->get()->keyBy('id');
+
+        return new Collection(collect($ids)->map(fn ($id) => $zones->get($id))->filter()->values()->all());
     }
 
     public function advances(): HasMany

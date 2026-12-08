@@ -196,6 +196,7 @@ const infos = computed(() => {
     { label: 'Inscrit le', value: p.value.created_at ? date(p.value.created_at) : '—' },
     { label: 'Zones principales', value: x.zones.map((z) => z.name).join(', ') || '—' },
     { label: 'Zones de secours', value: (x.backup_zones || []).map((z) => z.name).join(', ') || '—' },
+    { label: 'Communes retour', value: (p.value.return_zones || []).join(' → ') || '—' },
     { label: 'Véhicule', value: x.vehicle?.label || [VEHICLES[x.vehicle_type], x.vehicle_plate].filter(Boolean).join(' · ') || '—' },
     { label: 'Plan de paie', value: x.pay_plan ? `${x.pay_plan.name}${x.pay_plan.personal ? ' (personnel)' : ''}` : 'Plan par défaut' },
     { label: 'Acceptation des missions', value: x.mission_acceptance ? (ACCEPT_MODES.find((m) => m.value === x.mission_acceptance)?.label || x.mission_acceptance) : 'Comme l\'entreprise' },
