@@ -25,6 +25,7 @@ class Highlights
             'zones' => $this->zones($data),
             'finances' => $this->finances($data),
             'live' => $this->live($data),
+            'watch' => $this->watch($data),
             default => [],
         };
 
@@ -244,5 +245,22 @@ class Highlights
     private function duration(int $minutes): string
     {
         return $minutes < 60 ? "{$minutes} min" : intdiv($minutes, 60).' h '.str_pad((string) ($minutes % 60), 2, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return list<?string>
+     */
+    private function watch(array $data): array
+    {
+        $t = $data['totals'];
+        $first = collect($data['couriers'])->first(fn (array $r) => $r['signal_score'] > 0);
+
+        return [
+            $t['flagged'] > 0 ? "{$t['flagged']} livreur(s) avec au moins un signal à regarder." : 'Aucun signal sur la période. 👏',
+            $first ? "À voir en premier : {$first['name']} ({$first['signals'][0]['text']})." : null,
+            ($t['unreachable_no_call'] ?? 0) > 0 ? "{$t['unreachable_no_call']} clients déclarés injoignables ou absents sans aucun appel noté, sur {$t['unreachable']}." : null,
+            $t['mobile_own_phone'] > 0 ? "{$t['mobile_own_phone']} paiements mobile money reçus sur le téléphone d'un livreur, {$t['mobile_company']} sur le compte de l'agence." : null,
+        ];
     }
 }
