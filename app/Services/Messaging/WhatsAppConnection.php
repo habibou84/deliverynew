@@ -464,11 +464,13 @@ class WhatsAppConnection
                     'name' => $template->value,
                     'language' => WhatsAppTemplate::LANGUAGE,
                     'category' => 'UTILITY',
-                    'components' => [[
-                        'type' => 'BODY',
-                        'text' => $template->body(),
-                        'example' => ['body_text' => [$template->example()]],
-                    ]],
+                    'components' => [
+                        ['type' => 'BODY', 'text' => $template->body(), 'example' => ['body_text' => [$template->example()]]],
+                        ...($template->buttons() === [] ? [] : [[
+                            'type' => 'BUTTONS',
+                            'buttons' => array_map(fn (string $text) => ['type' => 'QUICK_REPLY', 'text' => $text], $template->buttons()),
+                        ]]),
+                    ],
                 ]), allowExisting: true);
 
                 $status = $response ? strtolower($response->json('status') ?? 'pending') : 'pending';
