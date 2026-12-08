@@ -144,4 +144,70 @@ class DoorPaymentTest extends TestCase
         Sanctum::actingAs($this->courierB->user->fresh());
         $this->postJson("/api/v1/orders/{$order->id}/door-payment")->assertStatus(422);
     }
+
+    /** SMS d'Orange Money reçu sur le téléphone de l'agence */
+    private function orange(int $amount, string $ref, string $sender = 'OrangeMoney', string $from = 'KONAN 0711662613')
+    {
+        $text = "Transfert de {$amount}.00F recu de {$from}. Ref :{$ref}. Solde : 16248.15F. Vos transferts et paiements sont a 0F. OMCI vous remercie.";
+
+        return $this->withToken($this->token)->postJson('/api/webhooks/wave-notifications', ['text' => $text, 'title' => $sender, 'key' => uniqid()]);
+    }
+
+    public function test_the_client_pays_by_orange_money_with_the_fee_and_the_sms_confirms(): void
+    {
+        $this->company->update(['orange_door_number' => '0707000000', 'orange_door_fee_percent' => 1]);
+        $order = $this->out(['items_amount' => 12000]);
+        $amount = (int) $order->cod_amount;
+        $fee = (int) ceil($amount / 100);
+        Sanctum::actingAs($this->courierB->user);
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.company.door_payment_methods', ['wave', 'orange_money']);
+
+        // Le livreur montre le numéro de l'agence et le montant à envoyer, frais compris
+        $payment = $this->postJson("/api/v1/orders/{$order->id}/door-payment", ['method' => 'orange_money'])->assertCreated()
+            ->assertJsonPath('data.method', 'orange_money')->assertJsonPath('data.link', null)
+            ->assertJsonPath('data.fee', $fee)->assertJsonPath('data.amount_to_send', $amount + $fee)->json('data');
+        $this->assertSame('07 07 00 00 00', $payment['number']);
+        // Rouvrir l'écran garde la même demande
+        $this->postJson("/api/v1/orders/{$order->id}/door-payment", ['method' => 'orange_money'])->assertJsonPath('data.id', $payment['id']);
+
+        // Sans les frais, d'un expéditeur qui n'est pas Orange Money, ou un vieux SMS : rien n'est confirmé
+        $this->orange($amount, 'PP261206.0841.A00001')->assertOk()->assertJsonPath('data.outcome', 'unmatched');
+        $this->orange($amount + $fee, 'PP261206.0841.A00002', '+2250700000009')->assertOk()->assertJsonPath('data.outcome', 'ignored');
+        $this->orange($amount + $fee, 'PP261205.0841.A00003')->assertOk()->assertJsonPath('data.outcome', 'unmatched');
+        Sanctum::actingAs($this->courierB->user);
+        $this->getJson("/api/v1/orders/{$order->id}/door-payment")->assertJsonPath('data.status', 'pending');
+
+        // Le bon montant : confirmé ; la même référence renvoyée ne compte qu'une fois
+        $this->orange($amount + $fee, 'PP261206.0841.A55291')->assertOk()->assertJsonPath('data.outcome', 'matched');
+        $this->orange($amount + $fee, 'PP261206.0841.A55291')->assertOk()->assertJsonPath('data.outcome', 'matched');
+        Sanctum::actingAs($this->courierB->user);
+        $this->getJson("/api/v1/orders/{$order->id}/door-payment")->assertJsonPath('data.status', 'received')
+            ->assertJsonPath('data.payer_name', 'KONAN')->assertJsonPath('data.provider_ref', 'PP261206.0841.A55291')
+            ->assertJsonPath('data.reference', 'OM-'.$payment['id']);
+
+        // Livré : validé d'office à la caisse, en Orange Money
+        $this->postJson("/api/v1/orders/{$order->id}/status", [
+            'status' => 'delivered', 'delivery_code' => $order->delivery_code, 'collected_amount' => $amount,
+            'payment_method' => 'orange_money', 'received_by_company' => true, 'transaction_ref' => 'OM-'.$payment['id'],
+        ])->assertOk();
+        $collection = CashCollection::sole();
+        $this->assertNotNull($collection->company_confirmed_at);
+        Sanctum::actingAs($this->dispatcher);
+        $this->assertStringContainsString('Paiement Orange Money de', $this->getJson("/api/v1/orders/{$order->id}")->assertOk()->json('data.door_payment.summary'));
+    }
+
+    public function test_orange_money_alone_and_a_wave_notification_does_not_confirm_an_orange_request(): void
+    {
+        $this->company->update(['wave_door_link' => null, 'orange_door_number' => '0707000000']);
+        $order = $this->out(['items_amount' => 12000]);
+        $amount = (int) $order->cod_amount;
+        Sanctum::actingAs($this->courierB->user);
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.company.door_payment_methods', ['orange_money']);
+        $this->postJson("/api/v1/orders/{$order->id}/door-payment", ['method' => 'wave'])->assertStatus(422);
+        // Sans préciser : le seul moyen réglé
+        $this->postJson("/api/v1/orders/{$order->id}/door-payment")->assertCreated()->assertJsonPath('data.method', 'orange_money')->assertJsonPath('data.fee', 0);
+
+        $this->wave("Paiement reçu: Awa Koné (0700000001) a payé {$amount}F le 06/12/2026 08h41.")->assertOk()->assertJsonPath('data.outcome', 'unmatched');
+        $this->orange($amount, 'PP261206.0841.C11111')->assertOk()->assertJsonPath('data.outcome', 'matched');
+    }
 }
