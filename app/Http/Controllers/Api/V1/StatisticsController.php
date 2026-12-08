@@ -91,6 +91,15 @@ class StatisticsController extends Controller
         return $this->respond('finances', $data);
     }
 
+    /** Surveillance des livreurs (module « Surveillance des livreurs ») */
+    public function watch(Request $request): JsonResponse
+    {
+        abort_unless($request->user()->can(Permission::OrdersDispatch->value) && $this->withAmounts($request), 403);
+        [$from, $to] = $this->period($request);
+
+        return $this->respond('watch', $this->stats($request)->watch($from, $to));
+    }
+
     /** Lives des e-commerçants */
     public function live(Request $request): JsonResponse
     {
