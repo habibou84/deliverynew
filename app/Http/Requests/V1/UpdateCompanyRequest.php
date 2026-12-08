@@ -83,6 +83,11 @@ class UpdateCompanyRequest extends FormRequest
             'auto_delivery' => ['sometimes', 'in:off,trial,on'],
             'auto_delivery_max_cod' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'same_courier_delivery' => ['sometimes', 'boolean'],
+            // Chemin retour : colis récupérés en fin de tournée et livrés en rentrant
+            'return_trips' => ['sometimes', 'in:off,trial,on'],
+            'return_trips_remaining' => ['sometimes', 'integer', 'min:0', 'max:10'],
+            'return_trips_min_parcels' => ['sometimes', 'integer', 'min:1', 'max:20'],
+            'return_trips_max_parcels' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:100'],
             'cutoff_by_day' => ['sometimes', 'nullable', 'array'],
             'cutoff_by_day.*' => ['nullable', 'date_format:H:i'],
             // Conseil d'ouverture ou de fermeture de la journée
@@ -130,6 +135,10 @@ class UpdateCompanyRequest extends FormRequest
             'auto_delivery' => 'livraison automatique',
             'auto_delivery_max_cod' => 'plafond du montant à encaisser',
             'same_courier_delivery' => 'même livreur du ramassage à la livraison',
+            'return_trips' => 'chemin retour',
+            'return_trips_remaining' => 'livraisons restantes qui lancent le retour',
+            'return_trips_min_parcels' => 'colis au minimum pour le retour',
+            'return_trips_max_parcels' => 'colis retour au maximum par livreur',
             'cutoff_by_day' => 'heure limite par jour',
             'day_advice.min_couriers' => 'nombre de livreurs libres',
             'day_advice.seen_minutes' => 'dernier signe de vie',
