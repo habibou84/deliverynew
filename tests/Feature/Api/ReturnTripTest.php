@@ -13,6 +13,7 @@ use App\Models\CourierRule;
 use App\Models\Order;
 use App\Models\Plan;
 use App\Services\Assignment\AutoAssigner;
+use App\Services\Assignment\PlanningDigest;
 use App\Services\Assignment\ReturnTrips;
 use App\Services\Orders\OrderDispatcher;
 use App\Services\Orders\OrderWorkflow;
@@ -282,5 +283,33 @@ class ReturnTripTest extends TestCase
         Sanctum::actingAs($this->courierB->user);
         $mission = collect($this->getJson('/api/v1/courier/missions')->assertOk()->json('data'))->firstWhere('order.id', $plateau->id);
         $this->assertSame(['pickup', 'return'], [$mission['type'], $mission['source']]);
+    }
+
+    public function test_statistics_count_the_return_deliveries_and_the_morning_message_recalls_the_path(): void
+    {
+        $this->departure(done: true);
+        $this->company->update(['return_trips_min_parcels' => 1]);
+        $order = $this->waiting($this->plateau->id);
+        $this->assertSame(1, $this->pass());
+        $workflow = app(OrderWorkflow::class);
+        $workflow->transition($this->courierB->user, $order->fresh(), OrderStatus::PickedUp);
+        $workflow->transition($this->courierB->user, $order->fresh(), OrderStatus::OutForDelivery);
+        $workflow->transition($this->courierB->user, $order->fresh(), OrderStatus::Delivered, ['collected_amount' => (int) $order->fresh()->cod_amount]);
+        $this->assertSame(OrderStatus::Delivered, $order->fresh()->status);
+
+        Sanctum::actingAs($this->admin);
+        $data = $this->getJson('/api/v1/stats/couriers?from=2026-11-23&to=2026-11-23')->assertOk()->json('data');
+        $awa = collect($data['couriers'])->firstWhere('id', $this->courierB->id);
+        $this->assertSame([1, 1], [$awa['return_delivered'], $data['totals']['return_delivered']]);
+        $this->assertSame(0, collect($data['couriers'])->firstWhere('id', $this->courierA->id)['return_delivered']);
+        $this->assertStringContainsString('1 colis** livré sur le chemin retour des livreurs, dont 1 par Awa Livreuse', collect($data['highlights'])->pluck('text')->join(' | '));
+
+        // Message du matin : ses communes retour, dans l'ordre
+        $lines = collect(app(PlanningDigest::class)->linesFor($this->company->id, '2026-11-24'))->keyBy(fn ($e) => $e['user']->id);
+        $this->assertSame(['Chemin retour : Plateau → Yopougon (colis à récupérer en fin de tournée et à livrer en rentrant)'], $lines[$this->courierB->user_id]['lines']);
+        $this->assertFalse($lines->has($this->courierA->user_id));
+        // Chemin retour à l'arrêt : pas de rappel
+        $this->company->update(['return_trips' => Company::AUTO_OFF]);
+        $this->assertSame([], app(PlanningDigest::class)->linesFor($this->company->id, '2026-11-24'));
     }
 }
