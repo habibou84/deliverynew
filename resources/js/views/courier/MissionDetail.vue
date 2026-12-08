@@ -161,11 +161,18 @@
           <!-- Moins que prévu : l'agence est prévenue, une explication est obligatoire -->
           <textarea v-if="delivery.collected_amount < order.amounts.cod_amount" v-model="delivery.note" rows="2" class="m-input mt-2" placeholder="Pourquoi le client a payé moins ? (obligatoire)" />
         </div>
-        <div v-if="delivery.collected_amount > 0">
+        <!-- Paiement Wave à la porte : QR code du compte de l'agence, confirmé tout seul -->
+        <p v-if="wavePaid" class="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 font-semibold text-emerald-900">
+          <span>✅</span><span>Paiement Wave reçu : {{ money(wavePaid.amount) }}<template v-if="wavePaid.payer_name"> de {{ wavePaid.payer_name }}</template>. Rien à verser à la caisse pour cette course.</span>
+        </p>
+        <button v-else-if="doorPayment && !shipping && order.amounts.cod_amount > 0" type="button" class="m-btn-secondary" @click="openWave">
+          <span class="inline-flex items-center justify-center gap-2">📱 Faire payer par Wave (QR code)</span>
+        </button>
+        <div v-if="delivery.collected_amount > 0 && !wavePaid">
           <p class="m-label">Le client a payé en</p>
           <ChoiceChips v-model="delivery.payment_method" :options="paymentOptions" :columns="2" label="Mode de paiement" />
         </div>
-        <template v-if="delivery.collected_amount > 0 && delivery.payment_method !== 'cash'">
+        <template v-if="delivery.collected_amount > 0 && delivery.payment_method !== 'cash' && !wavePaid">
           <ChoiceChips
             v-model="delivery.received_by_company"
             :options="[
@@ -203,6 +210,25 @@
         <p class="text-xs text-slate-600">L'agence et le marchand sont prévenus immédiatement.</p>
         <p v-if="sheetError" class="text-red-600 text-sm">{{ sheetError }}</p>
         <button class="m-btn-danger" :disabled="busy || !incident.reason" @click="confirmIncident">{{ noCallWarning ? 'Envoyer quand même' : 'Envoyer' }}</button>
+      </div>
+    </BottomSheet>
+
+    <!-- Paiement Wave à la porte -->
+    <BottomSheet :open="sheet === 'wave'" title="Paiement par Wave" @close="closeWave(false)">
+      <div class="space-y-3 text-center">
+        <p v-if="sheetError" class="text-red-600 text-sm">{{ sheetError }}</p>
+        <template v-else-if="wave">
+          <p class="text-slate-700">Le client scanne ce code avec Wave et paie</p>
+          <p class="text-4xl font-bold">{{ money(wave.amount) }}</p>
+          <img v-if="waveQr" :src="waveQr" alt="QR code de paiement Wave" class="mx-auto w-64 max-w-full rounded-xl border border-slate-200">
+          <p v-if="wave.automatic" class="flex items-center justify-center gap-2 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
+            <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-sky-600" />En attente du paiement… L'écran passe au vert tout seul.
+          </p>
+          <p v-else class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Le téléphone de l'agence n'est pas relié : demandez au client la référence du paiement et saisissez-la.</p>
+          <button type="button" class="m-btn-secondary" @click="closeWave(true)">{{ wave.automatic ? 'Le client a payé mais rien ne s\'affiche' : 'Le client a payé : saisir la référence' }}</button>
+          <button type="button" class="text-sm font-medium text-slate-600" @click="closeWave(false)">Il paie autrement (espèces…)</button>
+        </template>
+        <p v-else class="text-slate-600">Préparation du QR code…</p>
       </div>
     </BottomSheet>
 
@@ -266,6 +292,7 @@ import { useToastStore } from '../../stores/toasts'
 import { currentPosition } from '../../composables/useGeolocation'
 import { enqueue, isNetworkError, sendStatus, withPending } from '../../composables/useOfflineQueue'
 import { pwa } from '../../composables/usePwa'
+import QRCode from 'qrcode'
 import { callsStatus, noteCallTap, requestCallLog, syncCalls } from '../../native/calls'
 import { dateTime, date, DELIVERY_PAYMENT_METHODS, mapsLink, money, PAYMENT_METHODS, telLink, today } from '../../utils/format'
 
@@ -357,6 +384,48 @@ const primary = computed(() => {
   if (t === 'return' && ['return_assigned', 'returning'].includes(s)) return { icon: 'valider', label: 'Colis rendu au marchand', class: 'm-btn-success', action: () => move('returned') }
   return null
 })
+
+// Paiement Wave à la porte : QR code du lien marchand de l'agence, confirmation par le téléphone de l'agence
+const doorPayment = computed(() => !!auth.user?.company?.door_payment)
+const wave = ref(null)
+const waveQr = ref('')
+const wavePaid = ref(null)
+let waveTimer = null
+function stopWaveTimer() {
+  clearInterval(waveTimer)
+  waveTimer = null
+}
+function waveReceived(payment) {
+  stopWaveTimer()
+  wavePaid.value = payment
+  Object.assign(delivery, { collected_amount: payment.amount, payment_method: 'wave', received_by_company: true, transaction_ref: payment.reference, note: '' })
+  sheet.value = 'delivered'
+}
+async function openWave() {
+  sheetError.value = ''
+  wave.value = null
+  waveQr.value = ''
+  sheet.value = 'wave'
+  try {
+    const payment = (await http.post(`/orders/${order.value.id}/door-payment`)).data.data
+    if (payment.status === 'received') return waveReceived(payment)
+    wave.value = payment
+    waveQr.value = await QRCode.toDataURL(payment.link, { width: 480, margin: 1, errorCorrectionLevel: 'M' })
+    stopWaveTimer()
+    waveTimer = setInterval(async () => {
+      const latest = (await http.get(`/orders/${order.value.id}/door-payment`).catch(() => null))?.data?.data
+      if (latest?.status === 'received' && sheet.value === 'wave') waveReceived(latest)
+    }, 4000)
+  } catch (e) {
+    sheetError.value = apiErrorMessage(e)
+  }
+}
+// Retour à « Colis livré » : payé sans confirmation (référence à saisir, la caisse vérifiera) ou autre moyen
+function closeWave(paid) {
+  stopWaveTimer()
+  if (paid) Object.assign(delivery, { payment_method: 'wave', received_by_company: true })
+  sheet.value = 'delivered'
+}
 
 // Preuve d'appel (module de l'entreprise) : appui sur « Appeler » noté, journal du téléphone relu au retour
 const callProof = computed(() => auth.hasFeature('call_proof') && Array.isArray(order.value?.calls))
@@ -450,6 +519,7 @@ function openDelivered() {
     collected_amount: order.value.amounts.cod_amount, payment_method: order.value.payment_choice?.choice === 'mobile_money' ? 'wave' : 'cash', received_by_company: false, transaction_ref: '', note: '', delivery_code: '',
     shipping_carrier: recentCarriers.value[0] || '', shipping_fee: order.value.shipping?.fee_estimate ?? 0, shipping_reference: '',
   })
+  wavePaid.value = null
   sheetError.value = ''
   sheet.value = 'delivered'
 }
@@ -615,6 +685,7 @@ document.addEventListener('visibilitychange', refreshCalls)
 onBeforeUnmount(() => {
   window.removeEventListener('offline-synced', reloadAfterSync)
   document.removeEventListener('visibilitychange', refreshCalls)
+  stopWaveTimer()
 })
 
 onMounted(async () => {
