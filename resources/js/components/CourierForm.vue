@@ -46,6 +46,26 @@
         </div>
         <p class="text-xs text-slate-600 mt-1">Zone de secours : il y livre automatiquement quand personne de la zone principale n'est libre.</p>
       </div>
+      <div>
+        <label class="label" for="c-return">Communes retour</label>
+        <ol v-if="data.return_zone_ids?.length" class="border rounded divide-y mb-2">
+          <li v-for="(id, i) in data.return_zone_ids" :key="id" class="flex items-center gap-2 px-2 py-1 text-sm">
+            <span class="w-5 text-slate-500">{{ i + 1 }}.</span>
+            <span class="min-w-0 flex-1 truncate">{{ zoneName(id) }}</span>
+            <button type="button" class="px-2 py-1 rounded hover:bg-slate-100 disabled:opacity-30" :disabled="i === 0" :aria-label="`Monter ${zoneName(id)}`" @click="moveReturn(i, -1)">↑</button>
+            <button type="button" class="px-2 py-1 rounded hover:bg-slate-100 disabled:opacity-30" :disabled="i === data.return_zone_ids.length - 1" :aria-label="`Descendre ${zoneName(id)}`" @click="moveReturn(i, 1)">↓</button>
+            <button type="button" class="px-2 py-1 rounded text-red-700 hover:bg-red-50" :aria-label="`Retirer ${zoneName(id)}`" @click="data.return_zone_ids.splice(i, 1)">✕</button>
+          </li>
+        </ol>
+        <select id="c-return" class="input" :value="''" @change="addReturn($event)">
+          <option value="">Ajouter une commune…</option>
+          <option v-for="z in returnChoices" :key="z.id" :value="z.id">{{ z.full_name }}</option>
+        </select>
+        <p class="text-xs text-slate-600 mt-1">
+          Les communes qu'il traverse pour rentrer, dans l'ordre du trajet. En fin de tournée, il récupère les colis
+          qu'il peut y livrer le jour même en rentrant. Une commune de départ peut aussi être une commune retour.
+        </p>
+      </div>
       <div class="grid grid-cols-3 gap-2">
         <div><label class="label" for="c-parcels">Colis au plus</label><input id="c-parcels" v-model.number="data.max_parcels" type="number" min="1" class="input" placeholder="Sans limite"></div>
         <div><label class="label" for="c-cash">Argent en main au plus</label><input id="c-cash" v-model.number="data.max_cash" type="number" min="0" step="1000" class="input" placeholder="Sans limite"></div>
@@ -109,6 +129,7 @@ watch(() => [props.open, props.courier], () => {
     notes: c.notes,
     zone_ids: (c.zones || []).map((z) => z.id),
     backup_zone_ids: (c.backup_zones || []).map((z) => z.id),
+    return_zone_ids: [...(c.return_zone_ids || [])],
     max_parcels: c.max_parcels,
     max_cash: c.max_cash,
     shift_ends_at: c.shift_ends_at ? String(c.shift_ends_at).slice(0, 5) : null,
@@ -121,6 +142,19 @@ const zoneRole = (id) => (data.value.zone_ids?.includes(id) ? 'main' : data.valu
 function setZoneRole(id, role) {
   data.value.zone_ids = data.value.zone_ids.filter((z) => z !== id).concat(role === 'main' ? [id] : [])
   data.value.backup_zone_ids = data.value.backup_zone_ids.filter((z) => z !== id).concat(role === 'backup' ? [id] : [])
+}
+
+// Communes retour : liste ordonnée (ordre du trajet)
+const zoneName = (id) => zones.value.find((z) => z.id === id)?.full_name || 'Zone supprimée'
+const returnChoices = computed(() => zones.value.filter((z) => !data.value.return_zone_ids?.includes(z.id)))
+function addReturn(event) {
+  const id = Number(event.target.value)
+  if (id) data.value.return_zone_ids.push(id)
+  event.target.value = ''
+}
+function moveReturn(index, step) {
+  const list = data.value.return_zone_ids
+  list.splice(index + step, 0, list.splice(index, 1)[0])
 }
 
 async function customize() {

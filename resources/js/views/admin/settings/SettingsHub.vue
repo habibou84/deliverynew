@@ -93,9 +93,9 @@ const ALL = computed(() => {
     {
       key: 'automation', group: 'orders', icon: '⚡', title: 'Automatisation', to: '/admin/automatisation', permission: 'settings.manage',
       also: [{ to: '/admin/planning', label: 'Planning' }, { to: '/admin/courses', label: 'Courses' }],
-      description: 'Validation des courses, heure limite et conseil de la journée, ramassage et livraison automatiques, acceptation des missions.',
+      description: 'Validation des courses, heure limite et conseil de la journée, ramassage et livraison automatiques, chemin retour, acceptation des missions.',
       summary: c && `Validation ${mode?.short || '—'} · heure limite ${c.daily_cutoff_time?.slice(0, 5) || 'aucune'} · ramassage automatique ${AUTO_MODES.find((m) => m.value === c.auto_pickup)?.short || 'désactivé'} · livraison automatique ${DELIVERY_MODES.find((m) => m.value === c.auto_delivery)?.short || 'désactivée'} · missions ${ACCEPT_MODES.find((m) => m.value === c.mission_acceptance)?.short || 'au choix du livreur'}`,
-      keywords: 'automatisation automatique validation heure limite journée ouvrir fermer conseil tentatives assignation planning acceptation missions refus empêchement injoignable retard livraison jour même plafond',
+      keywords: 'chemin retour communes retour automatisation automatique validation heure limite journée ouvrir fermer conseil tentatives assignation planning acceptation missions refus empêchement injoignable retard livraison jour même plafond',
     },
     {
       key: 'orders', group: 'orders', icon: '📦', title: 'Règles des livreurs', to: '/admin/reglages/courses', permission: 'settings.manage',

@@ -40,6 +40,6 @@ const links = computed(() => [
   { to: '/admin/livreurs', icon: 'livreur', title: 'Livreurs', text: 'Zones, limites de colis et d\'argent, fin de service de chaque livreur.', permission: 'orders.dispatch' },
 ].filter((l) => auth.can(l.permission)))
 
-const KEYS = ['validation', 'day', 'autoPickup', 'autoDelivery', 'acceptance']
+const KEYS = ['validation', 'day', 'autoPickup', 'autoDelivery', 'returnTrip', 'acceptance']
 const { form, dirty, saving, error, save, reset } = useCompanySettings(fieldsOf(KEYS))
 </script>
