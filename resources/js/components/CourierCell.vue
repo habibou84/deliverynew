@@ -36,6 +36,7 @@
       </select>
     </label>
 
+    <div v-if="order.return_trip"><span class="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2 py-0.5 font-semibold text-teal-800" title="Colis récupéré en fin de tournée et livré sur le chemin retour du livreur">↩ Chemin retour</span></div>
     <div v-if="order.held_by" class="text-amber-800" :title="`Colis chez ${order.held_by.name}`"><span class="inline-flex items-center gap-1"><Icone nom="en-main" taille="petite" /> {{ order.held_by.name }}</span></div>
   </div>
 </template>

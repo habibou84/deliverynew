@@ -18,6 +18,7 @@ use App\Services\Orders\OrderDispatcher;
 use App\Services\Orders\OrderWorkflow;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\BuildsDeliveryWorld;
 use Tests\TestCase;
 
@@ -251,5 +252,35 @@ class ReturnTripTest extends TestCase
         $this->assertSame(0, $this->pass());
         $this->company->forceFill(['plan_id' => $with->id])->save();
         $this->assertSame(1, $this->pass());
+    }
+
+    public function test_the_team_and_the_courier_see_the_return_trip(): void
+    {
+        $this->departure(done: true);
+        $this->company->update(['return_trips_min_parcels' => 1]);
+        $plateau = $this->waiting($this->plateau->id);
+        $cocody = $this->waiting($this->cocody->id);
+
+        // Livreurs libres : Awa est sur le retour, un des deux colis de la boutique est sur son chemin
+        Sanctum::actingAs($this->dispatcher);
+        $row = collect($this->getJson('/api/v1/couriers/availability')->assertOk()->json('data'))->firstWhere('id', $this->courierB->id);
+        $this->assertSame(['Plateau', 'Yopougon'], $row['return_zones']);
+        $this->assertSame(['ends_in' => ['Cocody'], 'parcels' => 0], $row['return_phase']);
+        $this->assertSame([2, 1], [$row['nearby']['count'], $row['nearby']['on_return_path']]);
+        $orders = collect($this->getJson("/api/v1/couriers/{$this->courierB->id}/availability")->assertOk()->json('data.stops.0.orders'))->pluck('on_return_path', 'id');
+        $this->assertSame([true, false], [$orders[$plateau->id], $orders[$cocody->id]]);
+        // Koffi n'a pas de communes retour
+        $other = collect($this->getJson('/api/v1/couriers/availability')->json('data'))->firstWhere('id', $this->courierA->id);
+        $this->assertSame([[], null], [$other['return_zones'], $other['return_phase']]);
+
+        // Une fois confié : la liste des courses le signale
+        $this->assertSame(1, $this->pass());
+        $list = collect($this->getJson('/api/v1/orders?per_page=50')->assertOk()->json('data'))->pluck('return_trip', 'id');
+        $this->assertSame([true, false], [$list[$plateau->id], $list[$cocody->id]]);
+
+        // Le livreur voit sa mission avec sa source
+        Sanctum::actingAs($this->courierB->user);
+        $mission = collect($this->getJson('/api/v1/courier/missions')->assertOk()->json('data'))->firstWhere('order.id', $plateau->id);
+        $this->assertSame(['pickup', 'return'], [$mission['type'], $mission['source']]);
     }
 }
