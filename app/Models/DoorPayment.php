@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Paiement Wave demandé à la porte par un livreur, confirmé par la notification de Wave Business de l'agence.
+ * Paiement demandé à la porte par un livreur, par Wave ou Orange Money, confirmé par la notification de Wave Business
+ * ou le SMS d'Orange Money reçu sur le téléphone de l'agence.
  */
 class DoorPayment extends Model
 {
@@ -19,11 +20,15 @@ class DoorPayment extends Model
 
     public const CANCELLED = 'cancelled';
 
-    protected $fillable = ['company_id', 'order_id', 'user_id', 'amount', 'status', 'payer_name', 'payer_phone', 'paid_at'];
+    public const WAVE = 'wave';
+
+    public const ORANGE_MONEY = 'orange_money';
+
+    protected $fillable = ['company_id', 'order_id', 'user_id', 'amount', 'status', 'payer_name', 'payer_phone', 'paid_at', 'method', 'fee', 'provider_ref'];
 
     protected function casts(): array
     {
-        return ['amount' => 'integer', 'paid_at' => 'datetime'];
+        return ['amount' => 'integer', 'fee' => 'integer', 'paid_at' => 'datetime'];
     }
 
     public function order(): BelongsTo
@@ -34,6 +39,6 @@ class DoorPayment extends Model
     /** Référence portée par l'encaissement de la course quand ce paiement l'a réglée */
     public function reference(): string
     {
-        return 'WAVE-'.$this->id;
+        return ($this->method === self::ORANGE_MONEY ? 'OM-' : 'WAVE-').$this->id;
     }
 }

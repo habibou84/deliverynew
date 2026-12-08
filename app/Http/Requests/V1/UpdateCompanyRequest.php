@@ -107,6 +107,9 @@ class UpdateCompanyRequest extends FormRequest
             'payment_ask_time' => ['sometimes', 'date_format:H:i', 'before:19:00'],
             // Paiement Wave à la porte : lien marchand Wave de l'agence
             'wave_door_link' => ['sometimes', 'nullable', 'string', 'max:500', 'starts_with:https://'],
+            // Paiement à la porte par Orange Money : numéro qui reçoit, frais ajoutés au montant demandé (en %)
+            'orange_door_number' => ['sometimes', 'nullable', 'string', 'max:20', 'regex:/^\+?[\d ]{8,20}$/'],
+            'orange_door_fee_percent' => ['sometimes', 'numeric', 'min:0', 'max:5'],
             'courier_available_alert' => ['sometimes', 'boolean'],
             'directory_listed' => ['sometimes', 'boolean'],
             'directory_pitch' => ['sometimes', 'nullable', 'string', 'max:240'],
@@ -123,6 +126,8 @@ class UpdateCompanyRequest extends FormRequest
     {
         return [
             'name' => 'nom',
+            'orange_door_number' => 'numéro Orange Money',
+            'orange_door_fee_percent' => 'frais Orange Money',
             'phone' => 'téléphone',
             'address' => 'adresse',
             'status' => 'statut',

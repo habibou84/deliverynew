@@ -24,7 +24,9 @@ class DoorPaymentController extends Controller
         Gate::authorize('addNote', $order);
         abort_unless($request->user()->isCourier(), 403, 'Réservé aux livreurs.');
 
-        return response()->json(['data' => $this->payments->present($this->payments->start($request->user(), $order), $order->company)], 201);
+        $data = $request->validate(['method' => ['nullable', 'in:wave,orange_money']]);
+
+        return response()->json(['data' => $this->payments->present($this->payments->start($request->user(), $order, $data['method'] ?? null), $order->company)], 201);
     }
 
     /** Où en est le paiement (interrogé toutes les quelques secondes par l'écran du livreur) */

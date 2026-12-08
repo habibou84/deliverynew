@@ -14,6 +14,10 @@ paiements de la plateforme. Elle lit la notification « Paiement réussi! … a 
    (montré une seule fois) et le coller dans l'application.
 5. Batterie : « Ne pas optimiser » pour Passerelle Wave, sinon Android peut l'endormir.
 6. « Essayer la liaison » : la console affiche « Téléphone relié, vu … ».
+7. Facultatif, agences qui encaissent par **Orange Money** à la porte : étape « Orange Money : autoriser les SMS ».
+   La carte SIM du numéro Orange Money de l'agence doit être dans ce téléphone. Seuls les SMS dont l'expéditeur est
+   Orange Money (« Transfert de … recu de … ») sont transmis ; les autres SMS ne sont ni lus ni envoyés. Même
+   remarque que l'étape 3 si Android refuse l'autorisation (« paramètre restreint »).
 
 ## À savoir
 - Le téléphone doit rester allumé et connecté. Réseau coupé : les notifications sont gardées et renvoyées.

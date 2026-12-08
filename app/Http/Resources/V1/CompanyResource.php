@@ -65,6 +65,9 @@ class CompanyResource extends JsonResource
             'reschedule_channel' => $this->reschedule_channel ?? 'app_first',
             'reschedule_no_answer' => $this->reschedule_no_answer ?? 'remind',
             'wave_door_link' => $this->wave_door_link,
+            'orange_door_number' => $this->orange_door_number,
+            'orange_door_fee_percent' => (float) $this->orange_door_fee_percent,
+            'door_payment_methods' => app(DoorPayments::class)->methods($this->resource),
             'wave_gateway' => ['linked' => filled($this->wave_gateway_token), 'seen_at' => $this->wave_gateway_seen_at],
             // Paiement Wave à la porte proposé au livreur (lien renseigné et module compris)
             'door_payment' => app(DoorPayments::class)->enabled($this->resource),

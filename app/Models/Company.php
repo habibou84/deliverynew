@@ -80,6 +80,8 @@ class Company extends Model
         'payment_ask',
         'payment_ask_time',
         'wave_door_link',
+        'orange_door_number',
+        'orange_door_fee_percent',
         'merchant_whatsapp_events', 'merchant_messages_locked', 'message_settings',
         // Alerte « livreur libre avec des ramassages près de lui »
         'courier_available_alert',

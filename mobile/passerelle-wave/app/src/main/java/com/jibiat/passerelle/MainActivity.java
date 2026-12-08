@@ -1,5 +1,7 @@
 package com.jibiat.passerelle;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
@@ -23,8 +25,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * Écran unique : état de la passerelle, quatre étapes de mise en route (accès aux notifications, code de liaison de
- * la console Jibiat, batterie, essai) et journal de ce qui a été transmis.
+ * Écran unique : état de la passerelle, étapes de mise en route (accès aux notifications, code de liaison de
+ * la console Jibiat, batterie, essai, SMS d'Orange Money en option) et journal de ce qui a été transmis.
  */
 public class MainActivity extends Activity {
 
@@ -39,7 +41,7 @@ public class MainActivity extends Activity {
 
     private TextView stateBadge;
     private TextView stateDetail;
-    private TextView[] marks = new TextView[4];
+    private TextView[] marks = new TextView[5];
     private TextView linkedTo;
     private TextView journal;
     private EditText code;
@@ -100,6 +102,13 @@ public class MainActivity extends Activity {
         }));
         page.addView(test);
 
+        // 5. Orange Money (facultatif)
+        LinearLayout orange = step(4, "Orange Money : autoriser les SMS (facultatif)",
+                "Pour lire le SMS « Transfert de … recu de … » d'Orange Money. Seuls les SMS d'Orange Money sont transmis ; vos autres SMS ne sont pas lus.");
+        orange.addView(secondary("Autoriser les SMS", v -> requestPermissions(new String[] {Manifest.permission.RECEIVE_SMS}, 1)));
+        orange.addView(note("Android refuse ? Même réglage qu'à l'étape 1 : « Autoriser les paramètres restreints », puis recommencer."));
+        page.addView(orange);
+
         // Journal
         LinearLayout log = card();
         log.addView(label("Journal", 16, INK, true));
@@ -116,6 +125,12 @@ public class MainActivity extends Activity {
         scroll.addView(page);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        refresh();
     }
 
     @Override
@@ -157,6 +172,7 @@ public class MainActivity extends Activity {
         mark(1, linked);
         mark(2, awake);
         mark(3, linked && tested);
+        mark(4, checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED);
 
         linkedTo.setVisibility(linked ? View.VISIBLE : View.GONE);
         linkedTo.setText(linked ? "✓ Relié à " + Outbox.server(this) + ". Un nouveau code remplace l'ancien." : "");

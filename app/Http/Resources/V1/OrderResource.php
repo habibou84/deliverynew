@@ -112,7 +112,7 @@ class OrderResource extends JsonResource
                 'cod_amount' => $this->cod_amount,
                 'collected_amount' => $this->collected_amount,
             ],
-            // Paiement Wave à la porte confirmé par Wave Business (fiche seulement, pas pour l'e-commerçant)
+            // Paiement à la porte (Wave ou Orange Money) confirmé tout seul (fiche seulement, pas pour l'e-commerçant)
             'door_payment' => $this->when($user?->merchant_id === null && ! $request->routeIs('*.index') && in_array($this->status, [OrderStatus::OutForDelivery, OrderStatus::Delivered], true), function () {
                 $payment = app(DoorPayments::class)->latest($this->resource);
 

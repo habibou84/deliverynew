@@ -1,8 +1,8 @@
 <template>
-  <SettingsBlock title="Paiement Wave à la porte" :panel="panel">
+  <SettingsBlock title="Paiement à la porte (Wave, Orange Money)" :panel="panel">
     <p class="text-xs text-slate-600">
-      À la livraison, le livreur affiche un QR code vers le compte Wave de l'agence, avec le montant de la course. Le client paie après avoir vu son colis ;
-      le paiement est confirmé tout seul et validé à la caisse : le livreur n'a rien à verser pour cette course.
+      À la livraison, le livreur affiche un QR code vers le compte Wave de l'agence, ou le numéro Orange Money de l'agence, avec le montant de la course.
+      Le client paie après avoir vu son colis ; le paiement est confirmé tout seul et validé à la caisse : le livreur n'a rien à verser pour cette course.
     </p>
     <p v-if="!auth.hasFeature('door_payment')" class="rounded-lg bg-amber-50 p-2 text-sm text-amber-900">
       Fait partie du Pro. <RouterLink to="/admin/abonnement" class="font-semibold underline">Voir mon abonnement</RouterLink>
@@ -13,10 +13,23 @@
       <p class="mt-1 text-xs text-slate-600">Dans Wave Business › Recevoir un paiement › Lien de paiement. Le montant est ajouté tout seul. Vide : le paiement à la porte n'est pas proposé.</p>
     </div>
 
+    <div class="grid gap-3 sm:grid-cols-2">
+      <div>
+        <label class="label" :for="`dp-om${uid}`">Numéro Orange Money de l'agence</label>
+        <input :id="`dp-om${uid}`" v-model="form.orange_door_number" type="tel" class="input" placeholder="07 00 00 00 00">
+        <p class="mt-1 text-xs text-slate-600">Le client y envoie le montant (transfert d'argent). Vide : Orange Money n'est pas proposé à la porte.</p>
+      </div>
+      <div>
+        <label class="label" :for="`dp-om-fee${uid}`">Frais ajoutés au montant (%)</label>
+        <input :id="`dp-om-fee${uid}`" v-model.number="form.orange_door_fee_percent" type="number" min="0" max="5" step="0.1" class="input w-28">
+        <p class="mt-1 text-xs text-slate-600">Exemple : 1 % sur 10 000 F, le client envoie 10 100 F. 0 : le client envoie le montant de la course.</p>
+      </div>
+    </div>
+
     <div class="rounded-lg border border-slate-200 p-3 text-sm">
       <p class="font-semibold">Confirmation automatique</p>
       <p class="text-xs text-slate-600">
-        Installez l'application « Passerelle Wave » sur le téléphone où Wave Business reçoit vos paiements, puis collez-y le code de liaison.
+        Installez l'application « Passerelle Wave » sur le téléphone où Wave Business reçoit vos paiements et où arrivent les SMS d'Orange Money, puis collez-y le code de liaison.
         Le téléphone doit rester allumé et connecté. Sans lui, le livreur saisit la référence du paiement et la caisse vérifie, comme aujourd'hui.
       </p>
       <p class="mt-2">
