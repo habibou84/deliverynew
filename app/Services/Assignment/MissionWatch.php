@@ -5,6 +5,7 @@ namespace App\Services\Assignment;
 use App\Enums\AssignmentStatus;
 use App\Enums\AssignmentType;
 use App\Enums\OrderStatus;
+use App\Enums\PlatformFeature;
 use App\Enums\Role;
 use App\Models\Company;
 use App\Models\OrderAssignment;
@@ -97,7 +98,7 @@ class MissionWatch
     private function handOver(Company $company, Collection $list, string $name, int $minutes): array
     {
         $actor = User::forCompany($company->id)->where('status', 'active')->role(Role::Admin->value)->first();
-        if ($company->automationPaused() || $actor === null) {
+        if ($company->automationPaused() || $actor === null || ! $company->hasFeature(PlatformFeature::Automation)) {
             return [];
         }
 

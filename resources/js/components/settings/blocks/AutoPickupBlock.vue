@@ -1,5 +1,9 @@
 <template>
   <SettingsBlock title="Ramassage automatique" :panel="panel">
+    <p v-if="!auth.hasFeature('automation')" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+      L'assignation automatique est à l'arrêt : {{ auth.user?.company?.billing_mode === 'delivery' ? 'elle fait partie du Pro. Allumez le Pro ou rechargez votre solde dans' : 'elle n\'est pas comprise dans votre formule. Voir' }}
+      <RouterLink to="/admin/abonnement" class="font-semibold underline">Mon abonnement</RouterLink>. Votre réglage est gardé.
+    </p>
     <p class="text-sm text-slate-600">
       Les ramassages des courses validées vont au livreur prévu par le
       <RouterLink to="/admin/planning" class="text-blue-600 underline">planning des livreurs</RouterLink>
@@ -17,7 +21,9 @@
 
 <script setup>
 import SettingsBlock from '../SettingsBlock.vue'
+import { useAuthStore } from '../../../stores/auth'
 import { AUTO_MODES } from '../../../views/admin/settings/options'
 
+const auth = useAuthStore()
 defineProps({ form: { type: Object, required: true }, panel: Boolean })
 </script>

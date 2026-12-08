@@ -13,6 +13,7 @@ enum PlatformFeature: string
     case Shop = 'shop';
     case AdvancedStats = 'advanced_stats';
     case CustomDomain = 'custom_domain';
+    case Automation = 'automation';
 
     public function label(): string
     {
@@ -23,6 +24,7 @@ enum PlatformFeature: string
             self::Shop => 'Boutiques en ligne des marchands',
             self::AdvancedStats => 'Statistiques avancées',
             self::CustomDomain => 'Domaine personnalisé',
+            self::Automation => 'Assignation automatique',
         };
     }
 
@@ -35,6 +37,7 @@ enum PlatformFeature: string
             self::Shop => 'Page de commande publique de chaque marchand (catalogue, panier, livraison).',
             self::AdvancedStats => 'Statistiques par zone et finances (revenus, dépenses, marge), export des tableaux vers Excel.',
             self::CustomDomain => 'L\'entreprise utilise sa propre adresse (ex. livraison.son-entreprise.ci) pour son espace, ses marchands, ses livreurs et ses liens de suivi.',
+            self::Automation => 'Les ramassages et les livraisons sont confiés seuls au bon livreur (planning, zones, charge), avec passage au remplaçant quand il ne répond pas.',
         };
     }
 

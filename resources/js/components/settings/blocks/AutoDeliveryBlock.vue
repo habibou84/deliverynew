@@ -1,5 +1,9 @@
 <template>
   <SettingsBlock title="Livraison automatique" :panel="panel">
+    <p v-if="!auth.hasFeature('automation')" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+      L'assignation automatique est à l'arrêt : {{ auth.user?.company?.billing_mode === 'delivery' ? 'elle fait partie du Pro. Allumez le Pro ou rechargez votre solde dans' : 'elle n\'est pas comprise dans votre formule. Voir' }}
+      <RouterLink to="/admin/abonnement" class="font-semibold underline">Mon abonnement</RouterLink>. Votre réglage est gardé.
+    </p>
     <p class="text-sm text-slate-600">
       Un colis récupéré ou au dépôt, à livrer aujourd'hui avant l'heure limite, part seul au livreur qui convient :
       celui qui a déjà le colis, puis le planning des livraisons, puis la zone principale avant la zone de secours,
@@ -30,9 +34,12 @@
 </template>
 
 <script setup>
+import { RouterLink } from 'vue-router'
 import SettingsBlock from '../SettingsBlock.vue'
+import { useAuthStore } from '../../../stores/auth'
 import { DELIVERY_MODES } from '../../../views/admin/settings/options'
 
+const auth = useAuthStore()
 const props = defineProps({ form: { type: Object, required: true }, panel: Boolean })
 const uid = props.panel ? '-panel' : ''
 </script>
