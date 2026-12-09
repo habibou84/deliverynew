@@ -3,10 +3,12 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\MessageStatus;
+use App\Enums\PlatformFeature;
 use App\Enums\Role;
 use App\Enums\WhatsAppTemplate;
 use App\Jobs\ProcessInboundWhatsApp;
 use App\Models\Company;
+use App\Models\FeatureOverride;
 use App\Models\OutboundMessage;
 use App\Models\User;
 use App\Models\WhatsAppAccount;
@@ -34,7 +36,7 @@ class WhatsAppQrTest extends TestCase
     {
         parent::setUp();
         $this->buildWorld();
-        $this->company->update(['whatsapp_qr_enabled' => true]);
+        FeatureOverride::create(['company_id' => $this->company->id, 'feature' => 'whatsapp_qr', 'state' => 'on', 'reason' => 'Autorisée']);
         config(['messaging.whatsapp.driver' => 'auto', 'messaging.whatsapp.bridge.url' => 'http://bridge.test', 'messaging.whatsapp.bridge.token' => 'secret-bridge']);
         Http::fake([
             'bridge.test/sessions/*/start' => Http::response(['status' => 'qr', 'qr' => self::QR]),
@@ -148,8 +150,8 @@ class WhatsAppQrTest extends TestCase
 
     public function test_the_qr_code_is_off_until_the_console_allows_it(): void
     {
-        $this->assertFalse(Company::factory()->create()->fresh()->whatsapp_qr_enabled, 'Éteinte par défaut');
-        $this->company->update(['whatsapp_qr_enabled' => false]);
+        $this->assertFalse(Company::factory()->create()->fresh()->hasFeature(PlatformFeature::WhatsAppQr), 'Éteinte par défaut');
+        FeatureOverride::query()->delete();
 
         // Éteinte : carte cachée, connexion refusée
         Sanctum::actingAs($this->admin);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\PlatformFeature;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\WhatsAppAccount;
@@ -32,7 +33,7 @@ class WhatsAppQrController extends Controller
     public function start(Request $request): JsonResponse
     {
         $company = $this->company($request);
-        if (! $company->whatsapp_qr_enabled) {
+        if (! $company->hasFeature(PlatformFeature::WhatsAppQr)) {
             throw ValidationException::withMessages(['qr' => 'La connexion par QR code n\'est pas activée pour votre entreprise : utilisez le bouton « Connecter WhatsApp ».']);
         }
         $account = WhatsAppAccount::forCompanyId($company->id);
@@ -98,7 +99,7 @@ class WhatsAppQrController extends Controller
         $connected = $account?->status === 'connected';
 
         return [
-            'available' => WhatsAppBridge::configured() && $company->whatsapp_qr_enabled,
+            'available' => WhatsAppBridge::configured() && $company->hasFeature(PlatformFeature::WhatsAppQr),
             'active' => $account !== null,
             // pending : QR code à scanner ; connected : numéro relié ; disconnected : à reconnecter
             'status' => $account === null ? 'none' : ($connected ? 'connected' : ($account->status === 'disconnected' ? 'disconnected' : 'pending')),
