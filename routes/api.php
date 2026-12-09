@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\V1\ConsoleBillingController;
 use App\Http\Controllers\Api\V1\ConsoleBrandedAppController;
 use App\Http\Controllers\Api\V1\ConsoleController;
 use App\Http\Controllers\Api\V1\ConsoleDashboardController;
+use App\Http\Controllers\Api\V1\ConsoleFeatureController;
 use App\Http\Controllers\Api\V1\ConsoleGmailController;
 use App\Http\Controllers\Api\V1\ConsoleHealthController;
 use App\Http\Controllers\Api\V1\ConsoleJibiatAiController;
@@ -428,6 +429,14 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::post('{option}/accept', 'accept')->middleware($owner)->name('accept');
             Route::post('{option}/refuse', 'refuse')->middleware($owner)->name('refuse');
             Route::post('{option}/stop', 'stop')->middleware($owner)->name('stop');
+        });
+        // Catalogue des fonctionnalités : interrupteur général (Propriétaire), exceptions par entreprise (le Support
+        // offre pour une durée courte, le reste au Propriétaire : vérifié dans le contrôleur)
+        Route::prefix('console')->name('console.')->middleware($team)->controller(ConsoleFeatureController::class)->group(function () use ($owner, $support) {
+            Route::get('features', 'index')->name('features.index');
+            Route::put('features/{feature}', 'switch')->middleware($owner)->name('features.switch');
+            Route::get('companies/{company}/features', 'company')->name('companies.features');
+            Route::put('companies/{company}/features/{feature}', 'decide')->middleware($support)->name('companies.features.decide');
         });
         Route::prefix('console')->name('console.')->middleware($team)->controller(ConsolePlanController::class)->group(function () use ($owner) {
             Route::get('plans', 'index')->name('plans.index');

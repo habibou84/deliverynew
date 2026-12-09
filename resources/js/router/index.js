@@ -211,6 +211,7 @@ const routes = [
       { path: 'entreprises', component: () => import('../views/console/Companies.vue') },
       { path: 'entreprises/:id(\\d+)', component: () => import('../views/console/Company.vue') },
       { path: 'formules', component: () => import('../views/console/Plans.vue') },
+      { path: 'fonctionnalites', component: () => import('../views/console/Features.vue') },
       { path: 'premium', component: () => import('../views/console/Premium.vue') },
       { path: 'jibiat-ia', component: () => import('../views/console/JibiatAi.vue') },
       { path: 'live', component: () => import('../views/console/Live.vue') },

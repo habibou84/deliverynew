@@ -137,6 +137,9 @@
         </div>
       </div>
 
+      <!-- Fonctionnalités : ce que l'entreprise a le droit d'utiliser, et les décisions de Jibiat -->
+      <CompanyFeatures :company="company" class="lg:col-span-2" />
+
       <!-- Cartes Membre Premium Jibiat Marchand offertes par l'entreprise -->
       <div v-if="company.premium" class="card p-4 space-y-2">
         <h2 class="font-semibold">💎 Cartes Premium Jibiat Marchand</h2>
@@ -221,6 +224,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import http, { apiErrorMessage } from '../../bootstrap/axios'
 import StatCard from '../../components/StatCard.vue'
+import CompanyFeatures from '../../components/console/CompanyFeatures.vue'
 import InvoiceStatus from '../../components/InvoiceStatus.vue'
 import SubscriptionSummary from '../../components/SubscriptionSummary.vue'
 import { consoleCan } from '../../roles'

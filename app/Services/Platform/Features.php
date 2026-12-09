@@ -2,10 +2,15 @@
 
 namespace App\Services\Platform;
 
+use App\Enums\CompanyStatus;
 use App\Enums\PlatformFeature;
+use App\Enums\Role;
 use App\Models\Company;
 use App\Models\FeatureOverride;
 use App\Models\PlatformSetting;
+use App\Models\User;
+use App\Notifications\FeatureOfferEnding;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * Registre des fonctionnalités : dit si une entreprise a droit à une fonctionnalité, et pourquoi. Quatre niveaux, le
@@ -28,6 +33,12 @@ class Features
     public const BY_PRO = 'pro';
 
     public const BY_NO_PLAN = 'unlimited';
+
+    /** Le Support offre une fonctionnalité pour cette durée au plus (jours) ; au-delà : Propriétaire */
+    public const SUPPORT_MAX_DAYS = 14;
+
+    /** Rappel au Propriétaire avant la fin d'une fonctionnalité offerte (jours) */
+    public const REMIND_DAYS = 3;
 
     /** @var array<string, bool>|null */
     private ?array $switches = null;
@@ -91,7 +102,7 @@ class Features
     /** Exception en cours pour l'entreprise (ni terminée, ni dépassée : la date de fin est comprise) */
     public function override(Company $company, PlatformFeature $feature): ?FeatureOverride
     {
-        $this->overrides[$company->id] ??= FeatureOverride::query()->where('company_id', $company->id)->whereNull('ended_at')
+        $this->overrides[$company->id] ??= FeatureOverride::query()->with('author:id,name')->where('company_id', $company->id)->whereNull('ended_at')
             ->orderBy('id')->get()->keyBy('feature')->all();
         $override = $this->overrides[$company->id][$feature->value] ?? null;
         if ($override?->until !== null && $override->until->toDateString() < now($company->timezone)->toDateString()) {
@@ -99,6 +110,124 @@ class Features
         }
 
         return $override;
+    }
+
+    /**
+     * Décision de la console pour une entreprise : offrir (on), couper (off) ou revenir à la formule (null).
+     * L'exception en cours est terminée et gardée pour l'historique.
+     */
+    public function decide(Company $company, PlatformFeature $feature, ?string $state, ?string $until, ?string $reason, ?User $by): ?FeatureOverride
+    {
+        FeatureOverride::query()->where('company_id', $company->id)->where('feature', $feature->value)->whereNull('ended_at')
+            ->get()->each(fn (FeatureOverride $o) => $o->update(['ended_at' => now(), 'ended_by' => $by?->id]));
+        $this->forget();
+        if ($state === null) {
+            return null;
+        }
+
+        return FeatureOverride::create([
+            'company_id' => $company->id, 'feature' => $feature->value, 'state' => $state, 'until' => $until,
+            'reason' => (string) $reason, 'created_by' => $by?->id,
+        ]);
+    }
+
+    /**
+     * Fonctionnalités d'une entreprise, avec l'état et le niveau qui le décide (fiche de la console).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function forCompany(Company $company): array
+    {
+        return array_map(function (PlatformFeature $f) use ($company) {
+            $override = $this->override($company, $f);
+
+            return [
+                'key' => $f->value,
+                'label' => $f->label(),
+                'description' => $f->description(),
+                'family' => $f->family(),
+                ...$this->state($company, $f),
+                'enabled' => $this->enabled($f),
+                'override' => $override ? [
+                    'state' => $override->state,
+                    'until' => $override->until?->toDateString(),
+                    'reason' => $override->reason,
+                    'by' => $override->author?->name,
+                    'since' => $override->created_at?->toIso8601String(),
+                ] : null,
+            ];
+        }, PlatformFeature::cases());
+    }
+
+    /**
+     * Catalogue de la console : chaque fonctionnalité, son interrupteur général, le nombre d'entreprises actives
+     * qui y ont droit et le nombre d'exceptions en cours.
+     *
+     * @return array{features: list<array<string, mixed>>, companies: int}
+     */
+    public function catalogue(): array
+    {
+        $companies = Company::query()->with('plan')->where('status', CompanyStatus::Active->value)->get();
+        $this->prime();
+        $rows = array_map(function (PlatformFeature $f) use ($companies) {
+            $offered = $cut = $has = 0;
+            foreach ($companies as $company) {
+                $state = $this->state($company, $f);
+                $has += $state['on'] ? 1 : 0;
+                $offered += $state['source'] === self::BY_OFFER ? 1 : 0;
+                $cut += $state['source'] === self::BY_CUT ? 1 : 0;
+            }
+
+            return [
+                'key' => $f->value,
+                'label' => $f->label(),
+                'description' => $f->description(),
+                'family' => $f->family(),
+                'enabled' => $this->enabled($f),
+                'companies' => $has,
+                'offered' => $offered,
+                'cut' => $cut,
+            ];
+        }, PlatformFeature::cases());
+
+        return ['features' => $rows, 'companies' => $companies->count()];
+    }
+
+    /** Charge d'un coup les exceptions en cours de toutes les entreprises (listes de la console) */
+    public function prime(): void
+    {
+        $all = FeatureOverride::query()->with('author:id,name')->whereNull('ended_at')->orderBy('id')->get()->groupBy('company_id');
+        $this->overrides = Company::query()->pluck('id')->mapWithKeys(fn ($id) => [$id => ($all[$id] ?? collect())->keyBy('feature')->all()])->all();
+    }
+
+    /**
+     * Tâche du jour : termine les exceptions dont la date est passée, et prévient le Propriétaire trois jours avant
+     * la fin d'une fonctionnalité offerte.
+     *
+     * @return array{ended: int, reminded: int}
+     */
+    public function expire(): array
+    {
+        $ended = $reminded = 0;
+        $open = FeatureOverride::query()->with('company')->whereNull('ended_at')->whereNotNull('until')->get();
+        foreach ($open as $override) {
+            if ($override->company === null) {
+                continue;
+            }
+            $today = now($override->company->timezone)->toDateString();
+            if ($override->until->toDateString() < $today) {
+                $override->update(['ended_at' => now()]);
+                $ended++;
+            } elseif ($override->state === FeatureOverride::ON && $override->reminded_at === null
+                && $override->until->toDateString() <= now($override->company->timezone)->addDays(self::REMIND_DAYS)->toDateString()) {
+                $owners = User::query()->whereNull('company_id')->where('status', 'active')->role(Role::SuperAdmin->value)->get();
+                Notification::send($owners, new FeatureOfferEnding($override));
+                $override->update(['reminded_at' => now()]);
+                $reminded++;
+            }
+        }
+
+        return ['ended' => $ended, 'reminded' => $reminded];
     }
 
     /** Oublie ce qui est gardé en mémoire (après un changement d'interrupteur ou d'exception) */

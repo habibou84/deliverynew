@@ -43,6 +43,7 @@ const ITEMS = [
   { to: '/console', label: 'Tableau de bord', exact: true, roles: CONSOLE_ROLES.team },
   { to: '/console/entreprises', label: 'Entreprises', roles: CONSOLE_ROLES.team },
   { to: '/console/formules', label: 'Formules', roles: CONSOLE_ROLES.team },
+  { to: '/console/fonctionnalites', label: 'Fonctionnalités', roles: CONSOLE_ROLES.team },
   { to: '/console/premium', label: 'Cartes Premium', roles: CONSOLE_ROLES.team },
   { to: '/console/jibiat-ia', label: 'Jibiat IA', roles: CONSOLE_ROLES.team },
   { to: '/console/live', label: 'Outil live', roles: CONSOLE_ROLES.team },
