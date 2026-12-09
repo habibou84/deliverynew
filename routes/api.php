@@ -172,6 +172,8 @@ Route::prefix('public/v1')->name('public.')->middleware(['api.key', 'throttle:pu
     Route::post('orders/{trackingCode}/reschedule', 'reschedule')->middleware($write)->name('orders.reschedule');
     // Actions du marchand : modifier, décider après un échec, demander le retour, laisser une note
     Route::patch('orders/{trackingCode}', 'update')->middleware($write)->name('orders.update');
+    // Contrat 1.18 : aperçu d'une modification (prix, montant à encaisser, validation nécessaire), sans rien enregistrer
+    Route::post('orders/{trackingCode}/edit-preview', 'editPreview')->middleware($write)->name('orders.edit-preview');
     Route::post('orders/{trackingCode}/decision', 'decision')->middleware($write)->name('orders.decision');
     Route::post('orders/{trackingCode}/return-request', 'returnRequest')->middleware($write)->name('orders.return-request');
     Route::post('orders/{trackingCode}/notes', 'note')->middleware($write)->name('orders.notes');

@@ -42,7 +42,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class PublicApiController extends Controller
 {
-    private const RELATIONS = ['company', 'deliveryZone', 'pickupZone', 'items', 'lastIncidentReason', 'attachments', 'courierRatings'];
+    private const RELATIONS = ['company', 'deliveryZone', 'pickupZone', 'items', 'lastIncidentReason', 'attachments', 'courierRatings', 'pendingChange'];
 
     public function zones(): AnonymousResourceCollection
     {
@@ -167,6 +167,18 @@ class PublicApiController extends Controller
 
         // Même règle que dans l'application : un changement qui touche le prix peut attendre la validation de l'agence
         return PublicOrderResource::make($service->update($request->user(), $order, $request->validated(), ['approval' => true])->fresh()->load(self::RELATIONS));
+    }
+
+    /**
+     * Aperçu d'une modification avant de l'enregistrer (contrat 1.18) : ce qui change, le nouveau tarif, le montant à
+     * encaisser, et si elle attendra la validation de l'entreprise. Rien n'est enregistré.
+     */
+    public function editPreview(UpdatePublicOrderRequest $request, string $trackingCode, OrderService $service): JsonResponse
+    {
+        $order = $this->find($request, $trackingCode);
+        Gate::authorize('update', $order);
+
+        return response()->json(['data' => $service->preview($request->user(), $order, $request->validated())]);
     }
 
     /**

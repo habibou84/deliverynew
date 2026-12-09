@@ -81,6 +81,13 @@ class PublicOrderResource extends JsonResource
             // Contrat 1.15 : colis en retour réaffecté (code de la nouvelle course, ou de la course d'origine)
             'reassigned_to' => $this->resource->linkedCode('reassignedTo'),
             'reassigned_from' => $this->resource->linkedCode('reassignedFrom'),
+            // Contrat 1.18 : modification demandée par l'e-commerçant, en attente de la validation de l'entreprise
+            'pending_change' => ($change = $this->resource->pendingChange) ? [
+                'changes' => $change->getAttribute('changes') ?? [],
+                'fees' => ['from' => $change->fees_before, 'to' => $change->fees_after],
+                'cod' => ['from' => $change->cod_before, 'to' => $change->cod_after],
+                'requested_at' => $change->created_at?->toIso8601String(),
+            ] : null,
             'last_incident' => $this->whenLoaded('lastIncidentReason', fn () => $this->lastIncidentReason?->label),
             'events' => $this->whenLoaded('events', fn () => $this->events->map(fn (OrderEvent $e) => [
                 'type' => $e->type->value,
