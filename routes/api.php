@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\CspReportController;
 use App\Http\Controllers\Api\NativeAppController;
 use App\Http\Controllers\Api\PublicV1\PublicAccountController;
 use App\Http\Controllers\Api\PublicV1\PublicApiController;
+use App\Http\Controllers\Api\PublicV1\PublicMoneyController;
 use App\Http\Controllers\Api\PublicV1\PublicReturnHandoverController;
 use App\Http\Controllers\Api\PublicV1\SharedLabelController;
 use App\Http\Controllers\Api\V1\AccountDeletionController;
@@ -195,6 +196,19 @@ Route::prefix('public/v1')->name('public.')->middleware(['api.key', 'throttle:pu
         Route::delete('webhooks/{webhook}', 'destroyWebhook')->middleware($webhooks)->whereNumber('webhook')->name('webhooks.destroy');
         Route::get('payouts', 'payouts')->middleware($payouts)->name('payouts.index');
         Route::get('payouts/{reference}', 'payout')->middleware($payouts)->name('payouts.show');
+    });
+
+    // Contrat 1.16 : argent du marchand (comment il veut être payé, ce que l'entreprise lui doit)
+    Route::controller(PublicMoneyController::class)->group(function () {
+        $read = 'api.scope:'.ApiScope::PayoutsRead->value;
+        $write = 'api.scope:'.ApiScope::PayoutsWrite->value;
+        Route::get('payment-methods', 'paymentMethods')->middleware($read)->name('payment-methods.index');
+        Route::post('payment-methods', 'storePaymentMethod')->middleware($write)->name('payment-methods.store');
+        Route::patch('payment-methods/{method}', 'updatePaymentMethod')->middleware($write)->whereNumber('method')->name('payment-methods.update');
+        Route::delete('payment-methods/{method}', 'destroyPaymentMethod')->middleware($write)->whereNumber('method')->name('payment-methods.destroy');
+        Route::post('payment-methods/{method}/preferred', 'preferPaymentMethod')->middleware($write)->whereNumber('method')->name('payment-methods.prefer');
+        Route::get('balance', 'balance')->middleware($read)->name('balance');
+        Route::get('balance/entries', 'balanceEntries')->middleware($read)->name('balance.entries');
     });
 });
 

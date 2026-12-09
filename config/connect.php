@@ -15,7 +15,7 @@ return [
             // rien d'autre. Chaque boutique a son sous-domaine et ses propres traceurs (GA4, pixel Meta) sur sa
             // vitrine : un retour vers une page quelconque d'une boutique laisserait le code à son gérant.
             'redirect_paths' => array_values(array_filter(array_map('trim', explode(',', (string) env('CONNECT_JIBIAT_MARCHAND_PATHS', '/gestion/livraisons/entreprises'))))),
-            'scopes' => ['orders:read', 'orders:write', 'webhooks:write', 'payouts:read', 'stock:read'],
+            'scopes' => ['orders:read', 'orders:write', 'webhooks:write', 'payouts:read', 'payouts:write', 'stock:read'],
             // Secret partagé avec Jibiat Marchand pour la connexion directe (requêtes signées dans les deux sens,
             // contrat socle 1.12) : sur le serveur seulement, jamais dans le code
             'secret' => env('CONNECT_JIBIAT_MARCHAND_SECRET'),

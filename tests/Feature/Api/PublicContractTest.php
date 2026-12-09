@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\LedgerEntryType;
 use App\Enums\OrderStatus;
 use App\Enums\WebhookEvent;
 use App\Models\ApiKey;
 use App\Models\IncidentReason;
 use App\Models\MerchantLedgerEntry;
+use App\Models\MerchantPaymentMethod;
 use App\Models\Order;
 use App\Models\OrderAttachment;
 use App\Models\User;
@@ -37,7 +39,7 @@ class PublicContractTest extends TestCase
         parent::setUp();
         $this->buildWorld();
         config(['services.webhooks.allow_private_targets' => true]);
-        [, $this->key] = ApiKey::issue($this->merchant, 'Jibiat Marchand', ['orders:read', 'orders:write', 'webhooks:write', 'payouts:read'], $this->merchantUser);
+        [, $this->key] = ApiKey::issue($this->merchant, 'Jibiat Marchand', ['orders:read', 'orders:write', 'webhooks:write', 'payouts:read', 'payouts:write'], $this->merchantUser);
     }
 
     private function api(string $method, string $uri, array $data = [], array $headers = []): TestResponse
@@ -168,6 +170,34 @@ class PublicContractTest extends TestCase
         $this->assertContract('payout', $this->api('GET', 'payouts/'.$list->json('data.0.reference'))->assertOk()->json());
         $this->assertSame(['payout.paid'], array_column($hooks(), 'event'));
         $this->assertContract('payout-webhook', $hooks()[0]);
+    }
+
+    public function test_money_responses_follow_the_contract(): void
+    {
+        $this->assertContract('payment-method-list', $this->api('GET', 'payment-methods')->assertOk()->assertJsonCount(0, 'data')->json());
+        $this->assertContract('balance', $this->api('GET', 'balance')->assertOk()->assertJsonPath('data.preferred_payment_method', null)->json());
+
+        $wave = $this->api('POST', 'payment-methods', ['type' => 'wave', 'number' => '07 09 98 08 85', 'holder_name' => 'Awa Koné'])->assertCreated();
+        $this->assertContract('payment-method-response', $wave->json());
+        $bank = $this->api('POST', 'payment-methods', ['type' => 'bank', 'number' => 'ci008 01234 000123456789 55', 'bank_name' => 'SGCI']);
+        $this->assertContract('payment-method-response', $bank->assertCreated()->json());
+        $this->assertContract('payment-method-response', $this->api('PATCH', 'payment-methods/'.$bank->json('data.id'), ['holder_name' => 'Boutique Awa'])->assertOk()->json());
+        $this->assertContract('payment-method-response', $this->api('POST', 'payment-methods/'.$bank->json('data.id').'/preferred')->assertOk()->json());
+        $this->assertContract('payment-method-list', $this->api('GET', 'payment-methods')->assertOk()->assertJsonCount(2, 'data')->json());
+        $this->assertSame(array_keys(Contract::PAYMENT_METHOD_TYPES), array_map(fn ($t) => $t->value, MerchantPaymentMethod::TYPES));
+        $this->assertSame(array_keys(Contract::BALANCE_ENTRY_TYPES), array_map(fn ($t) => $t->value, LedgerEntryType::cases()));
+
+        // Une course livrée, l'argent versé à la caisse, un reversement payé : solde et mouvements réels
+        $order = $this->pickedUp();
+        $this->move($order, $this->courierB->user, 'out_for_delivery');
+        $this->move($order, $this->courierB->user, 'delivered', ['collected_amount' => $order->cod_amount]);
+        $this->assertContract('balance', $this->api('GET', 'balance')->assertOk()->json());
+        $entries = $this->api('GET', 'balance/entries?unpaid=1')->assertOk();
+        $this->assertContract('balance-entries', $entries->json());
+        $this->assertNotEmpty($entries->json('data'));
+        foreach ($entries->json('data') as $entry) {
+            $this->assertSame(Contract::BALANCE_ENTRY_TYPES[$entry['type']], $entry['type_label']);
+        }
     }
 
     public function test_webhooks_sent_follow_the_contract(): void
