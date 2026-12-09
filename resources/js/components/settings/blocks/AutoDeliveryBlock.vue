@@ -1,6 +1,6 @@
 <template>
   <SettingsBlock title="Livraison automatique" :panel="panel">
-    <p v-if="!auth.hasFeature('automation')" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+    <p v-if="!auth.hasFeature('auto_delivery')" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
       L'assignation automatique est à l'arrêt : {{ auth.user?.company?.billing_mode === 'delivery' ? 'elle fait partie du Pro. Allumez le Pro ou rechargez votre solde dans' : 'elle n\'est pas comprise dans votre formule. Voir' }}
       <RouterLink to="/admin/abonnement" class="font-semibold underline">Mon abonnement</RouterLink>. Votre réglage est gardé.
     </p>

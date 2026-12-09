@@ -94,7 +94,7 @@ class PlanTest extends TestCase
 
         // Sans formule : tout est disponible
         Sanctum::actingAs($this->admin);
-        $this->getJson('/api/v1/auth/me')->assertJsonPath('data.company.features', PlatformFeature::values());
+        $this->getJson('/api/v1/auth/me')->assertJsonPath('data.company.features', array_column(PlatformFeature::modules(), 'value'));
         $this->getJson('/api/v1/api-keys?merchant_id='.$this->merchant->id)->assertOk();
         $this->withToken($key)->getJson('/api/public/v1/zones')->assertOk();
         $this->getJson('/api/v1/shops/chic')->assertOk();

@@ -166,6 +166,32 @@
         <p class="text-xs text-slate-600">L'option est facturée au prorata des jours, à partir de son acceptation par Jibiat. Si vous l'arrêtez, vos applications installées continuent de marcher, sans nouvelle version.</p>
       </div>
 
+      <!-- Fonctionnalités que la formule propose en option payante -->
+      <div v-if="!perDelivery && summary.plan && summary.options?.length" id="options" class="card p-4 space-y-3 text-sm">
+        <div>
+          <h2 class="font-semibold">🧩 Options de votre formule</h2>
+          <p class="text-slate-600">Des fonctionnalités que votre formule ne comprend pas, à ajouter une par une sans changer de formule.</p>
+        </div>
+        <ul class="divide-y">
+          <li v-for="o in summary.options" :key="o.key" class="flex flex-wrap items-start justify-between gap-3 py-3">
+            <div class="min-w-0 flex-1">
+              <p class="flex flex-wrap items-center gap-2 font-medium">
+                {{ o.label }}
+                <span :class="['rounded-full px-2 py-0.5 text-xs font-semibold', OPTION_STATUS[o.status].cls]">{{ OPTION_STATUS[o.status].label }}</span>
+              </p>
+              <p class="text-slate-600">{{ o.description }}</p>
+              <p class="text-xs text-slate-600">{{ money(o.price) }} par mois{{ o.status === 'active' && o.since ? ` · depuis le ${date(o.since)}` : '' }}{{ o.status !== 'active' && o.on ? ' · déjà ouverte pour vous par Jibiat en ce moment' : '' }}</p>
+            </div>
+            <div class="flex flex-none gap-2">
+              <button v-if="o.status === 'available'" class="btn-primary !py-1" :disabled="appBusy" @click="requestOption(o)">Demander l'option</button>
+              <button v-if="o.status === 'pending'" class="btn-secondary !py-1" :disabled="appBusy" @click="stopOption(o, 'Retirer votre demande ?')">Retirer la demande</button>
+              <button v-if="o.status === 'active'" class="btn-secondary !py-1 text-red-700" :disabled="appBusy" @click="stopOption(o, `Arrêter l'option « ${o.label} » ? Elle ne sera plus facturée à partir de demain et la fonctionnalité s'arrête tout de suite.`)">Arrêter l'option</button>
+            </div>
+          </li>
+        </ul>
+        <p class="text-xs text-slate-600">Une option est facturée au prorata des jours, à partir de son acceptation par Jibiat.</p>
+      </div>
+
       <!-- Crédit chez Jibiat : part des lives payés en ligne par les e-commerçants -->
       <div v-if="summary.live_credit && (summary.live_credit.balance || summary.live_credit.lines.length)" class="card p-4 space-y-2 text-sm">
         <h2 class="font-semibold">Votre crédit chez Jibiat : {{ money(summary.live_credit.balance) }}</h2>
@@ -387,6 +413,40 @@ function appHelp(a) {
 }
 
 const appBusy = ref(false)
+
+const OPTION_STATUS = {
+  active: { label: 'Active', cls: 'bg-emerald-100 text-emerald-800' },
+  pending: { label: 'En attente de Jibiat', cls: 'bg-amber-100 text-amber-900' },
+  available: { label: 'En option', cls: 'bg-violet-100 text-violet-800' },
+}
+
+async function requestOption(o) {
+  if (!await confirmDialog(`Demander l'option « ${o.label} » à ${money(o.price)} par mois ?`)) return
+  appBusy.value = true
+  try {
+    const { data } = await http.post(`/subscription/apps/${o.key}`)
+    summary.value = { ...summary.value, options: data.options }
+    toasts.success(data.message)
+  } catch (e) {
+    toasts.error(apiErrorMessage(e))
+  } finally {
+    appBusy.value = false
+  }
+}
+
+async function stopOption(o, question) {
+  if (!await confirmDialog(question)) return
+  appBusy.value = true
+  try {
+    await http.delete(`/subscription/apps/${o.key}`)
+    await load()
+    toasts.success('C\'est fait.')
+  } catch (e) {
+    toasts.error(apiErrorMessage(e))
+  } finally {
+    appBusy.value = false
+  }
+}
 
 async function requestApps(a) {
   if (!await confirmDialog(`Demander l'option ${a.label} à ${money(a.price)} par mois ?`)) return

@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\PlatformFeature;
 use App\Models\ApiKey;
 use App\Models\PlaceReport;
 use App\Models\PlatformSetting;
 use App\Models\Zone;
+use App\Services\Platform\Features;
 use App\Services\Zones\StandardZones;
 use App\Services\Zones\ZoneLinks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -57,12 +59,12 @@ class LegacyAddressesTest extends TestCase
         $this->assertTrue($this->getJson('/api/v1/auth/me')->json('data.company.uses_legacy'));
 
         // Reprise fermée sur la plateforme : la rubrique disparaît
-        PlatformSetting::put('legacy_enabled', '0');
+        app(Features::class)->switch(PlatformFeature::Legacy, false);
         $this->getJson('/api/v1/zones/legacy')->assertNotFound();
         $this->assertFalse($this->getJson('/api/v1/auth/me')->json('data.company.uses_legacy'));
 
         // Entreprise qui n'a pas fait la reprise : jamais
-        PlatformSetting::put('legacy_enabled', '1');
+        app(Features::class)->switch(PlatformFeature::Legacy, true);
         $this->company->forceFill(['legacy_import_used_at' => null])->save();
         Sanctum::actingAs($this->admin->fresh());
         $this->getJson('/api/v1/zones/legacy')->assertNotFound();

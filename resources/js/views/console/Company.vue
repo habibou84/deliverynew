@@ -26,9 +26,18 @@
       <StatCard title="Courses au total" :value="company.orders_total_count" icon="📊" />
     </div>
 
+    <!-- Onglets de la fiche : l'onglet ouvert est gardé dans l'adresse -->
+    <div class="flex gap-1 overflow-x-auto border-b border-slate-200 text-sm" role="tablist">
+      <button
+        v-for="t in tabs" :key="t.key" type="button" role="tab" :aria-selected="tab === t.key"
+        :class="['whitespace-nowrap border-b-2 px-3 py-2', tab === t.key ? 'border-blue-600 font-semibold text-blue-700' : 'border-transparent text-slate-600 hover:text-slate-900']"
+        @click="openTab(t.key)"
+      >{{ t.label }}</button>
+    </div>
+
     <div class="grid lg:grid-cols-2 gap-4">
       <!-- Informations -->
-      <form class="card p-4 space-y-3" @submit.prevent="save">
+      <form v-if="tab === 'resume'" class="card p-4 space-y-3" @submit.prevent="save">
         <h2 class="font-semibold">Informations</h2>
         <!-- Modifications : Propriétaire seulement (le serveur refuse aussi) -->
         <fieldset :disabled="!can('owner')" class="space-y-3">
@@ -54,7 +63,7 @@
       </form>
 
       <!-- Abonnement : formule, essai, consommation du mois -->
-      <div class="card p-4 space-y-3 lg:col-span-2">
+      <div v-if="tab === 'abonnement'" class="card p-4 space-y-3 lg:col-span-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="font-semibold">🧾 Abonnement</h2>
           <div class="flex items-center gap-2 text-sm">
@@ -137,8 +146,11 @@
         </div>
       </div>
 
+      <!-- Fonctionnalités : ce que l'entreprise a le droit d'utiliser, et les décisions de Jibiat -->
+      <CompanyFeatures v-if="tab === 'fonctionnalites'" :company="company" class="lg:col-span-2" />
+
       <!-- Cartes Membre Premium Jibiat Marchand offertes par l'entreprise -->
-      <div v-if="company.premium" class="card p-4 space-y-2">
+      <div v-if="tab === 'abonnement' && company.premium" class="card p-4 space-y-2">
         <h2 class="font-semibold">💎 Cartes Premium Jibiat Marchand</h2>
         <p class="text-sm">{{ company.premium.used }} offerte(s) sur {{ company.premium.effective_quota }} · {{ company.premium.auto ? 'carte automatique activée' : 'offertes à la main' }}</p>
         <label v-if="can('owner')" class="flex flex-wrap items-center gap-2 text-sm">Nombre de cartes de cette entreprise
@@ -148,23 +160,13 @@
         </label>
       </div>
 
-      <!-- Connexion WhatsApp par QR code (non officielle) : à autoriser entreprise par entreprise -->
-      <div v-if="company.whatsapp_qr" class="card p-4 space-y-2">
-        <h2 class="font-semibold">📱 WhatsApp par QR code</h2>
-        <label class="flex items-start gap-2 text-sm">
-          <input type="checkbox" class="mt-0.5 h-4 w-4" :checked="company.whatsapp_qr.enabled" :disabled="!can('support') || qrSaving" @change="toggleQr($event.target.checked)">
-          <span>
-            Autoriser la connexion par QR code
-            <span class="block text-xs text-slate-600">
-              Connexion non officielle, comme WhatsApp Web. Éteinte : l'entreprise ne voit que le bouton officiel « Connecter WhatsApp ».
-            </span>
-          </span>
-        </label>
-        <p v-if="company.whatsapp_qr.status === 'connected'" class="text-xs text-slate-600">Numéro relié par QR code : {{ company.whatsapp_qr.phone }}</p>
-      </div>
+      <!-- Numéro relié par QR code (l'autorisation se donne dans la liste ci-dessus) -->
+      <p v-if="tab === 'fonctionnalites' && company.whatsapp_qr?.status === 'connected'" class="card p-4 text-sm text-slate-600 lg:col-span-2">
+        📱 Numéro WhatsApp relié par QR code : {{ company.whatsapp_qr.phone }}. Couper « WhatsApp par QR code » le déconnecte.
+      </p>
 
       <!-- Mise en route de l'entreprise : pour l'accompagner au démarrage -->
-      <div v-if="company.setup" class="card p-4 space-y-3">
+      <div v-if="tab === 'resume' && company.setup" class="card p-4 space-y-3">
         <h2 class="font-semibold">🧭 Mise en route</h2>
         <p class="text-sm">
           {{ company.setup.ready ? 'Étapes essentielles faites.' : `Étapes essentielles : ${company.setup.essentials.done} sur ${company.setup.essentials.total}.` }}
@@ -183,7 +185,7 @@
       </div>
 
       <!-- Assistance : Propriétaire et Support -->
-      <div v-if="can('support')" class="card p-4 space-y-3">
+      <div v-if="tab === 'assistance' && can('support')" class="card p-4 space-y-3 lg:col-span-2">
         <h2 class="font-semibold">🛟 Assistance</h2>
         <p class="text-sm text-slate-600">
           Ouvre l'espace de l'entreprise avec le compte d'un membre de son équipe, pour une heure. Un bandeau rouge le signale
@@ -218,9 +220,10 @@
 <script setup>
 import SearchSelect from '../../components/SearchSelect.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../../bootstrap/axios'
 import StatCard from '../../components/StatCard.vue'
+import CompanyFeatures from '../../components/console/CompanyFeatures.vue'
 import InvoiceStatus from '../../components/InvoiceStatus.vue'
 import SubscriptionSummary from '../../components/SubscriptionSummary.vue'
 import { consoleCan } from '../../roles'
@@ -232,6 +235,7 @@ import { confirmDialog } from '../../composables/useDialog'
 const ROLES = { admin: 'Administrateur', dispatcher: 'Dispatch', cashier: 'Caisse', hub_agent: 'Entrepôt' }
 
 const route = useRoute()
+const router = useRouter()
 const toasts = useToastStore()
 const auth = useAuthStore()
 const can = (group) => consoleCan(auth.role, group)
@@ -249,6 +253,25 @@ const subError = ref('')
 const subSaving = ref(false)
 
 const active = computed(() => company.value?.status === 'active')
+
+// Onglets : Assistance pour le Propriétaire et le Support, Journal pour le Propriétaire (il ouvre le journal filtré)
+const TABS = [
+  { key: 'resume', label: 'Résumé' },
+  { key: 'abonnement', label: 'Abonnement et factures' },
+  { key: 'fonctionnalites', label: 'Fonctionnalités' },
+  { key: 'assistance', label: 'Assistance', group: 'support' },
+  { key: 'journal', label: 'Journal', group: 'owner' },
+]
+const tabs = computed(() => TABS.filter((t) => !t.group || can(t.group)))
+const tab = computed(() => (tabs.value.some((t) => t.key === route.query.onglet) ? route.query.onglet : 'resume'))
+
+function openTab(key) {
+  if (key === 'journal') {
+    router.push({ path: '/console/journal', query: { company: company.value.id } })
+    return
+  }
+  router.replace({ query: key === 'resume' ? {} : { onglet: key } })
+}
 const premiumQuota = ref('')
 
 async function savePremiumQuota() {
@@ -262,25 +285,6 @@ async function savePremiumQuota() {
   }
 }
 
-const qrSaving = ref(false)
-
-async function toggleQr(enabled) {
-  const linked = company.value.whatsapp_qr.status === 'connected'
-  if (!enabled && linked && !await confirmDialog(`Le numéro ${company.value.whatsapp_qr.phone} relié par QR code sera déconnecté. Continuer ?`)) {
-    await load()
-    return
-  }
-  qrSaving.value = true
-  try {
-    company.value = (await http.put(`/console/companies/${company.value.id}/whatsapp-qr`, { enabled })).data.data
-    toasts.success(enabled ? 'Connexion par QR code autorisée.' : 'Connexion par QR code éteinte.')
-  } catch (e) {
-    toasts.error(apiErrorMessage(e))
-    await load()
-  } finally {
-    qrSaving.value = false
-  }
-}
 
 async function load() {
   company.value = (await http.get(`/console/companies/${route.params.id}`)).data.data

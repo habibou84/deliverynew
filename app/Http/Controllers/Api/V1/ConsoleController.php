@@ -3,21 +3,23 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\CompanyStatus;
+use App\Enums\PlatformFeature;
 use App\Enums\PlatformTemplate;
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Models\FeatureOverride;
+use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Models\SupportSession;
 use App\Models\User;
 use App\Models\WhatsAppAccount;
 use App\Notifications\SupportSessionOpened;
-use App\Services\Messaging\MessagingException;
-use App\Services\Messaging\WhatsAppBridge;
 use App\Services\Onboarding\SetupGuide;
 use App\Services\Platform\Billing;
 use App\Services\Platform\CompanySignup;
 use App\Services\Platform\DeliveryBilling;
+use App\Services\Platform\Features;
 use App\Services\Platform\PlatformWhatsApp;
 use App\Services\Platform\Subscription;
 use App\Services\Premium\PremiumCards;
@@ -42,6 +44,10 @@ class ConsoleController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::enum(CompanyStatus::class)],
             'source' => ['nullable', Rule::in([CompanySignup::SOURCE])],
+            // Formule : son identifiant, « none » (sans formule) ou « per_delivery » (à la course livrée)
+            'plan' => ['nullable', 'string', 'max:20'],
+            'feature' => ['nullable', Rule::enum(PlatformFeature::class)],
+            'has' => ['nullable', 'boolean'],
         ]);
 
         $companies = $this->withActivity(Company::query()->with('plan'))
@@ -50,8 +56,16 @@ class ConsoleController extends Controller
                 ->orWhere('slug', 'like', '%'.mb_strtolower($request->string('search')).'%')))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
             ->when($request->filled('source'), fn ($q) => $q->where('source', $request->string('source')))
+            ->when($request->input('plan') === 'per_delivery', fn ($q) => $q->where('billing_mode', DeliveryBilling::DELIVERY))
+            ->when($request->input('plan') === 'none', fn ($q) => $q->whereNull('plan_id')->where('billing_mode', '!=', DeliveryBilling::DELIVERY))
+            ->when(ctype_digit((string) $request->input('plan')), fn ($q) => $q->where('plan_id', (int) $request->input('plan'))->where('billing_mode', '!=', DeliveryBilling::DELIVERY))
             ->orderBy('name')
             ->get();
+        // Fonctionnalité : celles qui y ont droit aujourd'hui (ou, avec has=0, celles qui ne l'ont pas)
+        if ($feature = PlatformFeature::tryFrom((string) $request->input('feature'))) {
+            app(Features::class)->prime();
+            $companies = $companies->filter(fn (Company $c) => $c->hasFeature($feature) === $request->boolean('has', true))->values();
+        }
 
         $all = Company::query();
 
@@ -60,6 +74,8 @@ class ConsoleController extends Controller
             'meta' => [
                 'domain' => Tenancy::enabled() ? Tenancy::domain() : null,
                 'reserved_subdomains' => config('platform.reserved_subdomains'),
+                'plans' => Plan::query()->orderBy('position')->get(['id', 'name'])->map(fn (Plan $p) => ['id' => $p->id, 'name' => $p->name])->all(),
+                'features' => array_map(fn (PlatformFeature $f) => ['key' => $f->value, 'label' => $f->label(), 'parent' => $f->parent()?->value], PlatformFeature::cases()),
                 'totals' => [
                     'companies' => (clone $all)->count(),
                     'active' => (clone $all)->where('status', CompanyStatus::Active->value)->count(),
@@ -69,6 +85,23 @@ class ConsoleController extends Controller
                 ],
             ],
         ]);
+    }
+
+    /** Console › Assistance : dernières ouvertures d'espace, toutes entreprises confondues */
+    public function supportSessions(): JsonResponse
+    {
+        $sessions = SupportSession::query()->with(['opener:id,name', 'user:id,name', 'company:id,name'])->latest('id')->limit(100)->get();
+
+        return response()->json(['data' => $sessions->map(fn (SupportSession $s) => [
+            'id' => $s->id,
+            'company' => $s->company ? ['id' => $s->company->id, 'name' => $s->company->name] : null,
+            'opened_by' => $s->opener?->name,
+            'user' => $s->user?->name,
+            'reason' => $s->reason,
+            'created_at' => $s->created_at,
+            'expires_at' => $s->expires_at,
+            'open' => $s->expires_at->isFuture(),
+        ])->values()]);
     }
 
     /**
@@ -120,20 +153,12 @@ class ConsoleController extends Controller
      * Connexion WhatsApp par QR code (non officielle) autorisée ou non pour l'entreprise. Éteinte : la carte disparaît
      * de sa page WhatsApp et le numéro déjà relié par QR code est déconnecté.
      */
-    public function whatsappQr(Request $request, Company $company, Subscription $subscription, WhatsAppBridge $bridge): JsonResponse
+    public function whatsappQr(Request $request, Company $company, Subscription $subscription): JsonResponse
     {
         $data = $request->validate(['enabled' => ['required', 'boolean']]);
-        $company->forceFill(['whatsapp_qr_enabled' => $data['enabled']])->save();
-
-        $account = WhatsAppAccount::forCompanyId($company->id);
-        if (! $data['enabled'] && $account?->isQr() && $account->status !== 'disconnected') {
-            try {
-                $bridge->logout($account->bridgeSession());
-            } catch (MessagingException) {
-                // Service injoignable : le compte est tout de même marqué déconnecté
-            }
-            $account->forceFill(['status' => 'disconnected', 'last_error' => null])->save();
-        }
+        // Même décision que dans l'onglet Fonctionnalités ; le numéro relié par QR code est déconnecté à l'arrêt
+        app(Features::class)->decide($company, PlatformFeature::WhatsAppQr, $data['enabled'] ? FeatureOverride::ON : null, null,
+            'Autorisée depuis la fiche de l\'entreprise', $request->user());
 
         return $this->show($company->fresh(), $subscription);
     }
@@ -157,7 +182,7 @@ class ConsoleController extends Controller
             'billing' => app(Billing::class)->state($company),
             // Connexion WhatsApp par QR code : autorisée par la console, et numéro relié de cette façon
             'whatsapp_qr' => [
-                'enabled' => (bool) $company->whatsapp_qr_enabled,
+                'enabled' => $company->hasFeature(PlatformFeature::WhatsAppQr),
                 'status' => $qr?->status,
                 'phone' => $qr?->display_phone,
             ],

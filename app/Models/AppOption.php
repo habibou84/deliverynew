@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\PlatformFeature;
+use App\Services\Platform\Features;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -28,6 +30,19 @@ class AppOption extends Model
             'started_at' => 'immutable_datetime',
             'stopped_at' => 'immutable_datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Une option de fonctionnalité acceptée ou arrêtée change ce à quoi l'entreprise a droit
+        static::saved(fn () => app(Features::class)->forget());
+        static::deleted(fn () => app(Features::class)->forget());
+    }
+
+    /** Fonctionnalité du catalogue visée, ou null pour les applications à son nom (android, ios) */
+    public function feature(): ?PlatformFeature
+    {
+        return PlatformFeature::tryFrom((string) $this->platform);
     }
 
     public function company(): BelongsTo

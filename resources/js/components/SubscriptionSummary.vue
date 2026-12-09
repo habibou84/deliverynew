@@ -68,6 +68,8 @@
       <ul class="text-sm space-y-1">
         <li v-for="f in summary.features" :key="f.key" :class="f.included ? 'text-slate-800' : 'text-slate-600'">
           {{ f.included ? '✓' : '✗' }} {{ f.label }}
+          <span v-if="f.source === 'offered'" class="ml-1 rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-800">offert par Jibiat{{ f.until ? ` jusqu'au ${date(f.until)}` : '' }}</span>
+          <span v-else-if="f.source === 'cut' || f.source === 'switch'" class="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">indisponible pour le moment</span>
         </li>
       </ul>
     </div>
