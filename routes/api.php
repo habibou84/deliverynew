@@ -38,6 +38,7 @@ use App\Http\Controllers\Api\V1\ConsolePlanController;
 use App\Http\Controllers\Api\V1\ConsolePremiumController;
 use App\Http\Controllers\Api\V1\ConsoleSearchController;
 use App\Http\Controllers\Api\V1\ConsoleTeamController;
+use App\Http\Controllers\Api\V1\ConsoleTodoController;
 use App\Http\Controllers\Api\V1\ConsoleWaveController;
 use App\Http\Controllers\Api\V1\ConsoleWhatsAppController;
 use App\Http\Controllers\Api\V1\CourierActivityController;
@@ -336,6 +337,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
         Route::prefix('console')->name('console.')->middleware($team)->controller(ConsoleController::class)->group(function () use ($support, $accounting) {
             Route::get('companies', 'companies')->name('companies');
             Route::get('companies/{company}', 'show')->name('companies.show');
+            Route::get('support-sessions', 'supportSessions')->middleware($support)->name('support-sessions');
             Route::post('companies/{company}/support-session', 'supportSession')->middleware([$support, 'throttle:10,1'])->name('companies.support');
             Route::delete('companies/{company}/support-sessions/{session}', 'closeSupportSession')->middleware($support)->name('companies.support.close');
             Route::put('companies/{company}/billing-cycle', 'billingCycle')->middleware($accounting)->name('companies.billing-cycle');
@@ -344,6 +346,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::put('companies/{company}/whatsapp-qr', 'whatsappQr')->middleware($support)->name('companies.whatsapp-qr');
         });
         Route::get('console/dashboard', [ConsoleDashboardController::class, 'show'])->middleware($team)->name('console.dashboard');
+        Route::get('console/todo', [ConsoleTodoController::class, 'index'])->middleware($team)->name('console.todo');
         Route::get('console/place-reports', [PlaceReportController::class, 'index'])->middleware($team)->name('console.place-reports');
         Route::put('console/place-reports/{placeReport}', [PlaceReportController::class, 'update'])->middleware($support)->name('console.place-reports.update');
         Route::get('console/search', [ConsoleSearchController::class, 'search'])->middleware([$team, 'throttle:60,1'])->name('console.search');

@@ -208,7 +208,10 @@ const routes = [
     meta: { roles: SPACES.console },
     children: [
       { path: '', name: 'console', component: () => import('../views/console/Dashboard.vue') },
+      { path: 'a-traiter', component: () => import('../views/console/Todo.vue') },
       { path: 'entreprises', component: () => import('../views/console/Companies.vue') },
+      { path: 'inscriptions', component: () => import('../views/console/Companies.vue'), props: { signupsOnly: true } },
+      { path: 'assistance', component: () => import('../views/console/Support.vue'), meta: { roles: CONSOLE_ROLES.support } },
       { path: 'entreprises/:id(\\d+)', component: () => import('../views/console/Company.vue') },
       { path: 'formules', component: () => import('../views/console/Plans.vue') },
       { path: 'fonctionnalites', component: () => import('../views/console/Features.vue') },
@@ -222,6 +225,7 @@ const routes = [
       { path: 'journal', component: () => import('../views/console/Audit.vue'), meta: { roles: CONSOLE_ROLES.owner } },
       { path: 'sante', component: () => import('../views/console/Health.vue'), meta: { roles: CONSOLE_ROLES.support } },
       { path: 'equipe', component: () => import('../views/console/Team.vue'), meta: { roles: CONSOLE_ROLES.owner } },
+      { path: 'reglages', component: () => import('../views/console/Settings.vue') },
       { path: 'compte', component: () => import('../views/console/Account.vue') },
       { path: 'factures/:id(\\d+)', component: () => import('../views/shared/PlatformInvoiceView.vue'), meta: { roles: CONSOLE_ROLES.accounting } },
     ],
