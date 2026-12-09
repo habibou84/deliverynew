@@ -59,7 +59,7 @@
         </ul>
         <ul class="text-sm space-y-1 border-t pt-2">
           <li v-for="ap in appPlatforms" :key="ap.key" :class="p.apps[ap.key] === 'none' ? 'text-slate-600' : 'text-slate-800'">
-            📱 Applications {{ ap.label }} à son nom : {{ appText(p, ap.key) }}
+            📱 Application livreur {{ ap.label }} à son nom : {{ appText(p, ap.key) }}
             <span v-if="ap.soon" class="ml-1 rounded-full bg-amber-100 px-1.5 text-xs font-semibold text-amber-800">bientôt</span>
           </li>
         </ul>
@@ -223,7 +223,8 @@
           </details>
         </fieldset>
         <fieldset class="border rounded p-3 space-y-3">
-          <legend class="text-sm font-medium px-1">📱 Applications à son nom (e-commerçant et livreur)</legend>
+          <legend class="text-sm font-medium px-1">📱 Application livreur à son nom</legend>
+          <p class="text-xs text-slate-600">L'application e-commerçant ne dépend plus de la formule : elle suit « Espace e-commerçant de l'entreprise » (Fonctionnalités), ouvert entreprise par entreprise. Sans lui, les e-commerçants utilisent Jibiat Marchand.</p>
           <div v-for="ap in appPlatforms" :key="ap.key" class="space-y-1">
             <p class="text-sm font-medium">{{ ap.label }} <span v-if="ap.soon" class="ml-1 rounded-full bg-amber-100 px-1.5 text-xs font-semibold text-amber-800">bientôt</span></p>
             <div class="grid grid-cols-3 overflow-hidden rounded-lg border text-sm">

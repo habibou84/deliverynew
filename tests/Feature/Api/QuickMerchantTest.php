@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\OutboundMessage;
 use App\Models\User;
 use App\Models\WhatsAppAccount;
+use App\Services\Platform\Features;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
@@ -96,6 +97,16 @@ class QuickMerchantTest extends TestCase
         $this->assertSame('Boubacar', $merchant->contact_name);
         $this->assertSame(0, OutboundMessage::where('merchant_id', $merchant->id)->where('template_name', WhatsAppTemplate::MerchantWelcome->value)->count());
         $this->assertSame(0, OutboundMessage::where('merchant_id', $merchant->id)->where('template_name', WhatsAppTemplate::OrderConfirmed->value)->count(), 'La confirmation part avec la bienvenue');
+    }
+
+    public function test_without_a_merchant_space_the_welcome_link_leads_to_jibiat_marchand(): void
+    {
+        // Comme en production : l'espace e-commerçant n'est ouvert que pour les entreprises choisies
+        config(['platform.features_granted' => []]);
+        app(Features::class)->forget();
+
+        $this->order(['business_name' => 'Bouba Shop', 'phone' => '0758442109', 'contact_name' => 'Boubacar', 'pickup_zone_id' => $this->cocody->id])->assertCreated()
+            ->assertJsonPath('meta.new_merchant.welcome.url', $this->company->fresh()->jibiatMarchandInviteUrl());
     }
 
     public function test_access_not_sent_means_no_message(): void

@@ -103,6 +103,11 @@ class Features
         // Sur autorisation : fermée tant que Jibiat (ou la formule) ne l'accorde pas ; de base : ouverte à toutes,
         // sauf formule qui la retire
         if ($feature->tier() === PlatformFeature::GRANT) {
+            // Réglage d'installation (tests, démonstrations) : accordée d'office à toutes
+            if (in_array($feature->value, (array) config('platform.features_granted', []), true)) {
+                return $state(true, self::BY_BASE);
+            }
+
             return $mode === Plan::INCLUDED ? $state(true, self::BY_PLAN) : $state(false, self::BY_GRANT);
         }
         if ($feature->tier() === PlatformFeature::BASE) {

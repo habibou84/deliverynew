@@ -8,6 +8,7 @@ use App\Models\Plan;
 use App\Models\User;
 use App\Services\Platform\AppOptions;
 use App\Services\Platform\Billing;
+use App\Services\Platform\Features;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -63,7 +64,10 @@ class AppOptionsTest extends TestCase
         Sanctum::actingAs($this->courierA->user);
         $this->postJson('/api/v1/subscription/apps/android')->assertForbidden();
 
-        // Console : pas de nouvelle version tant que l'option n'est pas acceptée
+        // Console : pas de nouvelle version tant que l'option n'est pas acceptée (espace e-commerçant coupé, comme en
+        // production : seule l'application livreur est en jeu)
+        config(['platform.features_granted' => []]);
+        app(Features::class)->forget();
         Sanctum::actingAs($this->root);
         $this->postJson("/api/v1/console/branded-apps/{$this->company->id}")->assertCreated()
             ->assertJsonPath('data.access.allowed', false)->assertJsonPath('data.access.status', 'pending');
@@ -94,7 +98,7 @@ class AppOptionsTest extends TestCase
         Sanctum::actingAs($this->admin);
         $this->getJson("/api/v1/subscription/invoices/{$invoice->id}")->assertOk()
             ->assertJsonPath('data.app_options_amount', 3667)
-            ->assertJsonPath('data.app_options.0.label', 'Applications Android à votre nom');
+            ->assertJsonPath('data.app_options.0.label', 'Application livreur Android à votre nom');
     }
 
     public function test_included_in_the_plan_without_option_and_refused_requests(): void
@@ -106,7 +110,7 @@ class AppOptionsTest extends TestCase
         Sanctum::actingAs($this->admin);
         $this->getJson('/api/v1/subscription')->assertJsonPath('data.apps.0.status', 'included')
             ->assertJsonPath('data.apps.1.status', 'available')->assertJsonPath('data.apps.1.soon', true);
-        $this->postJson('/api/v1/subscription/apps/android')->assertJsonValidationErrors(['platform' => 'déjà incluses']);
+        $this->postJson('/api/v1/subscription/apps/android')->assertJsonValidationErrors(['platform' => 'déjà incluse']);
 
         // Sans option dans la formule : rien à demander
         $none = Plan::create(['name' => 'À la livraison', 'price_monthly' => 0, 'pricing' => Plan::PERCENT, 'percent_rate' => 100, 'features' => []]);
@@ -139,6 +143,6 @@ class AppOptionsTest extends TestCase
             ->assertJsonPath('data.apps', ['android' => 'option', 'android_price' => 12000, 'ios' => 'included', 'ios_price' => null]);
         $this->getJson('/api/v1/console/plans')->assertJsonPath('meta.app_platforms.1.soon', true);
 
-        $this->assertSame(['Applications Android à votre nom en option (12 000 F / mois)', 'Applications iPhone à votre nom (bientôt) incluses'], AppOptions::summaryLines($this->essential->fresh()));
+        $this->assertSame(['Application livreur Android à votre nom en option (12 000 F / mois)', 'Application livreur iPhone à votre nom (bientôt) incluse'], AppOptions::summaryLines($this->essential->fresh()));
     }
 }

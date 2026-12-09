@@ -39,6 +39,8 @@ enum PlatformFeature: string
     case Directory = 'directory';
     case Legacy = 'legacy';
     case WhatsAppQr = 'whatsapp_qr';
+    // Espace propre à l'entreprise pour ses e-commerçants (site et application Android) ; sans lui : Jibiat Marchand
+    case MerchantSpace = 'merchant_space';
 
     /** Module : selon la formule (sans formule tout, à la course livrée selon le Pro) */
     public const MODULE = 'module';
@@ -54,7 +56,7 @@ enum PlatformFeature: string
         return match ($this) {
             self::JibiatAi, self::Live, self::PremiumCards, self::Directory, self::Legacy,
             self::Relays, self::OrderImport, self::MerchantSignup, self::DayAdvice => self::BASE,
-            self::WhatsAppQr => self::GRANT,
+            self::WhatsAppQr, self::MerchantSpace => self::GRANT,
             default => self::MODULE,
         };
     }
@@ -88,6 +90,7 @@ enum PlatformFeature: string
             self::ReturnTrips => 'Chemin retour',
             self::DoorWave => 'Wave à la porte',
             self::DoorOrange => 'Orange Money à la porte',
+            self::MerchantSpace => 'Espace e-commerçant de l\'entreprise',
             self::Relays => 'Points relais',
             self::OrderImport => 'Import de courses',
             self::MerchantSignup => 'Inscription en ligne des marchands',
@@ -120,6 +123,7 @@ enum PlatformFeature: string
             self::ReturnTrips => 'En fin de tournée, les colis qui vont vers les communes retour du livreur lui sont confiés sur son trajet.',
             self::DoorWave => 'Paiement à la porte par le QR code du compte Wave de l\'agence.',
             self::DoorOrange => 'Paiement à la porte vers le numéro Orange Money de l\'agence, confirmé par le SMS reçu.',
+            self::MerchantSpace => 'Les e-commerçants utilisent le site et l\'application Android au nom de l\'entreprise. Coupé : ils passent par Jibiat Marchand, relié à l\'entreprise.',
             self::Relays => 'Un colis passe d\'un livreur à l\'autre dans un point relais, avec dépôt et retrait tracés.',
             self::OrderImport => 'Création de nombreuses courses d\'un coup depuis un fichier.',
             self::MerchantSignup => 'Les marchands créent eux-mêmes leur compte depuis la page de l\'entreprise.',
@@ -142,7 +146,7 @@ enum PlatformFeature: string
             self::Relays, self::DayAdvice => 'Terrain et livreurs',
             self::ClientConfirmation, self::DoorPayment, self::DoorWave, self::DoorOrange => 'Clients et paiement',
             self::Stock, self::AdvancedStats, self::CustomDomain => 'Entrepôt, pilotage et marque',
-            self::JibiatAi, self::Live, self::PremiumCards, self::Directory, self::Legacy, self::WhatsAppQr => 'Produits Jibiat',
+            self::JibiatAi, self::Live, self::PremiumCards, self::Directory, self::Legacy, self::WhatsAppQr, self::MerchantSpace => 'Produits Jibiat',
         };
     }
 

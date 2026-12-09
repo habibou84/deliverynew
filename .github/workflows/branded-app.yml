@@ -54,24 +54,35 @@ jobs:
           echo "::add-mask::$(jq -r '.data.signing.password' "$RUNNER_TEMP/manifest.json")"
           echo "VERSION_NAME=$(jq -r '.data.build.version_name' "$RUNNER_TEMP/manifest.json")" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$(jq -r '.data.build.version_code' "$RUNNER_TEMP/manifest.json")" >> "$GITHUB_ENV"
+          # Application à laquelle l'entreprise n'a pas droit (absente de la fiche) : rien à fabriquer
+          if [ "$(jq -r --arg app "$APP" '.data.apps[$app] // empty' "$RUNNER_TEMP/manifest.json")" = "" ]; then
+            echo "Application $APP non prévue pour cette entreprise : étape sautée."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
           curl -fsS -H "X-Build-Token: $BUILD_TOKEN" -H 'Accept: application/json' "$API/status" \
             --data-urlencode status=building --data-urlencode "run_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null
 
       - uses: actions/setup-node@v4
+        if: env.SKIP != '1'
         with:
           node-version: '22'
           cache: npm
       - uses: actions/setup-java@v4
+        if: env.SKIP != '1'
         with:
           distribution: temurin
           java-version: '21'
           cache: gradle
       - name: Pillow (icônes)
+        if: env.SKIP != '1'
         run: python3 -m pip install --quiet pillow
 
       - run: npm ci
+        if: env.SKIP != '1'
 
       - name: Nom, identifiant, couleur et icône de l'entreprise
+        if: env.SKIP != '1'
         run: |
           set -euo pipefail
           node mobile/brand.mjs --app "$APP" --manifest "$RUNNER_TEMP/manifest.json" > "$RUNNER_TEMP/brand.json"
@@ -81,9 +92,11 @@ jobs:
           echo "VITE_BRANDED_COMPANY=$(jq -c '.company' "$RUNNER_TEMP/brand.json")" >> "$GITHUB_ENV"
 
       - name: Écrans de l'application
+        if: env.SKIP != '1'
         run: VITE_PLATFORM_URL="$PLATFORM_URL" npm run "mobile:$APP"
 
       - name: Versions signées (AAB et APK)
+        if: env.SKIP != '1'
         working-directory: mobile/${{ matrix.app }}/android
         run: |
           set -euo pipefail
@@ -95,6 +108,7 @@ jobs:
             -PappId="$APP_ID" -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME"
 
       - name: Envoi à la plateforme
+        if: env.SKIP != '1'
         working-directory: mobile/${{ matrix.app }}/android/app/build/outputs
         run: |
           set -euo pipefail
