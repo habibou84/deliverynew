@@ -71,6 +71,23 @@ class ConsoleController extends Controller
         ]);
     }
 
+    /** Console › Assistance : dernières ouvertures d'espace, toutes entreprises confondues */
+    public function supportSessions(): JsonResponse
+    {
+        $sessions = SupportSession::query()->with(['opener:id,name', 'user:id,name', 'company:id,name'])->latest('id')->limit(100)->get();
+
+        return response()->json(['data' => $sessions->map(fn (SupportSession $s) => [
+            'id' => $s->id,
+            'company' => $s->company ? ['id' => $s->company->id, 'name' => $s->company->name] : null,
+            'opened_by' => $s->opener?->name,
+            'user' => $s->user?->name,
+            'reason' => $s->reason,
+            'created_at' => $s->created_at,
+            'expires_at' => $s->expires_at,
+            'open' => $s->expires_at->isFuture(),
+        ])->values()]);
+    }
+
     /**
      * @return array{done: int, total: int, ready: bool, alerts: int}
      */

@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h1 class="text-xl font-bold">Entreprises de livraison</h1>
+      <h1 class="text-xl font-bold">{{ signupsOnly ? 'Inscriptions en ligne' : 'Entreprises de livraison' }}</h1>
       <button v-if="can('owner')" class="btn-primary" @click="openCreate">+ Nouvelle entreprise</button>
     </div>
 
@@ -12,30 +12,11 @@
       <StatCard title="Courses ce mois" :value="meta.totals.orders_month" icon="📦" />
     </div>
 
-    <div class="card flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-      <p>
-        <span class="font-medium">Inscription en ligne :</span>{{ ' ' }}
-        <template v-if="signupOpen === null">…</template>
-        <template v-else-if="signupOpen">
-          ouverte sur <a :href="signupUrl" target="_blank" rel="noopener" class="text-blue-600">{{ host(signupUrl) }}</a>
-          <span v-if="meta.totals?.signups_month" class="text-slate-600"> · {{ meta.totals.signups_month }} ce mois</span>
-        </template>
-        <template v-else>fermée (les entreprises sont créées ici)</template>
-      </p>
-      <button v-if="can('owner')" class="btn-secondary !py-1" :disabled="signupOpen === null" @click="toggleSignup">{{ signupOpen ? 'Fermer' : 'Ouvrir' }}</button>
-    </div>
-
-    <!-- Reprise de l'ancienne application : un seul interrupteur pour masquer tous ses menus (anciennes adresses comprises) -->
-    <div class="card flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-      <p>
-        <span class="font-medium">Reprise de l'ancienne application :</span>{{ ' ' }}
-        <template v-if="legacyOn === null">…</template>
-        <template v-else-if="legacyOn">ouverte (anciennes adresses visibles pour les entreprises qui l'ont faite)</template>
-        <template v-else>fermée (anciennes adresses masquées partout)</template>
-      </p>
-      <button v-if="can('owner')" class="btn-secondary !py-1" :disabled="legacyOn === null" @click="toggleLegacy">{{ legacyOn ? 'Fermer' : 'Rouvrir' }}</button>
-    </div>
-    <ConsolePlaceReports :can-decide="can('support')" />
+    <p v-if="signupsOnly" class="text-sm text-slate-600">
+      Entreprises inscrites en ligne.
+      <template v-if="meta.totals?.signups_month">{{ meta.totals.signups_month }} ce mois. </template>
+      L'inscription s'ouvre et se ferme dans <RouterLink to="/console/reglages" class="text-blue-600">Réglages</RouterLink>.
+    </p>
 
     <div class="flex flex-wrap gap-2">
       <input v-model="search" class="input w-64" placeholder="Nom ou adresse…" aria-label="Rechercher" @input="debouncedLoad">
@@ -44,7 +25,7 @@
         <option value="active">Actives</option>
         <option value="suspended">Suspendues</option>
       </select>
-      <select v-model="source" class="input w-auto" aria-label="Origine" @change="load">
+      <select v-if="!signupsOnly" v-model="source" class="input w-auto" aria-label="Origine" @change="load">
         <option value="">Toutes origines</option>
         <option value="signup">Inscrites en ligne</option>
       </select>
@@ -140,10 +121,9 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../../bootstrap/axios'
-import ConsolePlaceReports from '../../components/ConsolePlaceReports.vue'
 import Modal from '../../components/Modal.vue'
 import StatCard from '../../components/StatCard.vue'
 import { consoleCan } from '../../roles'
@@ -159,6 +139,9 @@ const TIMEZONES = [
   { value: 'Europe/Paris', label: 'France' },
 ]
 
+// Console › Inscriptions : la même liste, réduite aux entreprises inscrites en ligne
+const props = defineProps({ signupsOnly: { type: Boolean, default: false } })
+
 const router = useRouter()
 const toasts = useToastStore()
 const auth = useAuthStore()
@@ -168,11 +151,7 @@ const meta = ref({})
 const loaded = ref(false)
 const search = ref('')
 const status = ref('')
-const source = ref('')
-// Inscription des entreprises en libre-service (réglage de la plateforme)
-const signupOpen = ref(null)
-const legacyOn = ref(null)
-const signupUrl = `${window.location.origin}/creer-mon-entreprise`
+const source = ref(props.signupsOnly ? 'signup' : '')
 const form = reactive({ open: false, name: '', slug: '', slugTouched: false, phone: '', timezone: 'Africa/Abidjan', plan_id: null, admin: {}, error: '', saving: false })
 // Formules proposées aux nouvelles entreprises
 const plans = ref([])
@@ -225,30 +204,10 @@ async function create() {
   }
 }
 
-async function toggleLegacy() {
-  try {
-    const { data } = await http.put('/console/settings', { legacy_enabled: !legacyOn.value })
-    legacyOn.value = data.data.legacy_enabled
-    toasts.success(legacyOn.value ? 'Reprise rouverte.' : 'Reprise fermée : ses menus sont masqués.')
-  } catch (e) {
-    toasts.error(apiErrorMessage(e))
-  }
-}
-
-async function toggleSignup() {
-  try {
-    const { data } = await http.put('/console/settings', { company_signup: !signupOpen.value })
-    signupOpen.value = data.data.company_signup
-    toasts.success(signupOpen.value ? 'Inscription en ligne ouverte.' : 'Inscription en ligne fermée.')
-  } catch (e) {
-    toasts.error(apiErrorMessage(e))
-  }
-}
-
-onMounted(async () => {
-  await load()
-  const settings = (await http.get('/console/settings')).data.data
-  signupOpen.value = settings.company_signup
-  legacyOn.value = settings.legacy_enabled
+onMounted(load)
+// Entreprises et Inscriptions partagent cet écran : le filtre suit la page
+watch(() => props.signupsOnly, (only) => {
+  source.value = only ? 'signup' : ''
+  load()
 })
 </script>

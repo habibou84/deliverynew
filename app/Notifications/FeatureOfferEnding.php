@@ -39,7 +39,7 @@ class FeatureOfferEnding extends Notification implements ShouldQueue
             'title' => "Fin d'une fonctionnalité offerte : {$this->override->company?->name}",
             'body' => "« {$label} » est offerte jusqu'au {$this->override->until?->format('d/m/Y')}. Ensuite, retour à la formule.",
             'company_id' => $this->override->company_id,
-            'href' => '/console/entreprises/'.$this->override->company_id,
+            'href' => '/console/entreprises/'.$this->override->company_id.'?onglet=fonctionnalites',
         ];
     }
 
