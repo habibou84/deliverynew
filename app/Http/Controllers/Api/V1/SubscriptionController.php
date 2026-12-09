@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\PlatformFeature;
 use App\Http\Controllers\Controller;
 use App\Models\Plan;
 use App\Models\PlatformInvoice;
@@ -102,12 +103,13 @@ class SubscriptionController extends Controller
      */
     public function requestApps(Request $request, AppOptions $options, Subscription $subscription, string $platform): JsonResponse
     {
-        abort_unless(in_array($platform, AppOptions::PLATFORMS, true), 404);
+        $feature = PlatformFeature::tryFrom($platform);
+        abort_unless($feature !== null || in_array($platform, AppOptions::PLATFORMS, true), 404);
         $company = $request->user()->company;
         abort_if($company === null, 404, 'Aucune entreprise.');
         $options->request($company, $request->user(), $platform);
 
-        return response()->json(['data' => $options->state($company), 'message' => 'Demande envoyée à Jibiat : vous serez prévenu dès qu\'elle est validée.'], 201);
+        return response()->json(['data' => $options->state($company), 'options' => $options->featureState($company), 'message' => 'Demande envoyée à Jibiat : vous serez prévenu dès qu\'elle est validée.'], 201);
     }
 
     /**
@@ -116,13 +118,13 @@ class SubscriptionController extends Controller
      */
     public function stopApps(Request $request, AppOptions $options, string $platform): JsonResponse
     {
-        abort_unless(in_array($platform, AppOptions::PLATFORMS, true), 404);
+        abort_unless(PlatformFeature::tryFrom($platform) !== null || in_array($platform, AppOptions::PLATFORMS, true), 404);
         $company = $request->user()->company;
         $option = $company ? $options->current($company, $platform) : null;
         abort_if($option === null, 404, 'Aucune option en cours.');
         $options->stop($option, $request->user());
 
-        return response()->json(['data' => $options->state($company)]);
+        return response()->json(['data' => $options->state($company), 'options' => $options->featureState($company)]);
     }
 
     /**

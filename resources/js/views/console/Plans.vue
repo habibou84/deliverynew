@@ -47,11 +47,14 @@
           <span v-if="p.ai_points" class="block text-xs font-normal text-slate-600">Plafond de coût (interne) : {{ p.ai_cost_cap !== null ? money(p.ai_cost_cap) : 'aucun' }}</span>
         </p>
         <ul class="text-sm space-y-1 border-t pt-2">
-          <li v-for="f in features" :key="f.key" :class="p.features.includes(f.key) ? 'text-slate-800' : 'text-slate-600 line-through'">
-            {{ p.features.includes(f.key) ? '✓' : '✗' }} {{ f.label }}
+          <li v-for="f in features" :key="f.key" :class="p.features.includes(f.key) ? 'text-slate-800' : (p.feature_options[f.key] ? 'text-slate-600' : 'text-slate-600 line-through')">
+            {{ p.features.includes(f.key) ? '✓' : (p.feature_options[f.key] ? '◇' : '✗') }} {{ f.label }}
           </li>
           <li v-for="f in fineOf(p)" :key="f.key" :class="['pl-4 text-xs', p.feature_modes[f.key] === 'included' ? 'text-slate-800' : 'text-slate-600 line-through']">
             {{ p.feature_modes[f.key] === 'included' ? '＋' : '−' }} {{ f.label }}
+          </li>
+          <li v-for="(price, key) in p.feature_options" :key="`o-${key}`" class="text-xs text-violet-800">
+            ◇ {{ labelOf(key) }} en option ({{ money(price) }} / mois)
           </li>
         </ul>
         <ul class="text-sm space-y-1 border-t pt-2">
@@ -67,10 +70,10 @@
       </div>
     </div>
 
-    <!-- Options « Applications à son nom » demandées par les entreprises -->
+    <!-- Options demandées par les entreprises : applications à leur nom, fonctionnalités en option -->
     <section class="card p-4 space-y-3">
       <div class="flex flex-wrap items-center gap-2">
-        <h2 class="font-semibold">Demandes d'option : applications à leur nom</h2>
+        <h2 class="font-semibold">Demandes d'option</h2>
         <span v-if="pendingCount" class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{{ pendingCount }} à traiter</span>
       </div>
       <p v-if="!options.length" class="text-sm text-slate-600">Aucune demande pour l'instant. Les entreprises demandent l'option depuis Réglages › Abonnement.</p>
@@ -180,10 +183,18 @@
         </fieldset>
         <fieldset class="border rounded p-3 space-y-2">
           <legend class="text-sm font-medium px-1">Modules inclus</legend>
-          <label v-for="f in features" :key="f.key" class="flex items-start gap-2 text-sm">
-            <input v-model="form.features" type="checkbox" :value="f.key" class="mt-1">
-            <span>{{ f.label }}<span class="block text-slate-600">{{ f.description }}</span></span>
-          </label>
+          <div v-for="f in features" :key="f.key" class="flex flex-wrap items-start justify-between gap-2 text-sm">
+            <label class="flex min-w-0 flex-1 items-start gap-2">
+              <input v-model="form.features" type="checkbox" :value="f.key" class="mt-1">
+              <span>{{ f.label }}<span class="block text-slate-600">{{ f.description }}</span></span>
+            </label>
+            <label v-if="!form.features.includes(f.key)" class="flex items-center gap-1 text-xs text-slate-600">
+              ou en option à
+              <input v-model.number="form.feature_options[f.key]" type="number" min="1" class="input !w-24 !py-1" placeholder="—" :aria-label="`Prix de l'option ${f.label}`">
+              F / mois
+            </label>
+          </div>
+          <p class="text-xs text-slate-600">Un module non coché peut être proposé en option payante : l'entreprise la demande dans « Mon abonnement », vous l'acceptez, elle est facturée au prorata des jours.</p>
           <p class="text-xs text-slate-600">Courses, livreurs, caisse, suivi et notifications sont inclus dans toutes les formules.</p>
         </fieldset>
         <fieldset class="border rounded p-3 space-y-2">
@@ -198,9 +209,15 @@
                   <span v-if="f.parent_label" class="ml-1 rounded-full bg-slate-100 px-1.5 text-xs text-slate-600">{{ f.parent_label }}</span>
                   <span class="block text-xs text-slate-600">{{ f.description }}</span>
                 </label>
-                <select :id="`fm-${f.key}`" v-model="form.feature_modes[f.key]" :class="['input w-auto', form.feature_modes[f.key] !== f.modes[0] ? 'ring-2 ring-amber-400' : '']">
-                  <option v-for="m in f.modes" :key="m" :value="m">{{ modeLabel(f, m) }}</option>
-                </select>
+                <div class="flex items-center gap-2">
+                  <select :id="`fm-${f.key}`" v-model="form.feature_modes[f.key]" :class="['input w-auto', form.feature_modes[f.key] !== f.modes[0] ? 'ring-2 ring-amber-400' : '']">
+                    <option v-for="m in f.modes" :key="m" :value="m">{{ modeLabel(f, m) }}</option>
+                  </select>
+                  <label v-if="form.feature_modes[f.key] === 'option'" class="flex items-center gap-1 text-xs text-slate-600">
+                    <input v-model.number="form.feature_options[f.key]" type="number" min="1" required class="input !w-24 !py-1" :aria-label="`Prix de l'option ${f.label}`">
+                    F / mois
+                  </label>
+                </div>
               </div>
             </div>
           </details>
@@ -268,9 +285,22 @@ const form = reactive({ open: false })
 // Réglage fin : lignes qui s'écartent de la règle de la fonctionnalité
 const fineChanged = computed(() => fine.value.filter((f) => form.feature_modes && form.feature_modes[f.key] !== f.modes[0]).length)
 const fineOf = (plan) => fine.value.filter((f) => plan.feature_modes?.[f.key] && plan.feature_modes[f.key] !== f.modes[0])
+const labelOf = (key) => [...features.value, ...fine.value].find((f) => f.key === key)?.label || key
+// Options envoyées : modules non cochés avec un prix, et lignes du réglage fin mises « en option »
+function optionPrices() {
+  const kept = {}
+  for (const f of features.value) {
+    if (!form.features.includes(f.key) && Number(form.feature_options[f.key]) > 0) kept[f.key] = Number(form.feature_options[f.key])
+  }
+  for (const f of fine.value) {
+    if (form.feature_modes[f.key] === 'option' && Number(form.feature_options[f.key]) > 0) kept[f.key] = Number(form.feature_options[f.key])
+  }
+  return kept
+}
 function modeLabel(feature, mode) {
   const rule = mode === feature.modes[0] ? ' (règle normale)' : ''
   if (mode === 'inherit') return `Suit « ${feature.parent_label} »${rule}`
+  if (mode === 'option') return 'En option payante'
   return (mode === 'included' ? 'Incluse' : 'Non incluse') + rule
 }
 
@@ -302,7 +332,8 @@ const DECISIONS = {
 }
 
 async function decide(option, action) {
-  if (!await confirmDialog(DECISIONS[action][0])) return
+  const question = action === 'stop' && option.feature ? `Arrêter l'option « ${option.label} » ? L'entreprise n'y a plus accès tout de suite ; elle n'est plus facturée à partir de demain.` : DECISIONS[action][0]
+  if (!await confirmDialog(question)) return
   try {
     await http.post(`/console/app-options/${option.id}/${action}`)
     toasts.success(DECISIONS[action][1])
@@ -355,6 +386,7 @@ function edit(plan) {
     min_invoice: plan ? (plan.min_invoice ?? '') : 1000,
     features: [...(plan?.features ?? [])],
     feature_modes: Object.fromEntries(fine.value.map((f) => [f.key, plan?.feature_modes?.[f.key] ?? f.modes[0]])),
+    feature_options: { ...(plan?.feature_options ?? {}) },
     ai_points: plan?.ai_points ?? '',
     ai_cost_cap: plan?.ai_cost_cap ?? '',
     apps: { android: 'none', android_price: '', ios: 'none', ios_price: '', ...(plan?.apps ?? {}) },
@@ -403,6 +435,7 @@ async function save() {
     min_invoice: orNull(form.min_invoice),
     features: form.features,
     feature_modes: form.feature_modes,
+    feature_options: optionPrices(),
     ai_points: orNull(form.ai_points),
     ai_cost_cap: orNull(form.ai_points) ? orNull(form.ai_cost_cap) : null,
     apps: {
