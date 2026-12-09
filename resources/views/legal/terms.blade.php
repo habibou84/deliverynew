@@ -100,6 +100,7 @@
 
     <h2 id="abonnement">5. Essai, abonnement et paiement</h2>
     <ul>
+        <li><strong>Offre gratuite et Pro à la course livrée</strong> : lorsque l'entreprise cliente est facturée « à la course livrée » (mode indiqué dans son espace, menu « Mon abonnement »), les fonctions de base sont gratuites, sans limite de durée, sans formule ni essai. Les fonctions Pro (automatisation, modules avancés, Jibiat IA) se paient d'avance en packs de courses, aux prix indiqués sur la page Tarifs : une course est retirée du solde à chaque livraison réussie pendant que le Pro est activé ; une course annulée, échouée ou retournée n'est pas comptée. Solde épuisé, le Pro s'arrête à la fin de la journée et les fonctions gratuites continuent. Les points suivants sur l'essai, l'abonnement et le retard de paiement ne concernent que les entreprises sous abonnement.</li>
         @if ($trialDays > 0)
             <li><strong>Essai gratuit</strong> : une nouvelle entreprise cliente bénéficie de {{ $trialDays }} jours d'essai gratuit, sans moyen de paiement demandé. Un seul essai par entreprise.</li>
         @endif

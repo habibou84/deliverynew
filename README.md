@@ -417,7 +417,7 @@ absent sans aucun appel noté est averti (sans blocage). Jamais montré à l'e-c
 `App\Services\Couriers\CallProofs`, `resources/js/native/calls.js`, `mobile/livreur/.../calls/CallsPlugin.java`.
 
 
-#### Paiement à la porte, Wave et Orange Money (module « Paiement Wave à la porte », compris dans le Pro)
+#### Paiement à la porte, Wave et Orange Money (module « Paiement à la porte », compris dans le Pro)
 
 L'agence renseigne son lien marchand Wave (Règles des livreurs, `companies.wave_door_link`) et relie le téléphone où
 Wave Business reçoit ses paiements : même application **Passerelle Wave** que la plateforme, avec le code de liaison de
