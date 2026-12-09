@@ -37,7 +37,7 @@
             <template v-else>{{ n.text }}</template>
             <template v-if="n.invoice"> · <RouterLink :to="`/console/factures/${n.invoice.id}`" class="text-blue-600 hover:underline">{{ n.invoice.number }}</RouterLink> ({{ n.company }})</template>
           </p>
-          <p class="text-xs text-slate-600">Reçue {{ dateTime(n.received_at) }}</p>
+          <p class="text-xs text-slate-600"><template v-if="n.paid_at">Payé {{ dateTime(n.paid_at) }} · </template>Reçue {{ dateTime(n.received_at) }}</p>
         </li>
       </ul>
     </div>

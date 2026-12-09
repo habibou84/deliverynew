@@ -28,6 +28,9 @@ class WaveNotifications
     /** Un paiement annoncé attend la notification pendant 48 heures (comme le lien du validateur) */
     private const WINDOW_HOURS = 48;
 
+    /** Fuseau des heures écrites par Wave dans ses notifications (compte marchand ivoirien) */
+    private const WAVE_TIMEZONE = 'Africa/Abidjan';
+
     public function __construct(private readonly WavePayments $payments) {}
 
     /**
@@ -105,6 +108,7 @@ class WaveNotifications
                 'payer_phone' => $parsed['phone'] ?? null,
                 'amount' => $parsed['amount'] ?? null,
                 'posted_at' => self::date($data['posted_at'] ?? null),
+                'paid_at' => $parsed['paid_at'] ?? null,
                 'outcome' => $parsed === null ? PlatformWaveNotification::IGNORED : PlatformWaveNotification::UNMATCHED,
             ]);
         } catch (UniqueConstraintViolationException) {
@@ -118,7 +122,7 @@ class WaveNotifications
     /**
      * « Paiement À DISTANCE reçu: Mahamadou Adamu (0709980885) a payé 200F le 06/12/2026 08h45. »
      *
-     * @return array{name: string, phone: string, amount: int}|null null : ce n'est pas un paiement reçu
+     * @return array{name: string, phone: string, amount: int, paid_at: ?Carbon}|null null : ce n'est pas un paiement reçu
      */
     public static function parse(string $text): ?array
     {
@@ -130,19 +134,31 @@ class WaveNotifications
         $amount = (int) preg_replace('/\D/', '', $m['amount']);
         $phone = PhoneNumber::normalize($m['phone']);
 
-        return $amount > 0 && $phone !== null ? ['name' => trim($m['name']), 'phone' => $phone, 'amount' => $amount] : null;
+        if ($amount <= 0 || $phone === null) {
+            return null;
+        }
+        // « le 06/12/2026 08h45 » : heure du paiement chez Wave (à la minute)
+        $paidAt = null;
+        if (preg_match('/\ble\s+(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(?:à\s+)?(\d{1,2})\s*[h:]\s*(\d{2}))?/iu', $text, $d) && checkdate((int) $d[2], (int) $d[1], (int) $d[3])
+            && (int) ($d[4] ?? 0) < 24 && (int) ($d[5] ?? 0) < 60) {
+            $paidAt = Carbon::create((int) $d[3], (int) $d[2], (int) $d[1], (int) ($d[4] ?? 0), (int) ($d[5] ?? 0), 0, self::WAVE_TIMEZONE)->utc();
+        }
+
+        return ['name' => trim($m['name']), 'phone' => $phone, 'amount' => $amount, 'paid_at' => $paidAt];
     }
 
     private function match(PlatformWaveNotification $notification): PlatformWaveNotification
     {
-        // Annoncés avant le paiement (10 minutes de marge pour l'horloge du téléphone), depuis moins de 48 heures
-        $paidAt = $notification->posted_at ?? now();
+        // Annoncés avant le paiement, depuis moins de 48 heures. L'heure écrite par Wave fait foi (à la minute : 2 minutes
+        // de marge) ; sans elle, l'heure d'arrivée sur le téléphone (10 minutes de marge pour son horloge)
+        $paidAt = $notification->paid_at ?? $notification->posted_at ?? now();
+        $margin = $notification->paid_at ? 2 : 10;
         $candidates = PlatformWavePayment::query()
             ->where('status', PlatformWavePayment::PENDING)
             ->where('amount', $notification->amount)
             ->where('created_at', '>=', now()->subHours(self::WINDOW_HOURS))
-            ->where('created_at', '<=', $paidAt->copy()->addMinutes(10))
-            ->latest('id')->get()
+            ->where('created_at', '<=', $paidAt->copy()->addMinutes($margin))
+            ->with('company:id,timezone')->latest('id')->get()
             ->filter(fn (PlatformWavePayment $p) => PhoneNumber::normalize($p->payer_phone) === $notification->payer_phone)
             ->values();
 
@@ -158,7 +174,8 @@ class WaveNotifications
 
         /** @var PlatformWavePayment $payment */
         $payment = $candidates->first();
-        $payment = $this->payments->decide($payment, true, null, 'Lien marchand Wave, validé par la notification de Wave Business');
+        $payment = $this->payments->decide($payment, true, null, 'Lien marchand Wave, validé par la notification de Wave Business',
+            $notification->paid_at?->copy()->setTimezone($payment->company?->timezone ?? self::WAVE_TIMEZONE)->toDateString());
         if ($payment->status !== PlatformWavePayment::RECEIVED) {
             return $notification;
         }
@@ -200,6 +217,7 @@ class WaveNotifications
                 'id' => $n->id, 'outcome' => $n->outcome, 'text' => $n->text, 'payer_name' => $n->payer_name,
                 'payer_phone' => $n->payer_phone ? PhoneNumber::display($n->payer_phone) : null, 'amount' => $n->amount,
                 'received_at' => $n->created_at->toIso8601String(),
+                'paid_at' => $n->paid_at?->toIso8601String(),
                 'invoice' => $n->payment?->invoice ? ['id' => $n->payment->invoice->id, 'number' => $n->payment->invoice->number] : null,
                 'company' => $n->payment?->company?->name,
             ])->values();
