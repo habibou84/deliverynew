@@ -119,6 +119,7 @@
           </div>
           <div><p class="text-slate-600">À encaisser</p><p class="font-semibold text-lg">{{ money(order.amounts.cod_amount) }}</p></div>
           <div><p class="text-slate-600">Encaissé</p><p class="font-semibold">{{ money(order.amounts.collected_amount) }}</p></div>
+          <p v-if="order.door_payment" class="sm:col-span-4 rounded bg-emerald-50 p-2 text-emerald-900">✅ {{ order.door_payment.summary }} · {{ dateTime(order.door_payment.paid_at) }}</p>
           <div v-if="order.calls" class="sm:col-span-4 rounded bg-slate-50 p-2 text-slate-800">
             <p>📞 <strong>Appels du livreur</strong><template v-if="!order.calls.length"> : aucun appel noté pour cette course</template></p>
             <ul v-if="order.calls.length" class="mt-1 space-y-0.5">

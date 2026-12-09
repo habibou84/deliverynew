@@ -100,6 +100,8 @@ class UpdateCompanyRequest extends FormRequest
             'reschedule_no_answer' => ['sometimes', Rule::in(Reschedules::NO_ANSWER)],
             // Confirmation du client le matin : heure du message (l'interrupteur est dans WhatsApp › Messages automatiques)
             'payment_ask_time' => ['sometimes', 'date_format:H:i', 'before:19:00'],
+            // Paiement Wave à la porte : lien marchand Wave de l'agence
+            'wave_door_link' => ['sometimes', 'nullable', 'string', 'max:500', 'starts_with:https://'],
             'courier_available_alert' => ['sometimes', 'boolean'],
             'directory_listed' => ['sometimes', 'boolean'],
             'directory_pitch' => ['sometimes', 'nullable', 'string', 'max:240'],

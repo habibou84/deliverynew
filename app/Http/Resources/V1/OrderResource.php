@@ -4,6 +4,7 @@ namespace App\Http\Resources\V1;
 
 use App\Enums\OrderEventType;
 use App\Enums\OrderStatus;
+use App\Models\DoorPayment;
 use App\Models\Order;
 use App\Services\Couriers\CallProofs;
 use App\Services\Couriers\CourierRatings;
@@ -13,6 +14,7 @@ use App\Services\Orders\Cancellations;
 use App\Services\Orders\OrderService;
 use App\Services\Orders\PaymentChoices;
 use App\Services\Orders\Reschedules;
+use App\Services\Payments\DoorPayments;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -110,6 +112,12 @@ class OrderResource extends JsonResource
                 'cod_amount' => $this->cod_amount,
                 'collected_amount' => $this->collected_amount,
             ],
+            // Paiement Wave à la porte confirmé par Wave Business (fiche seulement, pas pour l'e-commerçant)
+            'door_payment' => $this->when($user?->merchant_id === null && ! $request->routeIs('*.index') && in_array($this->status, [OrderStatus::OutForDelivery, OrderStatus::Delivered], true), function () {
+                $payment = app(DoorPayments::class)->latest($this->resource);
+
+                return $payment?->status === DoorPayment::RECEIVED ? ['summary' => app(DoorPayments::class)->summary($payment), 'paid_at' => $payment->paid_at, 'reference' => $payment->reference()] : null;
+            }),
             // Preuve d'appel : appels du livreur pour cette course (fiche seulement, jamais montrés à l'e-commerçant)
             'calls' => $this->when($user?->merchant_id === null && ! $request->routeIs('*.index') && app(CallProofs::class)->enabled($user?->company),
                 fn () => app(CallProofs::class)->of($this->resource)),

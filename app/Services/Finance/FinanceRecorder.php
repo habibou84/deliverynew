@@ -16,6 +16,7 @@ use App\Models\MerchantLedgerEntry;
 use App\Models\Order;
 use App\Models\OrderAssignment;
 use App\Models\User;
+use App\Services\Payments\DoorPayments;
 use App\Services\Premium\PremiumLevels;
 
 /**
@@ -70,7 +71,8 @@ class FinanceRecorder
                 'received_by_company' => $direct = $method !== PaymentMethod::Cash && (bool) ($context['received_by_company'] ?? false),
                 'transaction_ref' => $context['transaction_ref'] ?? null,
                 // Annoncé par le livreur : reste à sa charge tant que la caisse ne l'a pas retrouvé (relevé Wave…)
-                'company_confirmed_at' => $direct && ! $actor->isCourier() ? now() : null,
+                // … sauf paiement Wave à la porte confirmé par la notification de Wave Business : validé d'office
+                'company_confirmed_at' => $direct && (! $actor->isCourier() || app(DoorPayments::class)->proves($order, $context['transaction_ref'] ?? null, $collected)) ? now() : null,
                 'confirmed_by' => $direct && ! $actor->isCourier() ? $actor->id : null,
                 'collected_at' => now(),
             ]);

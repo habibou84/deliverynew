@@ -79,6 +79,7 @@ class Company extends Model
         'reschedule_no_answer',
         'payment_ask',
         'payment_ask_time',
+        'wave_door_link',
         'merchant_whatsapp_events', 'merchant_messages_locked', 'message_settings',
         // Alerte « livreur libre avec des ramassages près de lui »
         'courier_available_alert',
@@ -105,7 +106,7 @@ class Company extends Model
     ];
 
     /** Empreinte de la clé de reprise : jamais renvoyée */
-    protected $hidden = ['legacy_import_key_hash', 'legacy_switch_key_hash', 'legacy_sync_key'];
+    protected $hidden = ['wave_gateway_token', 'legacy_import_key_hash', 'legacy_switch_key_hash', 'legacy_sync_key'];
 
     protected function casts(): array
     {
@@ -158,6 +159,7 @@ class Company extends Model
             'late_pickup_alert_minutes' => 'integer',
             'reschedule_evening' => 'boolean',
             'payment_ask' => 'boolean',
+            'wave_gateway_seen_at' => 'datetime',
             'merchant_whatsapp_events' => 'array',
             'message_settings' => 'array',
             'day_advice' => 'array',

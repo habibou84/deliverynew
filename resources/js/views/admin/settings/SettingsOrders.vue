@@ -15,6 +15,6 @@ import { useCompanySettings } from '../../../composables/useCompanySettings'
 
 // Livraison › Règles des livreurs. Mêmes blocs que les panneaux ⚙️ des pages Livreurs et Planning des livreurs
 // (automatisation : page Automatisation ; modifications des e-commerçants : Réglages clients)
-const KEYS = ['couriers', 'paymentAsk', 'reschedule']
+const KEYS = ['couriers', 'paymentAsk', 'doorPayment', 'reschedule']
 const { form, dirty, saving, error, save, reset } = useCompanySettings(fieldsOf(KEYS))
 </script>
