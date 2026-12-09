@@ -12,7 +12,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Applications à leur nom dans les formules : pour Android et pour iPhone, incluses, en option (prix par mois) ou
+ * Application livreur à leur nom dans les formules (l'application e-commerçant dépend, elle, de la fonctionnalité
+ * « Espace e-commerçant de l'entreprise » ; sans elle : Jibiat Marchand). Pour Android et pour iPhone, incluses, en option (prix par mois) ou
  * non disponibles. L'entreprise demande l'option, Jibiat l'accepte : elle est alors facturée au prorata des jours
  * de chaque période, au prix retenu à l'acceptation. Une application déjà installée continue de marcher sans
  * l'option ; seules les nouvelles versions sont bloquées.
@@ -59,7 +60,7 @@ class AppOptions
     /** Nom de l'option, tel qu'il est écrit sur la facture */
     public static function label(string $platform): string
     {
-        return PlatformFeature::tryFrom($platform)?->label() ?? 'Applications '.(self::LABELS[$platform] ?? $platform).' à votre nom';
+        return PlatformFeature::tryFrom($platform)?->label() ?? 'Application livreur '.(self::LABELS[$platform] ?? $platform).' à votre nom';
     }
 
     /**
@@ -127,8 +128,8 @@ class AppOptions
                 continue;
             }
             $soon = in_array($platform, self::SOON, true) ? ' (bientôt)' : '';
-            $lines[] = 'Applications '.self::LABELS[$platform].' à votre nom'.$soon.($mode === self::INCLUDED
-                ? ' incluses'
+            $lines[] = 'Application livreur '.self::LABELS[$platform].' à votre nom'.$soon.($mode === self::INCLUDED
+                ? ' incluse'
                 : ' en option ('.number_format((int) self::price($plan, $platform), 0, ',', ' ').' F / mois)');
         }
         foreach ($plan->feature_options ?? [] as $key => $price) {
@@ -217,7 +218,7 @@ class AppOptions
         if (self::mode($plan, $platform) === self::INCLUDED) {
             $fail(PlatformFeature::tryFrom($platform) !== null
                 ? '« '.self::label($platform).' » est déjà comprise dans votre formule.'
-                : 'Les applications '.self::LABELS[$platform].' sont déjà incluses dans votre formule.');
+                : 'L\'application livreur '.self::LABELS[$platform].' est déjà incluse dans votre formule.');
         }
         if (self::mode($plan, $platform) !== self::OPTION) {
             $fail('Votre formule ne propose pas cette option : passez à une formule qui la propose.');
