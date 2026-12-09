@@ -53,6 +53,17 @@ enum PlatformFeature: string
         };
     }
 
+    /** Famille du catalogue (console › Fonctionnalités) */
+    public function family(): string
+    {
+        return match ($this) {
+            self::WhatsAppBot, self::Api, self::Shop => 'Commandes et saisie',
+            self::Automation, self::CallProof, self::CourierWatch => 'Terrain et livreurs',
+            self::ClientConfirmation, self::DoorPayment => 'Clients et paiement',
+            self::Stock, self::AdvancedStats, self::CustomDomain => 'Entrepôt, pilotage et marque',
+        };
+    }
+
     /**
      * @return list<string>
      */

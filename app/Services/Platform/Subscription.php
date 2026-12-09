@@ -174,12 +174,19 @@ class Subscription
             ],
             // Prix de chaque formule sur les 30 derniers jours, pour comparer
             'comparison' => $this->billing->comparison($company),
-            'features' => array_map(fn (PlatformFeature $f) => [
-                'key' => $f->value,
-                'label' => $f->label(),
-                'description' => $f->description(),
-                'included' => $company->hasFeature($f),
-            ], PlatformFeature::cases()),
+            // source : plan, pro, unlimited, ou décision de Jibiat (offered jusqu'à until, cut, switch)
+            'features' => array_map(function (PlatformFeature $f) use ($company) {
+                $state = app(Features::class)->state($company, $f);
+
+                return [
+                    'key' => $f->value,
+                    'label' => $f->label(),
+                    'description' => $f->description(),
+                    'included' => $state['on'],
+                    'source' => $state['source'],
+                    'until' => $state['until'],
+                ];
+            }, PlatformFeature::cases()),
             // Applications à votre nom : incluses, en option ou non disponibles, et l'option demandée
             'apps' => app(AppOptions::class)->state($company),
         ];
