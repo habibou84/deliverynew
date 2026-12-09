@@ -96,7 +96,8 @@ import { useAuthStore } from '../../stores/auth'
 const SCOPES = {
   'orders:write': 'Créer vos courses et les annuler',
   'orders:read': 'Suivre vos courses et le point du jour',
-  'payouts:read': 'Lire vos reversements',
+  'payouts:read': 'Lire vos reversements et ce que l\'entreprise vous doit',
+  'payouts:write': 'Gérer vos moyens de paiement (Wave, Orange Money, banque)',
   'stock:read': 'Lire vos produits et votre stock en entrepôt',
   'webhooks:write': 'Être prévenue de chaque changement de vos courses',
 }

@@ -12,7 +12,7 @@ info:
 
     Portées : `orders:read` (lire les courses et le point), `orders:write` (créer, annuler),
     `stock:read` (produits et stock), `webhooks:write` (gérer ses adresses webhook par l'API),
-    `payouts:read` (reversements et leur détail). Les zones, entrepôts, devis et `GET /me` sont
+    `payouts:read` (reversements, solde, moyens de paiement), `payouts:write` (gérer ses moyens de paiement). Les zones, entrepôts, devis et `GET /me` sont
     accessibles à toute clé.
 
     ## Applications partenaires
@@ -598,6 +598,70 @@ paths:
                 type: object
                 properties:
                   data: { type: array, items: { $ref: '#/components/schemas/Payout' } }
+  /payment-methods:
+    get:
+      tags: [Compte]
+      summary: Moyens de paiement du marchand (comment il veut être payé)
+      description: Portée `payouts:read`. Contrat `payment-method-list` (habibou84/socle 1.16).
+      responses:
+        '200': { description: 'Moyens de paiement, le préféré en premier ; `meta.max` : six au plus' }
+    post:
+      tags: [Compte]
+      summary: Ajouter un moyen de paiement
+      description: >-
+        Portée `payouts:write`. Le moyen reste `pending` jusqu'à la vérification de l'entreprise. Champs : `type`
+        (`wave`, `orange_money`, `mtn_momo`, `moov_money`, `bank`), `number` (téléphone, ou RIB pour `bank`),
+        `holder_name`, `bank_name` (obligatoire pour `bank`), `payment_link`, `is_preferred`.
+      responses:
+        '201': { description: Moyen ajouté }
+        '422': { description: 'Numéro non valable, banque manquante ou six moyens déjà enregistrés' }
+  /payment-methods/{id}:
+    patch:
+      tags: [Compte]
+      summary: Modifier un moyen de paiement (seuls les champs envoyés changent)
+      description: Portée `payouts:write`. Un changement de numéro, de titulaire ou de banque remet le moyen `pending`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Moyen modifié }
+    delete:
+      tags: [Compte]
+      summary: Retirer un moyen de paiement
+      description: Portée `payouts:write`. Si c'était le préféré, le suivant prend sa place.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '204': { description: Retiré }
+  /payment-methods/{id}/preferred:
+    post:
+      tags: [Compte]
+      summary: Choisir le moyen de paiement préféré
+      description: Portée `payouts:write`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Moyen préféré }
+  /balance:
+    get:
+      tags: [Compte]
+      summary: Ce que l'entreprise doit au marchand
+      description: >-
+        Portée `payouts:read`. `available` : à reverser ; `pending_cash` : encaissé, encore chez les livreurs ;
+        `unpaid_total` : les deux. Contrat `balance`.
+      responses:
+        '200': { description: 'Solde, dernier reversement payé et moyen de paiement préféré' }
+  /balance/entries:
+    get:
+      tags: [Compte]
+      summary: Mouvements du solde (relevé)
+      description: Portée `payouts:read`. Montant positif = dû au marchand, négatif = retenu ou reversé. Contrat `balance-entries`.
+      parameters:
+        - { name: unpaid, in: query, description: 'Seulement ce qui n''est pas encore dans un reversement', schema: { type: boolean } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: per_page, in: query, schema: { type: integer, maximum: 200, default: 50 } }
+      responses:
+        '200': { description: 'Mouvements, du plus récent au plus ancien' }
   /payouts/{reference}:
     get:
       tags: [Compte]

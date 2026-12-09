@@ -12,6 +12,7 @@ enum ApiScope: string
     case StockRead = 'stock:read';
     case WebhooksWrite = 'webhooks:write';
     case PayoutsRead = 'payouts:read';
+    case PayoutsWrite = 'payouts:write';
 
     public function label(): string
     {
@@ -20,7 +21,8 @@ enum ApiScope: string
             self::OrdersWrite => 'Créer et annuler des courses',
             self::StockRead => 'Lire les produits et le stock',
             self::WebhooksWrite => 'Gérer les adresses webhook',
-            self::PayoutsRead => 'Lire les reversements',
+            self::PayoutsRead => 'Lire les reversements, le solde et les moyens de paiement',
+            self::PayoutsWrite => 'Gérer les moyens de paiement',
         };
     }
 
