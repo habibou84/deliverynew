@@ -74,12 +74,15 @@
               <h2 class="text-lg font-semibold">{{ detail.company.name }}</h2>
               <p class="text-xs text-slate-600">Icônes et couleurs prises dans l'apparence de l'entreprise (Paramètres › Apparence des espaces)</p>
               <p v-if="detail.access" :class="['mt-1 text-xs', detail.access.allowed ? 'text-emerald-700' : 'text-amber-700']">
-                📱 {{ detail.access.label }}<template v-if="!detail.access.allowed"> · <RouterLink to="/console/formules" class="underline">Formules</RouterLink></template>
+                📱 Application livreur : {{ detail.access.label }}<template v-if="!detail.access.allowed"> · <RouterLink to="/console/formules" class="underline">Formules</RouterLink></template>
+              </p>
+              <p v-if="detail.buildable" :class="['mt-1 text-xs', detail.buildable.includes('ecommercant') ? 'text-emerald-700' : 'text-amber-700']">
+                🛍️ Application e-commerçant : {{ detail.buildable.includes('ecommercant') ? 'espace e-commerçant ouvert pour cette entreprise' : 'pas fabriquée, ses e-commerçants utilisent Jibiat Marchand' }} · <RouterLink :to="`/console/entreprises/${detail.company.id}?onglet=fonctionnalites`" class="underline">Fonctionnalités</RouterLink>
               </p>
             </div>
             <div class="flex flex-wrap gap-2">
               <RouterLink :to="`/console/entreprises/${detail.company.id}`" class="btn-secondary">Fiche de l'entreprise</RouterLink>
-              <button v-if="owner" class="btn-primary" :disabled="busy || !detail.enabled || building || !detail.access?.allowed" @click="build">
+              <button v-if="owner" class="btn-primary" :disabled="busy || !detail.enabled || building || !detail.buildable?.length" @click="build">
                 {{ building ? 'Fabrication en cours…' : 'Fabriquer une nouvelle version' }}
               </button>
             </div>

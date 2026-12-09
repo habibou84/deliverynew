@@ -1,7 +1,14 @@
 <template>
   <!-- Téléphone : onglets en haut et pages à glisser (comme Jibiat Marchand) ; ordinateur : affichage habituel -->
+  <div v-if="spaceOff" class="min-h-screen bg-white px-5 py-12">
+    <div class="mx-auto max-w-sm">
+      <UseJibiatMarchand :url="auth.user.company.jibiat_marchand_url" :company="auth.user.company.name">
+        <button type="button" class="text-sm text-slate-600 underline" @click="logout">Se déconnecter</button>
+      </UseJibiatMarchand>
+    </div>
+  </div>
   <MerchantSwipeShell
-    v-if="phone"
+    v-else-if="phone"
     base="/marchand"
     :color="spaceColor('marchand')"
     :pages="pages"
@@ -12,6 +19,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import UseJibiatMarchand from '../../components/merchant/UseJibiatMarchand.vue'
 import MerchantShell from '../../components/mobile/MerchantShell.vue'
 import MerchantSwipeShell from '../../components/mobile/MerchantSwipeShell.vue'
 import Home from './Home.vue'
@@ -28,6 +36,12 @@ import { cachedGet } from '../../composables/useCachedApi'
 import { orderListChanges } from '../../composables/useRealtime'
 
 const auth = useAuthStore()
+// Espace e-commerçant coupé pour l'entreprise (console › Fonctionnalités) : renvoi vers Jibiat Marchand
+const spaceOff = computed(() => auth.user?.company?.merchant_space === false)
+async function logout() {
+  await auth.logout()
+  window.location.assign('/')
+}
 
 const shopName = computed(() => auth.user?.merchant?.business_name || 'Mes livraisons')
 // « Boutique Chic Abidjan » → « BC »

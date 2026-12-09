@@ -2,6 +2,7 @@
 
 namespace App\Services\Platform;
 
+use App\Enums\PlatformFeature;
 use App\Models\BrandedApp;
 use App\Models\BrandedAppBuild;
 use App\Models\Company;
@@ -196,7 +197,9 @@ class BrandedApps
         $company = $app->company;
         $logo = Branding::logoUrl($company);
         $apps = [];
-        foreach (self::SPACES as $name => $space) {
+        // Seules les applications auxquelles l'entreprise a droit sont fabriquées (le workflow saute les autres)
+        foreach ($this->buildable($company) as $name) {
+            $space = self::SPACES[$name];
             $apps[$name] = [
                 'app_id' => $name === 'ecommercant' ? $app->merchant_app_id : $app->courier_app_id,
                 'name' => $this->appName($app, $name),
@@ -251,7 +254,8 @@ class BrandedApps
         if ($build->status === 'queued') {
             $this->markBuilding($build, null);
         }
-        if (collect(BrandedAppBuild::APPS)->every(fn ($a) => filled($files[$a]['aab'] ?? null))) {
+        $expected = $this->buildable($build->app->company);
+        if ($expected !== [] && collect($expected)->every(fn ($a) => filled($files[$a]['aab'] ?? null))) {
             $build->forceFill(['status' => 'ready', 'error' => null, 'token_hash' => null, 'finished_at' => now()]);
         }
         $build->save();
@@ -284,6 +288,21 @@ class BrandedApps
                 'hint' => 'Courte (80 caractères) et longue'],
             ['key' => 'key', 'label' => 'Clé de signature gardée par Jibiat', 'ok' => filled($app->keystore), 'hint' => $app->keystore_created_at?->format('d/m/Y')],
         ];
+    }
+
+    /**
+     * Applications à fabriquer pour l'entreprise : l'application livreur d'après sa formule (incluse ou option
+     * active), l'application e-commerçant si son espace e-commerçant est ouvert (console › Fonctionnalités) ; sinon
+     * ses e-commerçants utilisent Jibiat Marchand.
+     *
+     * @return list<string>
+     */
+    public function buildable(Company $company): array
+    {
+        return array_values(array_filter([
+            $company->hasFeature(PlatformFeature::MerchantSpace) ? 'ecommercant' : null,
+            $this->access($company)['allowed'] ? 'livreur' : null,
+        ]));
     }
 
     /**
@@ -372,6 +391,7 @@ class BrandedApps
             'state' => $state,
             'state_label' => $label,
             'access' => $this->access($company),
+            'buildable' => $this->buildable($company),
             'last_version' => $app->builds()->latest('id')->value('version_name'),
         ];
         if (! $full) {
