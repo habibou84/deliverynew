@@ -242,6 +242,19 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/Order' }
         '422': { description: 'Champ invalide ou modification impossible à ce stade' }
+  /orders/{tracking_code}/edit-preview:
+    post:
+      tags: [Commandes]
+      summary: Aperçu d'une modification, sans rien enregistrer
+      description: >-
+        Portée `orders:write`. Mêmes champs que `PATCH /orders/{tracking_code}`. Renvoie ce qui change, le tarif et
+        le montant à encaisser avant et après, et `needs_approval` : la modification attendra la validation de
+        l'entreprise (la course porte alors `pending_change`). Contrat `order-edit-preview`.
+      parameters:
+        - { name: tracking_code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Aperçu }
+        '422': { description: 'Course qui ne peut plus être modifiée, ou champ refusé' }
   /orders/{tracking_code}/decision:
     post:
       tags: [Courses]
