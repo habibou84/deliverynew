@@ -203,17 +203,17 @@
           <details :open="fineChanged > 0">
             <summary class="cursor-pointer text-sm font-medium text-jibiat-700">{{ fineChanged ? `${fineChanged} réglage(s) propre(s) à cette formule` : 'Tout suit la règle normale — ouvrir pour régler' }}</summary>
             <div class="mt-2 divide-y">
-              <div v-for="f in fine" :key="f.key" class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                <label :for="`fm-${f.key}`" class="min-w-0 flex-1">
+              <div v-for="f in fine" :key="f.key" class="space-y-1 py-2 text-sm">
+                <label :for="`fm-${f.key}`" class="block">
                   <span class="font-medium">{{ f.label }}</span>
                   <span v-if="f.parent_label" class="ml-1 rounded-full bg-slate-100 px-1.5 text-xs text-slate-600">{{ f.parent_label }}</span>
                   <span class="block text-xs text-slate-600">{{ f.description }}</span>
                 </label>
                 <div class="flex items-center gap-2">
-                  <select :id="`fm-${f.key}`" v-model="form.feature_modes[f.key]" :class="['input w-auto', form.feature_modes[f.key] !== f.modes[0] ? 'ring-2 ring-amber-400' : '']">
+                  <select :id="`fm-${f.key}`" v-model="form.feature_modes[f.key]" :class="['input min-w-0 flex-1', form.feature_modes[f.key] !== f.modes[0] ? 'ring-2 ring-amber-400' : '']">
                     <option v-for="m in f.modes" :key="m" :value="m">{{ modeLabel(f, m) }}</option>
                   </select>
-                  <label v-if="form.feature_modes[f.key] === 'option'" class="flex items-center gap-1 text-xs text-slate-600">
+                  <label v-if="form.feature_modes[f.key] === 'option'" class="flex flex-none items-center gap-1 text-xs text-slate-600">
                     <input v-model.number="form.feature_options[f.key]" type="number" min="1" required class="input !w-24 !py-1" :aria-label="`Prix de l'option ${f.label}`">
                     F / mois
                   </label>

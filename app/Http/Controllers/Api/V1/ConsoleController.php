@@ -9,6 +9,7 @@ use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\FeatureOverride;
+use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Models\SupportSession;
 use App\Models\User;
@@ -43,6 +44,10 @@ class ConsoleController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::enum(CompanyStatus::class)],
             'source' => ['nullable', Rule::in([CompanySignup::SOURCE])],
+            // Formule : son identifiant, « none » (sans formule) ou « per_delivery » (à la course livrée)
+            'plan' => ['nullable', 'string', 'max:20'],
+            'feature' => ['nullable', Rule::enum(PlatformFeature::class)],
+            'has' => ['nullable', 'boolean'],
         ]);
 
         $companies = $this->withActivity(Company::query()->with('plan'))
@@ -51,8 +56,16 @@ class ConsoleController extends Controller
                 ->orWhere('slug', 'like', '%'.mb_strtolower($request->string('search')).'%')))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
             ->when($request->filled('source'), fn ($q) => $q->where('source', $request->string('source')))
+            ->when($request->input('plan') === 'per_delivery', fn ($q) => $q->where('billing_mode', DeliveryBilling::DELIVERY))
+            ->when($request->input('plan') === 'none', fn ($q) => $q->whereNull('plan_id')->where('billing_mode', '!=', DeliveryBilling::DELIVERY))
+            ->when(ctype_digit((string) $request->input('plan')), fn ($q) => $q->where('plan_id', (int) $request->input('plan'))->where('billing_mode', '!=', DeliveryBilling::DELIVERY))
             ->orderBy('name')
             ->get();
+        // Fonctionnalité : celles qui y ont droit aujourd'hui (ou, avec has=0, celles qui ne l'ont pas)
+        if ($feature = PlatformFeature::tryFrom((string) $request->input('feature'))) {
+            app(Features::class)->prime();
+            $companies = $companies->filter(fn (Company $c) => $c->hasFeature($feature) === $request->boolean('has', true))->values();
+        }
 
         $all = Company::query();
 
@@ -61,6 +74,8 @@ class ConsoleController extends Controller
             'meta' => [
                 'domain' => Tenancy::enabled() ? Tenancy::domain() : null,
                 'reserved_subdomains' => config('platform.reserved_subdomains'),
+                'plans' => Plan::query()->orderBy('position')->get(['id', 'name'])->map(fn (Plan $p) => ['id' => $p->id, 'name' => $p->name])->all(),
+                'features' => array_map(fn (PlatformFeature $f) => ['key' => $f->value, 'label' => $f->label(), 'parent' => $f->parent()?->value], PlatformFeature::cases()),
                 'totals' => [
                     'companies' => (clone $all)->count(),
                     'active' => (clone $all)->where('status', CompanyStatus::Active->value)->count(),
