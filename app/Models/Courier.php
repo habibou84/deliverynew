@@ -38,6 +38,8 @@ class Courier extends Model
         'max_parcels',
         'max_cash',
         'shift_ends_at',
+        // Chemin retour : communes traversées pour rentrer, dans l'ordre du trajet
+        'return_zone_ids',
     ];
 
     protected function casts(): array
@@ -53,6 +55,7 @@ class Courier extends Model
             'max_parcels' => 'integer',
             'max_cash' => 'integer',
             'availability_alerted_on' => 'date',
+            'return_zone_ids' => 'array',
         ];
     }
 

@@ -90,6 +90,12 @@ class Company extends Model
         'auto_delivery',
         'auto_delivery_max_cod',
         'same_courier_delivery',
+        // Chemin retour : off, trial (essai), on ; livraisons de départ restantes qui lancent le retour ;
+        // colis au minimum pour se déplacer ; colis retour au maximum par livreur (null : sans limite)
+        'return_trips',
+        'return_trips_remaining',
+        'return_trips_min_parcels',
+        'return_trips_max_parcels',
         // Heure limite différente certains jours : {"6": "12:00"} (1 = lundi … 7 = dimanche)
         'cutoff_by_day',
         // Conseil d'ouverture ou de fermeture de la journée : {enabled, min_couriers, seen_minutes, margin_minutes}
@@ -178,6 +184,9 @@ class Company extends Model
             'setup_test_delivered_at' => 'datetime',
             'auto_delivery_max_cod' => 'integer',
             'same_courier_delivery' => 'boolean',
+            'return_trips_remaining' => 'integer',
+            'return_trips_min_parcels' => 'integer',
+            'return_trips_max_parcels' => 'integer',
             'status' => CompanyStatus::class,
             'trial_ends_at' => 'date:Y-m-d',
             'must_choose_plan' => 'boolean',
