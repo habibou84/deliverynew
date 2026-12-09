@@ -200,8 +200,9 @@ class WhatsAppConnection
 
     /**
      * Vérifie le numéro auprès de Meta et met à jour son état ; renvoie le compte.
+     * « keepOnOutage » (vérification automatique) : si Meta est injoignable, l'état reste tel quel.
      */
-    public function connect(WhatsAppAccount $account): WhatsAppAccount
+    public function connect(WhatsAppAccount $account, bool $keepOnOutage = false): WhatsAppAccount
     {
         if (! $account->isConfigured()) {
             $account->forceFill(['status' => 'pending', 'last_error' => null])->save();
@@ -214,6 +215,9 @@ class WhatsAppConnection
                 'fields' => 'display_phone_number,verified_name,quality_rating',
             ]));
         } catch (MessagingException $e) {
+            if ($keepOnOutage && $e->retryable) {
+                return $account;
+            }
             $account->forceFill(['status' => 'error', 'last_error' => $this->explain($e)])->save();
 
             return $account;

@@ -22,6 +22,11 @@
         <span v-if="!state.official.webhook_subscribed" class="text-amber-700">Abonnement aux messages reçus à vérifier.</span>
       </p>
       <p v-if="state.official?.error" class="rounded-lg bg-red-50 p-3 text-sm text-red-800">{{ state.official.error }}</p>
+      <!-- Numéro enregistré (vérifié ou en erreur) : vérification et déconnexion toujours visibles -->
+      <div v-if="state.official" class="flex flex-wrap gap-2">
+        <button type="button" class="btn-secondary" :disabled="busy" @click="verifyOfficial">Vérifier auprès de Meta</button>
+        <button type="button" class="btn-secondary text-red-700" :disabled="busy" @click="removeOfficial">Déconnecter ce numéro</button>
+      </div>
       <p v-if="signupError" class="rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">{{ signupError }}</p>
       <p v-if="tokenExpiry" :class="['rounded-lg p-3 text-sm', tokenExpiry.soon ? 'bg-amber-50 text-amber-800' : 'bg-slate-50 text-slate-700']">
         Accès Meta valable jusqu'au {{ tokenExpiry.date }} : reconnectez le numéro en un clic avant cette date.
@@ -65,8 +70,6 @@
         </div>
         <div class="md:col-span-2 flex flex-wrap gap-2">
           <button class="btn-primary" :disabled="busy">Enregistrer et vérifier</button>
-          <button v-if="state.official" type="button" class="btn-secondary" :disabled="busy" @click="verifyOfficial">Vérifier à nouveau</button>
-          <button v-if="state.official" type="button" class="btn-secondary text-red-700" :disabled="busy" @click="removeOfficial">Retirer</button>
         </div>
       </form>
       <details class="text-xs text-slate-600">
@@ -321,8 +324,9 @@ const saveOfficial = () => officialCall(() => http.put('/console/whatsapp/offici
 const verifyOfficial = () => officialCall(() => http.post('/console/whatsapp/official/verify'), 'Connexion officielle vérifiée.')
 
 async function removeOfficial() {
-  if (!await confirmDialog('Retirer la connexion officielle ? La console repassera par le QR code s\'il est relié.')) return
+  if (!await confirmDialog('Déconnecter ce numéro de Jibiat ? La console repassera par le QR code s\'il est relié. Le numéro reste chez Meta : supprimez-le aussi dans WhatsApp Manager si vous ne l\'utilisez plus avec l\'API.')) return
   await officialCall(() => http.delete('/console/whatsapp/official'), '')
+  if (!state.value.official) toasts.success('Numéro déconnecté de Jibiat.')
   Object.assign(official, { display_phone: '', phone_number_id: '', waba_id: '', access_token: '' })
 }
 

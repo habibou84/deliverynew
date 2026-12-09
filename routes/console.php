@@ -58,6 +58,8 @@ Schedule::command('billing:remind')->dailyAt('08:05')->withoutOverlapping();
 Schedule::command('features:expire')->hourlyAt(10)->withoutOverlapping();
 // Accès WhatsApp du bouton « Connecter WhatsApp » (60 jours) : relais par la plateforme ou alerte avant l'échéance
 Schedule::command('whatsapp:tokens')->dailyAt('08:15')->withoutOverlapping();
+// Numéro officiel de Jibiat : supprimé ou retiré chez Meta, la console le signale dans l'heure
+Schedule::command('whatsapp:verify')->hourlyAt(25)->withoutOverlapping();
 // Modèles WhatsApp ajoutés depuis la connexion du numéro : soumis à Meta chaque nuit, état relu
 Schedule::command('whatsapp:templates')->dailyAt('04:20')->withoutOverlapping();
 Schedule::command('model:prune', ['--model' => [IdempotencyKey::class, WebhookDelivery::class, CourierLocation::class]])->daily();
