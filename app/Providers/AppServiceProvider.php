@@ -14,6 +14,7 @@ use App\Services\Messaging\Gateways\QrBridgeGateway;
 use App\Services\Messaging\Gateways\SmsGateway;
 use App\Services\Messaging\Gateways\TwilioSmsGateway;
 use App\Services\Messaging\Gateways\WhatsAppGateway;
+use App\Services\Platform\Features;
 use App\Services\Platform\GmailConnection;
 use App\Services\WhatsApp\ClaudeOrderParser;
 use App\Services\WhatsApp\HeuristicOrderParser;
@@ -40,6 +41,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // Entreprise de l'adresse : une par requête
         $this->app->scoped(Tenancy::class);
+        // Droits aux fonctionnalités : interrupteurs et exceptions gardés en mémoire le temps d'une requête ou d'une tâche
+        $this->app->scoped(Features::class);
         // E-commerçant créé avec une course : confirmation remplacée par la bienvenue, le temps de la requête
         $this->app->scoped(QuickMerchant::class);
 

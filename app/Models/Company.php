@@ -8,6 +8,7 @@ use App\Enums\PlatformFeature;
 use App\Enums\WhatsAppTemplate;
 use App\Services\Connect\Directory;
 use App\Services\Platform\DeliveryBilling;
+use App\Services\Platform\Features;
 use App\Support\Tenancy;
 use Carbon\CarbonImmutable;
 use Database\Factories\CompanyFactory;
@@ -409,16 +410,12 @@ class Company extends Model
     }
 
     /**
-     * Module inclus dans la formule ; sans formule, l'entreprise a tout (aucune limite).
+     * Fonctionnalité disponible pour l'entreprise : interrupteur général, exception de la console, puis la formule
+     * (sans formule : tout ; à la course livrée : selon le Pro). Voir Features.
      */
     public function hasFeature(PlatformFeature $feature): bool
     {
-        // À la course livrée : tous les modules avec le Pro, aucun sans
-        if ($this->isPerDelivery()) {
-            return app(DeliveryBilling::class)->proActive($this);
-        }
-
-        return $this->plan_id === null || (bool) $this->loadMissing('plan')->plan?->includes($feature);
+        return app(Features::class)->allows($this, $feature);
     }
 
     /**
