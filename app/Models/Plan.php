@@ -145,7 +145,7 @@ class Plan extends Model
             [
                 'name' => 'Essentiel', 'description' => 'Pour démarrer : courses, livreurs, caisse et suivi.',
                 'price_monthly' => 25000, 'included_orders' => 500, 'overage_per_order' => 30, 'max_couriers' => 5,
-                'features' => [], 'ai_points' => 300, 'ai_cost_cap' => 3000, 'position' => 0,
+                'features' => [PlatformFeature::Automation->value], 'ai_points' => 300, 'ai_cost_cap' => 3000, 'position' => 0,
                 'apps' => ['android' => 'option', 'android_price' => 10000, 'ios' => 'none', 'ios_price' => null],
             ],
             [

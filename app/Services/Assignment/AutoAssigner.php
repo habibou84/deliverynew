@@ -6,6 +6,7 @@ use App\Enums\AssignmentStatus;
 use App\Enums\AssignmentType;
 use App\Enums\OrderEventType;
 use App\Enums\OrderStatus;
+use App\Enums\PlatformFeature;
 use App\Enums\Role;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Company;
@@ -145,7 +146,7 @@ class AutoAssigner
     {
         $company = Company::query()->find($order->company_id);
         $mode = $company?->auto_delivery ?? Company::AUTO_OFF;
-        if ($company === null || $mode === Company::AUTO_OFF || $company->automationPaused()) {
+        if ($company === null || $mode === Company::AUTO_OFF || $company->automationPaused() || ! $company->hasFeature(PlatformFeature::Automation)) {
             return null;
         }
 
@@ -198,7 +199,7 @@ class AutoAssigner
     {
         $company = Company::query()->find($order->company_id);
         $mode = $company?->auto_pickup ?? Company::AUTO_OFF;
-        if ($company === null || $mode === Company::AUTO_OFF || $company->automationPaused()) {
+        if ($company === null || $mode === Company::AUTO_OFF || $company->automationPaused() || ! $company->hasFeature(PlatformFeature::Automation)) {
             return null;
         }
 

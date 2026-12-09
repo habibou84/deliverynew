@@ -382,7 +382,7 @@ inchangé) et **à la course livrée** (`App\Services\Platform\DeliveryBilling`)
 
 - **Gratuit, sans limite** : tout le travail manuel. Ni formule, ni essai, ni facture de période, ni quota de courses,
   ni limite de livreurs, jamais de blocage des courses.
-- **Pro** : les modules (`PlatformFeature`) et Jibiat IA, payés d'avance en **packs de courses** (100 pour 2 500 F,
+- **Pro** : les modules (`PlatformFeature`, dont l'assignation automatique `automation`) et Jibiat IA, payés d'avance en **packs de courses** (100 pour 2 500 F,
   300 pour 6 000 F, 1 000 pour 15 000 F par défaut ; chaque pack apporte autant d'actions Jibiat IA, sans échéance).
   Une course est retirée du solde (`pro_credits`) **quand elle est livrée**, une seule fois (`orders.pro_billed_at`) ;
   annulée, échouée ou retournée, elle ne coûte rien. L'entreprise peut éteindre le Pro (plus rien n'est compté).
