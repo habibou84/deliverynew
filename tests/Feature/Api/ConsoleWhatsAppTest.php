@@ -15,6 +15,8 @@ use App\Services\Accounts\PhoneVerifier;
 use App\Services\Platform\PlatformWhatsApp;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
@@ -169,6 +171,34 @@ class ConsoleWhatsAppTest extends TestCase
             ->assertJsonPath('data.official', null)
             ->assertJsonPath('data.channel', 'qr')
             ->assertJsonPath('data.status', 'none');
+    }
+
+    public function test_official_number_deleted_at_meta_is_flagged_by_the_scheduled_check(): void
+    {
+        config(['messaging.whatsapp.driver' => 'auto']);
+        $account = WhatsAppAccount::create(['owner_type' => WhatsAppAccount::PLATFORM, 'company_id' => null, 'provider' => 'meta_cloud',
+            'phone_number_id' => '555', 'waba_id' => '777', 'access_token' => 'permanent', 'status' => 'connected', 'display_phone' => '+2250100000099']);
+
+        // Meta injoignable : l'état reste tel quel
+        Http::fake(['*/555?*' => fn () => throw new ConnectionException('timeout')]);
+        $this->artisan('whatsapp:verify')->assertSuccessful();
+        $this->assertSame('connected', $account->fresh()->status);
+
+        // Numéro supprimé chez Meta : en erreur, la console ne s'en sert plus
+        Http::swap(new Factory);
+        Http::fake(['*/555?*' => Http::response(['error' => ['code' => 100, 'message' => 'Unsupported get request']], 400)]);
+        $this->artisan('whatsapp:verify')->assertSuccessful();
+        $this->assertSame('error', $account->fresh()->status);
+        $this->assertNull(app(PlatformWhatsApp::class)->official());
+
+        // Numéro revenu : la vérification suivante le rétablit
+        Http::swap(new Factory);
+        Http::fake([
+            '*/555?*' => Http::response(['display_phone_number' => '+225 01 00 00 00 99', 'verified_name' => 'Jibiat']),
+            '*/777/subscribed_apps' => Http::response(['success' => true]),
+        ]);
+        $this->artisan('whatsapp:verify')->assertSuccessful();
+        $this->assertSame('connected', $account->fresh()->status);
     }
 
     public function test_official_number_templates_are_submitted_then_used_for_messages_jibiat_sends_first(): void
