@@ -68,7 +68,7 @@ import { confirmDialog } from '../../composables/useDialog'
 import { consoleCan } from '../../roles'
 import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toasts'
-import { date, today } from '../../utils/format'
+import { date, money, today } from '../../utils/format'
 
 /** Fiche entreprise de la console : état de chaque fonctionnalité, sa raison, et la décision de Jibiat (offrir, couper) */
 const props = defineProps({ company: { type: Object, required: true } })
@@ -105,6 +105,9 @@ function why(f) {
   if (f.source === 'switch') return 'Éteinte pour toute la plateforme (Fonctionnalités).'
   if (f.source === 'offered' || f.source === 'cut') {
     return `${f.source === 'offered' ? 'Offerte' : 'Coupée'} par ${f.override?.by || 'Jibiat'}${f.until ? ` jusqu'au ${date(f.until)}` : ''} · ${f.reason}`
+  }
+  if (f.source === 'option') {
+    return f.on ? `Option payante active (${money(f.option_price)} / mois).` : `En option dans la formule ${plan || ''} (${money(f.option_price)} / mois) : pas demandée ou pas encore acceptée.`
   }
   if (f.source === 'pro') return f.on ? 'Comprise dans le Pro, en service.' : 'Fait partie du Pro, à l\'arrêt.'
   if (f.source === 'unlimited') return 'Sans formule : tout est compris.'

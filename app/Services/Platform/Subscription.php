@@ -191,6 +191,8 @@ class Subscription
                 || $company->hasFeature($f) !== $company->hasFeature($f->parent())))),
             // Applications à votre nom : incluses, en option ou non disponibles, et l'option demandée
             'apps' => app(AppOptions::class)->state($company),
+            // Fonctionnalités que la formule propose en option payante
+            'options' => app(AppOptions::class)->featureState($company),
         ];
     }
 }

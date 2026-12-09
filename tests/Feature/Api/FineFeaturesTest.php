@@ -109,9 +109,9 @@ class FineFeaturesTest extends TestCase
         $index = $this->getJson('/api/v1/console/plans')->assertOk();
         $this->assertNotContains('auto_pickup', array_column($index->json('meta.features'), 'key'));
         $fine = collect($index->json('meta.fine'))->keyBy('key');
-        $this->assertSame(['inherit', 'included', 'none'], $fine['return_trips']['modes']);
-        $this->assertSame(['included', 'none'], $fine['relays']['modes']);
-        $this->assertSame(['none', 'included'], $fine['whatsapp_qr']['modes']);
+        $this->assertSame(['inherit', 'included', 'none', 'option'], $fine['return_trips']['modes']);
+        $this->assertSame(['included', 'none', 'option'], $fine['relays']['modes']);
+        $this->assertSame(['none', 'included', 'option'], $fine['whatsapp_qr']['modes']);
 
         $this->patchJson('/api/v1/console/plans/'.$this->plan->id, [
             'features' => ['automation', 'door_payment'],

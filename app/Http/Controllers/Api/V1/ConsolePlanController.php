@@ -44,9 +44,10 @@ class ConsolePlanController extends Controller
     {
         $data = $this->validated($request);
         $modes = $data['feature_modes'] ?? [];
-        unset($data['feature_modes']);
+        $prices = $data['feature_options'] ?? null;
+        unset($data['feature_modes'], $data['feature_options']);
         $plan = Plan::create($data);
-        $plan->update($plan->withModes($modes));
+        $plan->update($plan->withModes($modes, $prices));
 
         return response()->json(['data' => $this->planData($plan->loadCount('companies'))], 201);
     }
@@ -55,9 +56,10 @@ class ConsolePlanController extends Controller
     {
         $data = $this->validated($request, $plan);
         $modes = $data['feature_modes'] ?? [];
-        unset($data['feature_modes']);
+        $prices = $data['feature_options'] ?? null;
+        unset($data['feature_modes'], $data['feature_options']);
         $plan->fill($data);
-        $plan->fill($plan->withModes($modes))->save();
+        $plan->fill($plan->withModes($modes, $prices))->save();
 
         return response()->json(['data' => $this->planData($plan->loadCount('companies'))]);
     }
@@ -105,7 +107,10 @@ class ConsolePlanController extends Controller
             'features.*' => ['string', Rule::enum(PlatformFeature::class)],
             // Réglage fin, par clé de fonctionnalité : included, none, ou inherit (le détail suit son module)
             'feature_modes' => ['sometimes', 'array'],
-            'feature_modes.*' => ['string', Rule::in([Plan::INCLUDED, Plan::NONE, Plan::INHERIT])],
+            'feature_modes.*' => ['string', Rule::in([Plan::INCLUDED, Plan::NONE, Plan::INHERIT, Plan::OPTION])],
+            // Options payantes, par clé de fonctionnalité : prix par mois (remplace toutes les options de la formule)
+            'feature_options' => ['sometimes', 'array'],
+            'feature_options.*' => ['integer', 'min:1', 'max:10000000'],
             // Jibiat IA : points par mois (vus par l'entreprise) et plafond de coût réel (repère interne)
             'ai_points' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:10000000'],
             'ai_cost_cap' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000'],
@@ -125,6 +130,7 @@ class ConsolePlanController extends Controller
             'max_couriers' => 'livreurs',
             'extra_courier_price' => 'prix d\'un livreur en plus',
             'features' => 'modules',
+            'feature_options.*' => 'prix de l\'option',
             'apps.android_price' => 'prix de l\'option Android',
             'apps.ios_price' => 'prix de l\'option iPhone',
             'percent_rate' => 'pourcentage par course',
@@ -176,6 +182,8 @@ class ConsolePlanController extends Controller
             'feature_modes' => collect(PlatformFeature::cases())
                 ->filter(fn (PlatformFeature $f) => $f->parent() !== null || $f->tier() !== PlatformFeature::MODULE)
                 ->mapWithKeys(fn (PlatformFeature $f) => [$f->value => $p->mode($f)])->all(),
+            'feature_options' => (object) collect($p->feature_options ?? [])
+                ->filter(fn ($price, $key) => ($f = PlatformFeature::tryFrom((string) $key)) !== null && $p->mode($f) === Plan::OPTION)->all(),
             'ai_points' => $p->ai_points,
             'ai_cost_cap' => $p->ai_cost_cap,
             'apps' => AppOptions::normalize($p->apps ?? []),

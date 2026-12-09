@@ -5,6 +5,7 @@ namespace App\Services\Platform;
 use App\Enums\CompanyStatus;
 use App\Enums\PlatformFeature;
 use App\Enums\Role;
+use App\Models\AppOption;
 use App\Models\Company;
 use App\Models\FeatureOverride;
 use App\Models\Plan;
@@ -39,6 +40,9 @@ class Features
 
     public const BY_GRANT = 'grant';
 
+    /** Option payante de la formule, demandée par l'entreprise et acceptée par Jibiat */
+    public const BY_OPTION = 'option';
+
     /** Le Support offre une fonctionnalité pour cette durée au plus (jours) ; au-delà : Propriétaire */
     public const SUPPORT_MAX_DAYS = 14;
 
@@ -50,6 +54,9 @@ class Features
 
     /** @var array<int, array<string, FeatureOverride>> */
     private array $overrides = [];
+
+    /** @var array<int, list<string>> Options payantes actives, par entreprise */
+    private array $options = [];
 
     public function allows(Company $company, PlatformFeature $feature): bool
     {
@@ -76,6 +83,10 @@ class Features
         $onPlan = ! $company->isPerDelivery() && $company->plan_id !== null;
         $mode = $onPlan ? ($company->loadMissing('plan')->plan?->mode($feature) ?? Plan::NONE) : null;
 
+        // En option payante dans la formule : active une fois acceptée par Jibiat
+        if ($mode === Plan::OPTION) {
+            return $state(in_array($feature->value, $this->activeOptions($company), true), self::BY_OPTION);
+        }
         // Sur autorisation : fermée tant que Jibiat (ou la formule) ne l'accorde pas ; de base : ouverte à toutes,
         // sauf formule qui la retire
         if ($feature->tier() === PlatformFeature::GRANT) {
@@ -117,6 +128,13 @@ class Features
         PlatformSetting::put(self::SWITCHES, json_encode((object) $switches));
         $this->forget();
         app(FeatureEffects::class)->afterSwitch($feature);
+    }
+
+    /** @return list<string> Clés des options payantes actives de l'entreprise */
+    private function activeOptions(Company $company): array
+    {
+        return $this->options[$company->id] ??= AppOption::query()->where('company_id', $company->id)
+            ->where('status', AppOption::ACTIVE)->pluck('platform')->all();
     }
 
     /** Exception en cours pour l'entreprise (ni terminée, ni dépassée : la date de fin est comprise) */
@@ -184,6 +202,8 @@ class Features
                 'family' => $f->family(),
                 'tier' => $f->tier(),
                 'parent' => $f->parent()?->value,
+                // Prix par mois si la formule de l'entreprise la propose en option
+                'option_price' => $company->isPerDelivery() ? null : $company->loadMissing('plan')->plan?->optionPrice($f),
                 ...$this->state($company, $f),
                 'enabled' => $this->enabled($f),
                 'override' => $override ? [
@@ -237,7 +257,10 @@ class Features
     public function prime(): void
     {
         $all = FeatureOverride::query()->with('author:id,name')->whereNull('ended_at')->orderBy('id')->get()->groupBy('company_id');
-        $this->overrides = Company::query()->pluck('id')->mapWithKeys(fn ($id) => [$id => ($all[$id] ?? collect())->keyBy('feature')->all()])->all();
+        $ids = Company::query()->pluck('id');
+        $this->overrides = $ids->mapWithKeys(fn ($id) => [$id => ($all[$id] ?? collect())->keyBy('feature')->all()])->all();
+        $active = AppOption::query()->where('status', AppOption::ACTIVE)->get(['company_id', 'platform'])->groupBy('company_id');
+        $this->options = $ids->mapWithKeys(fn ($id) => [$id => ($active[$id] ?? collect())->pluck('platform')->all()])->all();
     }
 
     /**
@@ -278,5 +301,6 @@ class Features
     {
         $this->switches = null;
         $this->overrides = [];
+        $this->options = [];
     }
 }
