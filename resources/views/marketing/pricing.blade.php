@@ -7,11 +7,11 @@
     <section class="relative overflow-hidden bg-slate-950 pt-32 pb-40 text-white">
         <div class="pointer-events-none absolute -top-40 right-[-10%] size-[32rem] rounded-full bg-brand-600/30 blur-3xl" aria-hidden="true"></div>
         <div class="relative mx-auto max-w-3xl px-4 text-center sm:px-6">
-            <h1 class="text-4xl font-bold tracking-tight sm:text-5xl">{{ $delivery ? 'Gratuit pour commencer. Payant pour aller plus loin.' : 'Des tarifs simples, selon votre activité' }}</h1>
+            <h1 class="text-4xl font-bold tracking-tight sm:text-5xl">{{ $delivery ? 'Gérer votre entreprise de livraison : gratuit.' : 'Des tarifs simples, selon votre activité' }}</h1>
             @if ($delivery)
             <p class="mt-5 text-lg text-slate-300">
-                Le bureau, l'application livreur, l'application e-commerçant, la caisse et la paie des livreurs sont gratuits, sans limite de durée.
-                Le Pro se paie seulement à la course livrée.
+                Enregistrer vos courses, les suivre, gérer vos livreurs, votre caisse et vos e-commerçants vous-même : tout est gratuit, sans limite de durée.
+                Vous voulez aller plus loin ? Passez à l'offre Pro : Jibiat travaille à votre place, et vous payez seulement à la course livrée.
             </p>
             @else
             <p class="mt-5 text-lg text-slate-300">
@@ -57,7 +57,7 @@
             <h2 class="text-center text-2xl font-bold tracking-tight sm:text-3xl">{{ $delivery ? 'Questions sur les tarifs' : 'Questions sur l\'abonnement' }}</h2>
             <div class="mt-10 divide-y divide-slate-200 rounded-3xl ring-1 ring-slate-200">
                 @foreach (array_filter($delivery ? [
-                    ['Le gratuit est-il vraiment sans limite ?', 'Oui. Vous créez vos courses, gérez vos livreurs, votre caisse et vos e-commerçants sans limite de durée ni de nombre. Aucun moyen de paiement n\'est demandé à l\'inscription.'],
+                    ['Le gratuit est-il vraiment sans limite ?', 'Oui. Le gratuit ne dépend pas du temps mais de ce que vous faites : tout ce que vous faites vous-même est gratuit. Vous créez vos courses, gérez vos livreurs, votre caisse et vos e-commerçants sans limite de durée ni de nombre. Aucun moyen de paiement n\'est demandé à l\'inscription.'],
                     ['Qu\'apporte le Pro ?', 'Jibiat travaille à votre place : les courses vont seules au bon livreur, les paiements Wave et Orange Money à la porte sont vérifiés, les livreurs sont surveillés, les clients confirment le matin, et Jibiat IA vous aide.'],
                     ['Comment se paie le Pro ?', 'D\'avance, en packs de courses, par Wave. Une course est retirée de votre solde seulement quand elle est livrée. Une course annulée, échouée ou retournée ne coûte rien.'],
                     $delivery['welcome'] > 0 ? ['Puis-je essayer le Pro avant de payer ?', 'Oui : '.$delivery['welcome'].' courses Pro vous sont offertes à l\'inscription.'] : null,

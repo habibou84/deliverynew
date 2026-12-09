@@ -93,7 +93,7 @@
                     Leurs demandes d'ouverture de compte arrivent directement dans votre espace.
                 </p>
                 @if ($signupUrl)
-                    <a href="{{ $signupUrl }}" class="mt-5 inline-block rounded-full bg-brand-600 px-5 py-3 font-semibold hover:bg-brand-700">{{ $delivery ? 'Commencer gratuitement' : 'Essai gratuit '.$trialDays.' jours' }}</a>
+                    <a href="{{ $signupUrl }}" class="mt-5 inline-block rounded-full bg-brand-600 px-5 py-3 font-semibold hover:bg-brand-700">{{ $delivery ? 'Créer mon espace gratuit' : 'Essai gratuit '.$trialDays.' jours' }}</a>
                 @elseif ($demoUrl)
                     <a href="{{ $demoUrl }}" class="mt-5 inline-block rounded-full bg-brand-600 px-5 py-3 font-semibold hover:bg-brand-700">Nous écrire sur WhatsApp</a>
                 @endif
