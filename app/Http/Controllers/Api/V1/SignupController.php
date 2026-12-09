@@ -35,7 +35,7 @@ class SignupController extends Controller
     public function options(): JsonResponse
     {
         $company = Branding::company();
-        $open = (bool) $company?->merchant_signup;
+        $open = (bool) $company?->merchantSignupOpen();
 
         return response()->json(['data' => [
             'open' => $open,
@@ -111,7 +111,7 @@ class SignupController extends Controller
     {
         $company = Branding::company();
 
-        if (! $company?->merchant_signup) {
+        if (! $company?->merchantSignupOpen()) {
             throw new BusinessRuleException('Les inscriptions en ligne sont fermées. Contactez-nous pour ouvrir un compte.');
         }
 

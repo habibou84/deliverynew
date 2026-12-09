@@ -6,6 +6,7 @@ use App\Enums\AssignmentStatus;
 use App\Enums\AssignmentType;
 use App\Enums\OrderEventType;
 use App\Enums\OrderStatus;
+use App\Enums\PlatformFeature;
 use App\Enums\Role;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Company;
@@ -43,7 +44,7 @@ class ParcelRelays
     /** Relais entre livreurs activés pour l'entreprise (oui par défaut) */
     public static function enabled(?Company $company): bool
     {
-        return (bool) ($company?->relays_enabled ?? true);
+        return (bool) ($company?->relays_enabled ?? true) && $company?->hasFeature(PlatformFeature::Relays) !== false;
     }
 
     /** Refus clair quand les relais sont coupés */

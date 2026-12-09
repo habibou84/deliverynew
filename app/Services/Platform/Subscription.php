@@ -186,7 +186,9 @@ class Subscription
                     'source' => $state['source'],
                     'until' => $state['until'],
                 ];
-            }, PlatformFeature::modules()),
+                // Le détail d'un module n'est listé que s'il s'en écarte (ex. chemin retour retiré, Orange Money offert)
+            }, array_values(array_filter(PlatformFeature::modules(), fn (PlatformFeature $f) => $f->parent() === null
+                || $company->hasFeature($f) !== $company->hasFeature($f->parent())))),
             // Applications à votre nom : incluses, en option ou non disponibles, et l'option demandée
             'apps' => app(AppOptions::class)->state($company),
         ];

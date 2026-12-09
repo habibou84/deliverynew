@@ -810,7 +810,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
 
         // Courses
         Route::get('orders/import/template', [OrderImportController::class, 'template'])->name('orders.import.template');
-        Route::post('orders/import', [OrderImportController::class, 'store'])->middleware('throttle:20,1')->name('orders.import');
+        Route::post('orders/import', [OrderImportController::class, 'store'])->middleware(['throttle:20,1', 'feature:order_import'])->name('orders.import');
         Route::post('orders/bulk-assign', [OrderActionController::class, 'bulkAssign'])->name('orders.bulk-assign');
         Route::post('orders/bulk-unassign', [OrderActionController::class, 'bulkUnassign'])->name('orders.bulk-unassign');
         Route::post('orders/bulk-confirm', [OrderActionController::class, 'bulkConfirm'])->name('orders.bulk-confirm');

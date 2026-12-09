@@ -69,7 +69,7 @@ class PlanningDigest
 
         // Chemin retour actif : rappel de ses communes retour, dans l'ordre du trajet
         $company = Company::query()->find($companyId);
-        if ($company?->return_trips === Company::AUTO_ON && ! $company->automationPaused() && $company->hasFeature(PlatformFeature::Automation)) {
+        if ($company?->return_trips === Company::AUTO_ON && ! $company->automationPaused() && $company->hasFeature(PlatformFeature::ReturnTrips)) {
             foreach (Courier::forCompany($companyId)->whereNotNull('return_zone_ids')->with('user')->get() as $courier) {
                 $path = $courier->returnZones()->pluck('name');
                 if ($path->isNotEmpty() && $this->planning->available($courier, $absent)) {

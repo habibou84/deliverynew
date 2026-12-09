@@ -20,6 +20,7 @@ class Plan extends Model
         'overage_per_order',
         'max_couriers',
         'features',
+        'features_off',
         'apps',
         'is_active',
         'position',
@@ -48,6 +49,7 @@ class Plan extends Model
             'overage_per_order' => 'integer',
             'max_couriers' => 'integer',
             'features' => 'array',
+            'features_off' => 'array',
             'apps' => 'array',
             'is_active' => 'boolean',
             'position' => 'integer',
@@ -132,6 +134,66 @@ class Plan extends Model
     public function includes(PlatformFeature $feature): bool
     {
         return in_array($feature->value, $this->features ?? [], true);
+    }
+
+    public const INCLUDED = 'included';
+
+    public const NONE = 'none';
+
+    /** Le détail d'un module le suit */
+    public const INHERIT = 'inherit';
+
+    /**
+     * Ce que la formule dit d'une fonctionnalité : incluse (dans « features »), retirée (dans « features_off »),
+     * sinon sa règle : le détail suit son module, une fonctionnalité de base est incluse, le reste ne l'est pas.
+     */
+    public function mode(PlatformFeature $feature): string
+    {
+        return match (true) {
+            $this->includes($feature) => self::INCLUDED,
+            in_array($feature->value, $this->features_off ?? [], true) => self::NONE,
+            $feature->parent() !== null => self::INHERIT,
+            $feature->tier() === PlatformFeature::BASE => self::INCLUDED,
+            default => self::NONE,
+        };
+    }
+
+    /** Choix possibles dans l'éditeur de formules, le premier étant la règle de la fonctionnalité */
+    public static function modesFor(PlatformFeature $feature): array
+    {
+        return match (true) {
+            $feature->parent() !== null => [self::INHERIT, self::INCLUDED, self::NONE],
+            $feature->tier() === PlatformFeature::BASE => [self::INCLUDED, self::NONE],
+            default => [self::NONE, self::INCLUDED],
+        };
+    }
+
+    /**
+     * Range les choix de l'éditeur dans « features » et « features_off » (seul ce qui s'écarte de la règle est gardé).
+     *
+     * @param  array<string, string>  $modes
+     * @return array{features: list<string>, features_off: list<string>}
+     */
+    public function withModes(array $modes): array
+    {
+        $on = $this->features ?? [];
+        $off = $this->features_off ?? [];
+        foreach ($modes as $key => $mode) {
+            $feature = PlatformFeature::tryFrom((string) $key);
+            if ($feature === null || ! in_array($mode, self::modesFor($feature), true)) {
+                continue;
+            }
+            $on = array_diff($on, [$key]);
+            $off = array_diff($off, [$key]);
+            $rule = self::modesFor($feature)[0];
+            if ($mode === self::INCLUDED && $rule !== self::INCLUDED) {
+                $on[] = $key;
+            } elseif ($mode === self::NONE && $rule !== self::NONE) {
+                $off[] = $key;
+            }
+        }
+
+        return ['features' => array_values(array_unique($on)), 'features_off' => array_values(array_unique($off))];
     }
 
     /**

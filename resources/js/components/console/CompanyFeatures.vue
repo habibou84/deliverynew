@@ -18,8 +18,8 @@
             <tr><td colspan="3" class="bg-slate-50 px-2 py-1 text-xs font-semibold uppercase tracking-wide text-slate-600">{{ family.name }}</td></tr>
             <tr v-for="f in family.items" :key="f.key" class="border-b last:border-0 align-top">
               <td class="px-2 py-2">
-                <p class="font-medium">{{ f.label }}</p>
-                <p class="text-xs text-slate-600">{{ f.description }}</p>
+                <p :class="['font-medium', f.parent ? 'pl-4' : '']"><span v-if="f.parent" class="text-slate-400">↳ </span>{{ f.label }}</p>
+                <p :class="['text-xs text-slate-600', f.parent ? 'pl-4' : '']">{{ f.description }}</p>
               </td>
               <td class="px-2 py-2 whitespace-nowrap">
                 <span :class="['rounded-full px-2 py-0.5 text-xs font-medium', badge(f)]">{{ status(f) }}</span>
@@ -100,6 +100,8 @@ const status = (f) => ({ switch: 'Éteinte', offered: 'Offerte', cut: 'Coupée',
 const badge = (f) => ({ switch: 'bg-red-100 text-red-700', cut: 'bg-red-100 text-red-700', offered: 'bg-sky-100 text-sky-800' }[f.source] || (f.on ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'))
 function why(f) {
   const plan = props.company.plan?.name
+  // Détail d'un module qui n'a pas de réglage propre : il suit son module
+  if (f.via) return `Suit « ${rows.value.find((r) => r.key === f.via)?.label || f.via} » : ${f.on ? 'active' : 'inactive'} comme lui.`
   if (f.source === 'switch') return 'Éteinte pour toute la plateforme (Fonctionnalités).'
   if (f.source === 'offered' || f.source === 'cut') {
     return `${f.source === 'offered' ? 'Offerte' : 'Coupée'} par ${f.override?.by || 'Jibiat'}${f.until ? ` jusqu'au ${date(f.until)}` : ''} · ${f.reason}`
@@ -108,6 +110,7 @@ function why(f) {
   if (f.source === 'unlimited') return 'Sans formule : tout est compris.'
   if (f.source === 'base') return 'Ouverte à toutes les entreprises.'
   if (f.source === 'grant') return 'Sur autorisation : « Offrir » pour l\'accorder à cette entreprise.'
+  if (f.tier !== 'module' || f.parent) return f.on ? `Ajoutée par la formule ${plan || ''}.` : `Retirée par la formule ${plan || ''}.`
   return f.on ? `Incluse dans la formule ${plan || ''}.` : `Pas dans la formule ${plan || ''}.`
 }
 

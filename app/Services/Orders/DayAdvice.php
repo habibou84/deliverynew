@@ -2,6 +2,7 @@
 
 namespace App\Services\Orders;
 
+use App\Enums\PlatformFeature;
 use App\Models\Company;
 use App\Models\Courier;
 use App\Services\Couriers\CourierActivity;
@@ -38,7 +39,7 @@ class DayAdvice
     public function for(Company $company): ?array
     {
         $settings = $company->dayAdvice();
-        if (! $settings['enabled'] || ! $this->day->rulesApply($company)) {
+        if (! $settings['enabled'] || ! $company->hasFeature(PlatformFeature::DayAdvice) || ! $this->day->rulesApply($company)) {
             return null;
         }
 

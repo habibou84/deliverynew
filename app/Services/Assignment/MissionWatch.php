@@ -98,7 +98,7 @@ class MissionWatch
     private function handOver(Company $company, Collection $list, string $name, int $minutes): array
     {
         $actor = User::forCompany($company->id)->where('status', 'active')->role(Role::Admin->value)->first();
-        if ($company->automationPaused() || $actor === null || ! $company->hasFeature(PlatformFeature::Automation)) {
+        if ($company->automationPaused() || $actor === null || ! $company->hasAnyFeature(PlatformFeature::AutoPickup, PlatformFeature::AutoDelivery)) {
             return [];
         }
 

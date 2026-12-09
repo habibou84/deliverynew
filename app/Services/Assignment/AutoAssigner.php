@@ -167,7 +167,7 @@ class AutoAssigner
             }
         }
         $mode = $company?->auto_delivery ?? Company::AUTO_OFF;
-        if ($company === null || $mode === Company::AUTO_OFF || $company->automationPaused() || ! $company->hasFeature(PlatformFeature::Automation)) {
+        if ($company === null || $mode === Company::AUTO_OFF || $company->automationPaused() || ! $company->hasFeature(PlatformFeature::AutoDelivery)) {
             return null;
         }
 
@@ -227,7 +227,7 @@ class AutoAssigner
             }
         }
         $mode = $company?->auto_pickup ?? Company::AUTO_OFF;
-        if ($company === null || $mode === Company::AUTO_OFF || $company->automationPaused() || ! $company->hasFeature(PlatformFeature::Automation)) {
+        if ($company === null || $mode === Company::AUTO_OFF || $company->automationPaused() || ! $company->hasFeature(PlatformFeature::AutoPickup)) {
             return null;
         }
 
