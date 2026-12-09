@@ -438,6 +438,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
         Route::prefix('console')->name('console.')->middleware($team)->controller(ConsoleFeatureController::class)->group(function () use ($owner, $support) {
             Route::get('features', 'index')->name('features.index');
             Route::put('features/{feature}', 'switch')->middleware($owner)->name('features.switch');
+            Route::post('features/{feature}/companies', 'bulk')->middleware($owner)->name('features.bulk');
             Route::get('companies/{company}/features', 'company')->name('companies.features');
             Route::put('companies/{company}/features/{feature}', 'decide')->middleware($support)->name('companies.features.decide');
         });

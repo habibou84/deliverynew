@@ -93,6 +93,12 @@ const families = computed(() => {
     if (!group) groups.push(group = { name: f.family, items: [] })
     group.items.push(f)
   }
+  // Le détail d'un module se range juste sous lui
+  for (const group of groups) {
+    const keys = group.items.map((f) => f.key)
+    const tops = group.items.filter((f) => !f.parent || !keys.includes(f.parent))
+    group.items = tops.flatMap((top) => [top, ...group.items.filter((f) => f.parent === top.key)])
+  }
   return groups
 })
 
@@ -106,6 +112,7 @@ function why(f) {
   if (f.source === 'offered' || f.source === 'cut') {
     return `${f.source === 'offered' ? 'Offerte' : 'Coupée'} par ${f.override?.by || 'Jibiat'}${f.until ? ` jusqu'au ${date(f.until)}` : ''} · ${f.reason}`
   }
+  if (f.source === 'beta') return 'En bêta : « Offrir » pour inviter cette entreprise.'
   if (f.source === 'option') {
     return f.on ? `Option payante active (${money(f.option_price)} / mois).` : `En option dans la formule ${plan || ''} (${money(f.option_price)} / mois) : pas demandée ou pas encore acceptée.`
   }

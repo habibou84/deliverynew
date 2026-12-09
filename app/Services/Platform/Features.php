@@ -40,6 +40,12 @@ class Features
 
     public const BY_GRANT = 'grant';
 
+    /** En bêta : fermée à toutes, sauf aux entreprises à qui Jibiat l'offre */
+    public const BY_BETA = 'beta';
+
+    /** Réglage de plateforme : clés des fonctionnalités en bêta (JSON) */
+    public const BETA = 'features.beta';
+
     /** Option payante de la formule, demandée par l'entreprise et acceptée par Jibiat */
     public const BY_OPTION = 'option';
 
@@ -51,6 +57,9 @@ class Features
 
     /** @var array<string, bool>|null */
     private ?array $switches = null;
+
+    /** @var list<string>|null */
+    private ?array $beta = null;
 
     /** @var array<int, array<string, FeatureOverride>> */
     private array $overrides = [];
@@ -78,6 +87,10 @@ class Features
         }
         if ($override = $this->override($company, $feature)) {
             return $state($override->state === FeatureOverride::ON, $override->state === FeatureOverride::ON ? self::BY_OFFER : self::BY_CUT, $override);
+        }
+        // En bêta : seules les entreprises choisies (« Offrir ») y ont accès, quelle que soit leur formule
+        if ($this->beta($feature)) {
+            return $state(false, self::BY_BETA);
         }
         // La formule ne compte que pour une entreprise à l'abonnement qui en a une
         $onPlan = ! $company->isPerDelivery() && $company->plan_id !== null;
@@ -115,6 +128,38 @@ class Features
         $this->switches ??= (array) json_decode((string) PlatformSetting::get(self::SWITCHES, '{}'), true);
 
         return ($this->switches[$feature->value] ?? true) !== false;
+    }
+
+    /** En bêta : réservée aux entreprises choisies par Jibiat */
+    public function beta(PlatformFeature $feature): bool
+    {
+        $this->beta ??= (array) json_decode((string) PlatformSetting::get(self::BETA, '[]'), true);
+
+        return in_array($feature->value, $this->beta, true);
+    }
+
+    public function setBeta(PlatformFeature $feature, bool $beta): void
+    {
+        $keys = array_values(array_diff((array) json_decode((string) PlatformSetting::get(self::BETA, '[]'), true), [$feature->value]));
+        if ($beta) {
+            $keys[] = $feature->value;
+        }
+        PlatformSetting::put(self::BETA, json_encode($keys));
+        $this->forget();
+        app(FeatureEffects::class)->afterSwitch($feature);
+    }
+
+    /**
+     * Même décision pour plusieurs entreprises (actions groupées de la console).
+     *
+     * @param  list<int>  $companyIds
+     */
+    public function decideMany(array $companyIds, PlatformFeature $feature, ?string $state, ?string $until, ?string $reason, ?User $by): int
+    {
+        $companies = Company::query()->whereIn('id', $companyIds)->get();
+        $companies->each(fn (Company $company) => $this->decide($company, $feature, $state, $until, $reason, $by));
+
+        return $companies->count();
     }
 
     public function switch(PlatformFeature $feature, bool $enabled): void
@@ -169,8 +214,8 @@ class Features
     }
 
     /**
-     * Entreprises à qui une fonctionnalité de base est refusée (coupée par la console), pour filtrer une requête.
-     * Null : éteinte pour toute la plateforme.
+     * Entreprises actives qui n'ont pas droit à une fonctionnalité (coupée par la console, retirée par leur formule,
+     * en bêta sans y être invitées…), pour filtrer une requête. Null : éteinte pour toute la plateforme.
      *
      * @return list<int>|null
      */
@@ -180,9 +225,10 @@ class Features
             return null;
         }
 
-        return FeatureOverride::query()->where('feature', $feature->value)->where('state', FeatureOverride::OFF)->whereNull('ended_at')
-            ->where(fn ($q) => $q->whereNull('until')->orWhere('until', '>=', now()->subDay()->toDateString()))
-            ->pluck('company_id')->unique()->values()->all();
+        $this->prime();
+
+        return Company::query()->with('plan')->where('status', CompanyStatus::Active->value)->orderBy('id')->get()
+            ->reject(fn (Company $company) => $this->allows($company, $feature))->pluck('id')->all();
     }
 
     /**
@@ -227,11 +273,18 @@ class Features
     {
         $companies = Company::query()->with('plan')->where('status', CompanyStatus::Active->value)->get();
         $this->prime();
-        $rows = array_map(function (PlatformFeature $f) use ($companies) {
-            $offered = $cut = $has = 0;
+        $plans = Plan::query()->where('is_active', true)->get();
+        $options = AppOption::query()->where('status', AppOption::ACTIVE)->get(['company_id', 'platform', 'price'])
+            ->groupBy('company_id')->map(fn ($rows) => $rows->pluck('price', 'platform')->all())->all();
+        $rows = array_map(function (PlatformFeature $f) use ($companies, $plans, $options) {
+            $offered = $cut = $has = $paid = $revenue = 0;
             foreach ($companies as $company) {
                 $state = $this->state($company, $f);
                 $has += $state['on'] ? 1 : 0;
+                if ($state['on'] && $state['source'] === self::BY_OPTION) {
+                    $paid++;
+                    $revenue += (int) ($options[$company->id][$f->value] ?? 0);
+                }
                 $offered += $state['source'] === self::BY_OFFER ? 1 : 0;
                 $cut += $state['source'] === self::BY_CUT ? 1 : 0;
             }
@@ -244,6 +297,13 @@ class Features
                 'tier' => $f->tier(),
                 'parent' => $f->parent()?->value,
                 'enabled' => $this->enabled($f),
+                'beta' => $this->beta($f),
+                // Formules actives qui l'incluent, ou la proposent en option
+                'plans_included' => $plans->filter(fn (Plan $p) => $p->mode($f) === Plan::INCLUDED || ($p->mode($f) === Plan::INHERIT && $p->includes($f->parent())))->count(),
+                'plans_option' => $plans->filter(fn (Plan $p) => $p->mode($f) === Plan::OPTION)->count(),
+                // Options payantes actives et ce qu'elles rapportent par mois
+                'paid' => $paid,
+                'paid_revenue' => $revenue,
                 'companies' => $has,
                 'offered' => $offered,
                 'cut' => $cut,
@@ -300,6 +360,7 @@ class Features
     public function forget(): void
     {
         $this->switches = null;
+        $this->beta = null;
         $this->overrides = [];
         $this->options = [];
     }

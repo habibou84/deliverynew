@@ -29,18 +29,66 @@
         <option value="">Toutes origines</option>
         <option value="signup">Inscrites en ligne</option>
       </select>
+      <select v-if="!signupsOnly" v-model="plan" class="input w-auto" aria-label="Formule" @change="load">
+        <option value="">Toutes formules</option>
+        <option v-for="p in meta.plans || []" :key="p.id" :value="String(p.id)">{{ p.name }}</option>
+        <option value="none">Sans formule</option>
+        <option value="per_delivery">À la course livrée</option>
+      </select>
+      <select v-if="!signupsOnly" v-model="feature" class="input w-auto max-w-56" aria-label="Fonctionnalité" @change="load">
+        <option value="">Toutes fonctionnalités</option>
+        <option v-for="f in meta.features || []" :key="f.key" :value="f.key">{{ f.parent ? '↳ ' : '' }}{{ f.label }}</option>
+      </select>
+      <select v-if="!signupsOnly && feature" v-model="has" class="input w-auto" aria-label="Avec ou sans la fonctionnalité" @change="load">
+        <option value="1">qui l'ont</option>
+        <option value="0">qui ne l'ont pas</option>
+      </select>
     </div>
+
+    <!-- Action groupée : une fonctionnalité offerte, coupée ou remise à sa règle pour les entreprises cochées -->
+    <form v-if="can('owner') && !signupsOnly && selected.length" class="card p-3 space-y-2 text-sm bg-sky-50" @submit.prevent="applyBulk">
+      <p class="font-medium">{{ selected.length }} entreprise(s) cochée(s)</p>
+      <div class="flex flex-wrap items-end gap-2">
+        <div>
+          <label class="label" for="b-feature">Fonctionnalité</label>
+          <select id="b-feature" v-model="bulk.feature" class="input w-auto max-w-56" required>
+            <option v-for="f in meta.features || []" :key="f.key" :value="f.key">{{ f.parent ? '↳ ' : '' }}{{ f.label }}</option>
+          </select>
+        </div>
+        <div>
+          <label class="label" for="b-state">Décision</label>
+          <select id="b-state" v-model="bulk.state" class="input w-auto">
+            <option value="on">Offrir</option>
+            <option value="off">Couper</option>
+            <option value="">Règle normale (retirer l'exception)</option>
+          </select>
+        </div>
+        <div v-if="bulk.state">
+          <label class="label" for="b-until">Jusqu'au (compris)</label>
+          <input id="b-until" v-model="bulk.until" type="date" class="input w-auto" :min="today()">
+        </div>
+        <div v-if="bulk.state" class="min-w-48 flex-1">
+          <label class="label" for="b-reason">Motif (inscrit au journal)</label>
+          <input id="b-reason" v-model.trim="bulk.reason" class="input" required minlength="3" maxlength="300" placeholder="Ex. : bêta du chemin retour">
+        </div>
+        <button class="btn-primary" :disabled="bulk.saving">Appliquer</button>
+        <button type="button" class="btn-secondary" @click="selected = []">Tout décocher</button>
+      </div>
+      <p v-if="bulk.error" class="field-error">{{ bulk.error }}</p>
+    </form>
 
     <div class="card overflow-x-auto">
       <table class="w-full text-sm">
         <thead class="bg-slate-50 text-left text-slate-600">
           <tr>
+            <th v-if="selectable" class="p-2 w-8"><input type="checkbox" :checked="companies.length > 0 && selected.length === companies.length" aria-label="Tout cocher" @change="selected = $event.target.checked ? companies.map((c) => c.id) : []"></th>
             <th class="p-2">Entreprise</th><th class="p-2">Adresse</th><th class="p-2 text-right">Marchands</th><th class="p-2 text-right">Livreurs</th>
             <th class="p-2 text-right">Courses du mois</th><th class="p-2">Dernière course</th><th class="p-2">Mise en route</th><th class="p-2">Formule</th><th class="p-2">Statut</th>
           </tr>
         </thead>
         <tbody class="divide-y">
           <tr v-for="c in companies" :key="c.id" class="hover:bg-slate-50 cursor-pointer" @click="$router.push(`/console/entreprises/${c.id}`)">
+            <td v-if="selectable" class="p-2" @click.stop><input v-model="selected" type="checkbox" :value="c.id" :aria-label="`Cocher ${c.name}`"></td>
             <td class="p-2 font-medium">
               {{ c.name }}
               <span v-if="c.source === 'signup'" class="ml-1 whitespace-nowrap rounded-full bg-violet-100 px-2 py-0.5 text-xs font-normal text-violet-800" :title="`Inscrite le ${date(c.created_at)}`">en ligne</span>
@@ -67,7 +115,7 @@
               </span>
             </td>
           </tr>
-          <tr v-if="loaded && !companies.length"><td colspan="9" class="p-6 text-center text-slate-600">Aucune entreprise.</td></tr>
+          <tr v-if="loaded && !companies.length"><td colspan="10" class="p-6 text-center text-slate-600">Aucune entreprise.</td></tr>
         </tbody>
       </table>
     </div>
@@ -121,15 +169,16 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../../bootstrap/axios'
 import Modal from '../../components/Modal.vue'
 import StatCard from '../../components/StatCard.vue'
 import { consoleCan } from '../../roles'
 import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toasts'
-import { date, dateTime, money } from '../../utils/format'
+import { confirmDialog } from '../../composables/useDialog'
+import { date, dateTime, money, today } from '../../utils/format'
 
 const TIMEZONES = [
   { value: 'Africa/Abidjan', label: 'Côte d\'Ivoire, Sénégal, Mali… (GMT)' },
@@ -143,6 +192,7 @@ const TIMEZONES = [
 const props = defineProps({ signupsOnly: { type: Boolean, default: false } })
 
 const router = useRouter()
+const route = useRoute()
 const toasts = useToastStore()
 const auth = useAuthStore()
 const can = (group) => consoleCan(auth.role, group)
@@ -152,6 +202,34 @@ const loaded = ref(false)
 const search = ref('')
 const status = ref('')
 const source = ref(props.signupsOnly ? 'signup' : '')
+// Filtres par formule et par fonctionnalité, et entreprises cochées pour une action groupée (Propriétaire)
+const plan = ref('')
+const feature = ref(typeof route.query.fonctionnalite === 'string' ? route.query.fonctionnalite : '')
+const has = ref('1')
+const selected = ref([])
+const selectable = computed(() => can('owner') && !props.signupsOnly)
+const bulk = reactive({ feature: '', state: 'on', until: '', reason: '', saving: false, error: '' })
+
+async function applyBulk() {
+  const label = meta.value.features?.find((f) => f.key === bulk.feature)?.label || bulk.feature
+  const verb = bulk.state === 'on' ? 'Offrir' : bulk.state === 'off' ? 'Couper' : 'Remettre à sa règle normale'
+  if (!await confirmDialog(`${verb} « ${label} » pour ${selected.value.length} entreprise(s) ?`)) return
+  bulk.saving = true
+  bulk.error = ''
+  try {
+    const { data } = await http.post(`/console/features/${bulk.feature}/companies`, {
+      company_ids: selected.value, state: bulk.state || null, until: bulk.state && bulk.until ? bulk.until : null, reason: bulk.state ? bulk.reason : null,
+    })
+    toasts.success(`C'est fait pour ${data.data.companies} entreprise(s).`)
+    selected.value = []
+    bulk.reason = ''
+    await load()
+  } catch (e) {
+    bulk.error = apiErrorMessage(e)
+  } finally {
+    bulk.saving = false
+  }
+}
 const form = reactive({ open: false, name: '', slug: '', slugTouched: false, phone: '', timezone: 'Africa/Abidjan', plan_id: null, admin: {}, error: '', saving: false })
 // Formules proposées aux nouvelles entreprises
 const plans = ref([])
@@ -162,8 +240,13 @@ function host(url) {
 }
 
 async function load() {
-  const { data } = await http.get('/console/companies', { params: { search: search.value || undefined, status: status.value || undefined, source: source.value || undefined } })
+  const { data } = await http.get('/console/companies', { params: {
+    search: search.value || undefined, status: status.value || undefined, source: source.value || undefined,
+    plan: plan.value || undefined, feature: feature.value || undefined, has: feature.value ? has.value : undefined,
+  } })
   companies.value = data.data
+  selected.value = selected.value.filter((id) => data.data.some((c) => c.id === id))
+  if (!bulk.feature) bulk.feature = feature.value || data.meta.features?.[0]?.key || ''
   meta.value = data.meta
   loaded.value = true
 }
