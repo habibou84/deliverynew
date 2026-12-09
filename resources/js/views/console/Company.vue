@@ -55,8 +55,33 @@
 
       <!-- Abonnement : formule, essai, consommation du mois -->
       <div class="card p-4 space-y-3 lg:col-span-2">
-        <h2 class="font-semibold">🧾 Abonnement</h2>
-        <div class="grid md:grid-cols-2 gap-6">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-semibold">🧾 Abonnement</h2>
+          <div class="flex items-center gap-2 text-sm">
+            <label for="s-mode" class="text-slate-600">Facturation</label>
+            <select id="s-mode" :value="company.billing_mode" class="input w-auto" :disabled="!can('accounting')" @change="changeMode($event.target.value)">
+              <option value="subscription">Abonnement (formule)</option>
+              <option value="delivery">À la course livrée</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- À la course livrée : solde de courses Pro -->
+        <div v-if="company.billing_mode === 'delivery'" class="space-y-3 text-sm">
+          <p class="text-slate-600">Travail manuel gratuit et sans limite. Pro payé d'avance en packs de courses, une course retirée du solde à chaque livraison réussie. La formule ci-dessous est gardée pour un retour à l'abonnement.</p>
+          <div class="grid gap-3 sm:grid-cols-4">
+            <div class="rounded-lg bg-slate-50 p-3"><p class="text-slate-600">Solde Pro</p><p :class="['text-xl font-bold', pro.credits <= 0 ? 'text-red-700' : '']">{{ pro.credits }}</p></div>
+            <div class="rounded-lg bg-slate-50 p-3"><p class="text-slate-600">Pro</p><p class="text-xl font-bold">{{ !pro.enabled ? 'Éteint' : pro.active ? 'En service' : 'À l\'arrêt' }}</p></div>
+            <div class="rounded-lg bg-slate-50 p-3"><p class="text-slate-600">Livrées ce mois-ci</p><p class="text-xl font-bold">{{ pro.billed_this_month }}</p></div>
+            <div class="rounded-lg bg-slate-50 p-3"><p class="text-slate-600">Actions Jibiat IA</p><p class="text-xl font-bold">{{ pro.ai_credits }}</p></div>
+          </div>
+          <form v-if="can('accounting')" class="flex flex-wrap items-end gap-2" @submit.prevent="grantPro">
+            <div><label class="label" for="s-grant">Offrir des courses Pro</label><input id="s-grant" v-model.number="grant" type="number" min="1" class="input w-32" required></div>
+            <button class="btn-secondary" :disabled="granting">Ajouter au solde</button>
+          </form>
+        </div>
+
+        <div :class="['grid md:grid-cols-2 gap-6', company.billing_mode === 'delivery' ? 'opacity-60' : '']">
           <div class="space-y-3">
             <SubscriptionSummary :summary="company.subscription" />
             <div v-if="company.subscription.plan" class="text-sm">
@@ -266,6 +291,42 @@ async function load() {
     name: company.value.name, slug: company.value.slug, phone: company.value.phone || '',
     email: company.value.email || '', timezone: company.value.timezone || 'Africa/Abidjan',
   })
+}
+
+// Mode de facturation : abonnement ou à la course livrée, à partir d'aujourd'hui (réversible)
+const pro = computed(() => company.value?.subscription?.pro ?? {})
+const grant = ref(null)
+const granting = ref(false)
+
+async function changeMode(mode) {
+  const question = mode === 'delivery'
+    ? `Passer ${company.value.name} à la course livrée ? Dès aujourd'hui : plus de facture d'abonnement, plus de limite de courses ni de livreurs, et le Pro payé en packs de courses. Les courses de bienvenue sont offertes si elles ne l'ont jamais été.`
+    : `Repasser ${company.value.name} à l'abonnement ? Sa formule reprend, facturée à partir d'aujourd'hui. Son solde Pro est gardé.`
+  if (!await confirmDialog(question)) {
+    await load()
+    return
+  }
+  try {
+    company.value = (await http.put(`/console/companies/${company.value.id}/billing-mode`, { billing_mode: mode })).data.data
+    toasts.success('Mode de facturation enregistré.')
+  } catch (e) {
+    toasts.error(apiErrorMessage(e))
+    await load()
+  }
+}
+
+async function grantPro() {
+  if (!await confirmDialog(`Offrir ${grant.value} course(s) Pro à ${company.value.name} ?`)) return
+  granting.value = true
+  try {
+    company.value = (await http.post(`/console/companies/${company.value.id}/pro-credits`, { deliveries: grant.value })).data.data
+    grant.value = null
+    toasts.success('Courses ajoutées au solde.')
+  } catch (e) {
+    toasts.error(apiErrorMessage(e))
+  } finally {
+    granting.value = false
+  }
 }
 
 async function changeCycle(cycle) {

@@ -10,6 +10,7 @@ use App\Http\Resources\V1\CompanyResource;
 use App\Models\Company;
 use App\Models\User;
 use App\Services\CompanyProvisioner;
+use App\Services\Platform\DeliveryBilling;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -52,6 +53,11 @@ class CompanyController extends Controller
             ]);
 
             $provisioner->provision($company);
+            // Créée sans formule quand les nouvelles entreprises sont à la course livrée : ce mode, avec les courses
+            // de bienvenue (avec une formule : abonnement)
+            if ($company->plan_id === null && DeliveryBilling::defaultMode() === DeliveryBilling::DELIVERY) {
+                app(DeliveryBilling::class)->switch($company, DeliveryBilling::DELIVERY);
+            }
 
             if (! empty($data['admin'])) {
                 User::create([

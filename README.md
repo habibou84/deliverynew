@@ -375,6 +375,26 @@ attribuée aux entreprises qui l'ont.
 - **« Mon abonnement »** (`GET /subscription`, administrateurs) : formule, essai, consommation du mois (courses,
   livreurs), estimation du mois (forfait + dépassement ; offert pendant l'essai) et modules.
 
+### Facturation à la course livrée (au choix avec l'abonnement)
+
+Deux modes de facturation coexistent, par entreprise (`companies.billing_mode`) : **abonnement** (formules ci-dessus,
+inchangé) et **à la course livrée** (`App\Services\Platform\DeliveryBilling`).
+
+- **Gratuit, sans limite** : tout le travail manuel. Ni formule, ni essai, ni facture de période, ni quota de courses,
+  ni limite de livreurs, jamais de blocage des courses.
+- **Pro** : les modules (`PlatformFeature`) et Jibiat IA, payés d'avance en **packs de courses** (100 pour 2 500 F,
+  300 pour 6 000 F, 1 000 pour 15 000 F par défaut ; chaque pack apporte autant d'actions Jibiat IA, sans échéance).
+  Une course est retirée du solde (`pro_credits`) **quand elle est livrée**, une seule fois (`orders.pro_billed_at`) ;
+  annulée, échouée ou retournée, elle ne coûte rien. L'entreprise peut éteindre le Pro (plus rien n'est compté).
+- **Solde épuisé** : le Pro tient jusqu'au soir (le solde finit sous zéro, repris sur la recharge suivante), puis
+  s'arrête ; le gratuit continue. Alertes « solde bas » et « solde épuisé » aux administrateurs.
+- **Achat** : « Mon abonnement » › Recharger crée une facture `pro_pack`, payée par Wave comme les autres achats ;
+  le pack est ajouté au solde dès le paiement validé.
+- **Console › Factures › Réglages** : mode des nouvelles entreprises (abonnement par défaut), courses offertes au
+  départ (100), seuil de solde bas, packs. **Fiche d'une entreprise** : bascule d'un mode à l'autre, dans les deux
+  sens, à partir du jour même (l'abonnement ne facture jamais les jours passés à la course livrée ; le solde Pro est
+  gardé), et courses Pro offertes à la main.
+
 ### Abonnements des entreprises : factures et paiements
 
 - **Facture mensuelle** (`billing:invoice`, le 1er à 01:30 pour le mois écoulé ; ou « Générer » dans la console,

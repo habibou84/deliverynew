@@ -82,6 +82,35 @@
           <div><label class="label" for="s-wnotice">Facture avant la semaine (jours)</label><input id="s-wnotice" v-model.number="settings.prepaid.weekly_notice_days" type="number" min="0" max="6" class="input" required></div>
         </div>
       </fieldset>
+      <fieldset class="border rounded p-3 space-y-3">
+        <legend class="text-sm font-medium px-1">🚀 À la course livrée</legend>
+        <p class="text-sm text-slate-600">Tout le travail manuel est gratuit et sans limite ; le Pro se paie d'avance en packs de courses, une course retirée du solde à chaque livraison réussie. Le mode d'une entreprise déjà inscrite se change sur sa fiche.</p>
+        <div class="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label class="label" for="s-mode">Nouvelles entreprises</label>
+            <select id="s-mode" v-model="settings.delivery.default_mode" class="input">
+              <option value="subscription">Abonnement (formules)</option>
+              <option value="delivery">À la course livrée</option>
+            </select>
+            <p class="text-xs text-slate-600 mt-1">Les entreprises déjà inscrites gardent leur mode.</p>
+          </div>
+          <div><label class="label" for="s-welcome">Courses Pro offertes au départ</label><input id="s-welcome" v-model.number="settings.delivery.welcome" type="number" min="0" class="input" required>
+            <p class="text-xs text-slate-600 mt-1">Une seule fois par entreprise, avec autant d'actions Jibiat IA.</p></div>
+          <div><label class="label" for="s-low">Alerte de solde bas (courses)</label><input id="s-low" v-model.number="settings.delivery.low" type="number" min="0" class="input" required></div>
+        </div>
+        <div class="space-y-2">
+          <p class="label">Packs de courses Pro</p>
+          <div v-for="(p, i) in settings.delivery.packs" :key="i" class="flex flex-wrap items-center gap-2 text-sm">
+            <input v-model.number="p.deliveries" type="number" min="1" class="input w-28" required :aria-label="`Courses du pack ${i + 1}`">
+            <span>courses pour</span>
+            <input v-model.number="p.price" type="number" min="1" class="input w-32" required :aria-label="`Prix du pack ${i + 1}`">
+            <span>F</span>
+            <span v-if="p.deliveries > 0 && p.price > 0" class="text-slate-600">soit {{ Math.round(p.price / p.deliveries) }} F la course</span>
+            <button v-if="settings.delivery.packs.length > 1" type="button" class="text-xs font-semibold text-red-700" @click="settings.delivery.packs.splice(i, 1)">Retirer</button>
+          </div>
+          <button v-if="settings.delivery.packs.length < 6" type="button" class="btn-secondary !py-1" @click="settings.delivery.packs.push({ deliveries: null, price: null })">Ajouter un pack</button>
+        </div>
+      </fieldset>
       <button class="btn-primary" :disabled="savingSettings">Enregistrer</button>
     </form>
 
@@ -129,8 +158,11 @@ const status = ref('')
 const period = ref('')
 const week = ref('')
 const generating = ref(false)
-const settings = reactive({ invoice_issuer: '', payment_instructions: '', prepaid: {} })
-const applySettings = (d) => Object.assign(settings, { invoice_issuer: d.invoice_issuer || '', payment_instructions: d.payment_instructions || '', prepaid: { ...d.prepaid } })
+const settings = reactive({ invoice_issuer: '', payment_instructions: '', prepaid: {}, delivery: { default_mode: 'subscription', welcome: 0, low: 0, packs: [] } })
+const applySettings = (d) => Object.assign(settings, {
+  invoice_issuer: d.invoice_issuer || '', payment_instructions: d.payment_instructions || '', prepaid: { ...d.prepaid },
+  delivery: { ...d.delivery, packs: d.delivery.packs.map((p) => ({ ...p })) },
+})
 const savingSettings = ref(false)
 const pay = reactive({ open: false })
 
@@ -206,7 +238,7 @@ async function voidInvoice(invoice) {
 async function saveSettings() {
   savingSettings.value = true
   try {
-    const { data } = await http.put('/console/settings', { invoice_issuer: settings.invoice_issuer || null, payment_instructions: settings.payment_instructions || null, prepaid: settings.prepaid })
+    const { data } = await http.put('/console/settings', { invoice_issuer: settings.invoice_issuer || null, payment_instructions: settings.payment_instructions || null, prepaid: settings.prepaid, delivery: settings.delivery })
     applySettings(data.data)
     toasts.success('Réglages enregistrés.')
   } catch (e) {
