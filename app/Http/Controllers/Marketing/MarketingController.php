@@ -9,6 +9,7 @@ use App\Services\Ai\JibiatAi;
 use App\Services\Connect\Directory;
 use App\Services\Platform\AppOptions;
 use App\Services\Platform\CompanySignup;
+use App\Services\Platform\DeliveryBilling;
 use App\Support\PhoneNumber;
 use App\Support\Tenancy;
 use Illuminate\Http\Request;
@@ -51,6 +52,8 @@ class MarketingController extends Controller
             'signupUrl' => $open ? config('platform.scheme').'://'.config('platform.admin_subdomain').'.'.$domain.'/creer-mon-entreprise' : null,
             'trialDays' => (int) config('platform.trial_days'),
             'plans' => $this->plans(),
+            // Offre « à la course livrée » : le gratuit sans limite, le Pro en packs (null : abonnement avec essai)
+            'delivery' => $this->signup->perDelivery() ? ['welcome' => DeliveryBilling::settings()['welcome'], 'packs' => app(DeliveryBilling::class)->packs()] : null,
             'whatsappUrl' => $whatsapp !== '' ? 'https://wa.me/'.ltrim($whatsapp, '+') : null,
             'demoUrl' => $whatsapp !== '' ? 'https://wa.me/'.ltrim($whatsapp, '+').'?text='.rawurlencode('Bonjour, je souhaite une démonstration du logiciel de livraison Jibiat pour mon entreprise.') : null,
             'contactEmail' => config('platform.contact_email') ?: config('marketing.legal.email'),
