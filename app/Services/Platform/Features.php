@@ -7,6 +7,7 @@ use App\Enums\PlatformFeature;
 use App\Enums\Role;
 use App\Models\Company;
 use App\Models\FeatureOverride;
+use App\Models\Plan;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Notifications\FeatureOfferEnding;
@@ -58,12 +59,12 @@ class Features
     /**
      * État d'une fonctionnalité pour une entreprise et niveau qui l'a décidé.
      *
-     * @return array{on: bool, source: string, until: ?string, reason: ?string}
+     * @return array{on: bool, source: string, until: ?string, reason: ?string, via: ?string}
      */
     public function state(Company $company, PlatformFeature $feature): array
     {
         $state = fn (bool $on, string $source, ?FeatureOverride $o = null) => [
-            'on' => $on, 'source' => $source, 'until' => $o?->until?->toDateString(), 'reason' => $o?->reason,
+            'on' => $on, 'source' => $source, 'until' => $o?->until?->toDateString(), 'reason' => $o?->reason, 'via' => null,
         ];
         if (! $this->enabled($feature)) {
             return $state(false, self::BY_SWITCH);
@@ -71,20 +72,30 @@ class Features
         if ($override = $this->override($company, $feature)) {
             return $state($override->state === FeatureOverride::ON, $override->state === FeatureOverride::ON ? self::BY_OFFER : self::BY_CUT, $override);
         }
-        // De base : ouverte à toutes ; sur autorisation : fermée tant que Jibiat ne l'a pas accordée
-        if ($feature->tier() !== PlatformFeature::MODULE) {
-            return $feature->tier() === PlatformFeature::BASE ? $state(true, self::BY_BASE) : $state(false, self::BY_GRANT);
+        // La formule ne compte que pour une entreprise à l'abonnement qui en a une
+        $onPlan = ! $company->isPerDelivery() && $company->plan_id !== null;
+        $mode = $onPlan ? ($company->loadMissing('plan')->plan?->mode($feature) ?? Plan::NONE) : null;
+
+        // Sur autorisation : fermée tant que Jibiat (ou la formule) ne l'accorde pas ; de base : ouverte à toutes,
+        // sauf formule qui la retire
+        if ($feature->tier() === PlatformFeature::GRANT) {
+            return $mode === Plan::INCLUDED ? $state(true, self::BY_PLAN) : $state(false, self::BY_GRANT);
         }
-        // À la course livrée : tous les modules avec le Pro, aucun sans
-        if ($company->isPerDelivery()) {
-            return $state(app(DeliveryBilling::class)->proActive($company), self::BY_PRO);
+        if ($feature->tier() === PlatformFeature::BASE) {
+            return $mode === Plan::NONE ? $state(false, self::BY_PLAN) : $state(true, self::BY_BASE);
         }
-        // Sans formule : aucune limite
-        if ($company->plan_id === null) {
-            return $state(true, self::BY_NO_PLAN);
+        if ($mode === Plan::INCLUDED || $mode === Plan::NONE) {
+            return $state($mode === Plan::INCLUDED, self::BY_PLAN);
+        }
+        // Détail d'un module : il le suit (formule, Pro, exception ou interrupteur du module)
+        if ($parent = $feature->parent()) {
+            return [...$this->state($company, $parent), 'via' => $parent->value];
         }
 
-        return $state((bool) $company->loadMissing('plan')->plan?->includes($feature), self::BY_PLAN);
+        // À la course livrée : tous les modules avec le Pro, aucun sans ; sans formule : aucune limite
+        return $company->isPerDelivery()
+            ? $state(app(DeliveryBilling::class)->proActive($company), self::BY_PRO)
+            : $state(true, self::BY_NO_PLAN);
     }
 
     /** Interrupteur général : allumée tant qu'elle n'a pas été éteinte pour toute la plateforme */
@@ -171,6 +182,8 @@ class Features
                 'label' => $f->label(),
                 'description' => $f->description(),
                 'family' => $f->family(),
+                'tier' => $f->tier(),
+                'parent' => $f->parent()?->value,
                 ...$this->state($company, $f),
                 'enabled' => $this->enabled($f),
                 'override' => $override ? [
@@ -208,6 +221,8 @@ class Features
                 'label' => $f->label(),
                 'description' => $f->description(),
                 'family' => $f->family(),
+                'tier' => $f->tier(),
+                'parent' => $f->parent()?->value,
                 'enabled' => $this->enabled($f),
                 'companies' => $has,
                 'offered' => $offered,

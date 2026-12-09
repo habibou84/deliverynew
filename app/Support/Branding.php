@@ -57,7 +57,7 @@ class Branding
             'address' => $company?->address,
             'logo_url' => self::logoUrl($company),
             // Inscription en ligne des e-commerçants ouverte
-            'signup_open' => (bool) $company?->merchant_signup,
+            'signup_open' => (bool) $company?->merchantSignupOpen(),
             // Couleurs des espaces, noms et icônes des applications
             'appearance' => Appearance::for($company),
         ];

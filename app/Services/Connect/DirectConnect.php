@@ -101,7 +101,7 @@ class DirectConnect
                 return [$this->askConfirmation($company, $existing, $base), true];
             }
 
-            if ($company->merchant_signup) {
+            if ($company->merchantSignupOpen()) {
                 return [$this->openNow($company, $base), true];
             }
 

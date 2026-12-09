@@ -25,9 +25,11 @@ class EnsureFeature
         }
 
         return response()->json([
-            'message' => $company->isPerDelivery()
+            'message' => $wanted[0]->tier() !== PlatformFeature::MODULE
+                ? '« '.$wanted[0]->label().' » n\'est pas disponible pour votre entreprise pour le moment. Contactez-nous.'
+                : ($company->isPerDelivery()
                 ? '« '.$wanted[0]->label().' » fait partie du Pro. Allumez le Pro ou rechargez votre solde dans « Mon abonnement ».'
-                : '« '.$wanted[0]->label().' » n\'est pas inclus dans la formule de votre entreprise. Contactez-nous pour changer de formule.',
+                : '« '.$wanted[0]->label().' » n\'est pas inclus dans la formule de votre entreprise. Contactez-nous pour changer de formule.'),
             'feature' => $wanted[0]->value,
         ], 403);
     }

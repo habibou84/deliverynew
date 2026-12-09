@@ -418,6 +418,17 @@ class Company extends Model
         return app(Features::class)->allows($this, $feature);
     }
 
+    public function hasAnyFeature(PlatformFeature ...$features): bool
+    {
+        return collect($features)->contains(fn (PlatformFeature $f) => $this->hasFeature($f));
+    }
+
+    /** Inscription en ligne des marchands : ouverte par l'entreprise, et permise par Jibiat */
+    public function merchantSignupOpen(): bool
+    {
+        return (bool) $this->merchant_signup && $this->hasFeature(PlatformFeature::MerchantSignup);
+    }
+
     /**
      * Facturée à la course livrée (travail manuel gratuit, Pro payé d'avance en packs de courses) plutôt qu'à
      * l'abonnement.

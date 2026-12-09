@@ -44,13 +44,13 @@ class DoorPayments
      */
     public function methods(?Company $company): array
     {
-        if ($company === null || ! $company->hasFeature(PlatformFeature::DoorPayment)) {
+        if ($company === null) {
             return [];
         }
 
         return array_values(array_filter([
-            filled($company->wave_door_link) ? DoorPayment::WAVE : null,
-            filled($company->orange_door_number) ? DoorPayment::ORANGE_MONEY : null,
+            filled($company->wave_door_link) && $company->hasFeature(PlatformFeature::DoorWave) ? DoorPayment::WAVE : null,
+            filled($company->orange_door_number) && $company->hasFeature(PlatformFeature::DoorOrange) ? DoorPayment::ORANGE_MONEY : null,
         ]));
     }
 

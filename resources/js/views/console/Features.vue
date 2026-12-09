@@ -23,8 +23,8 @@
         <tbody class="divide-y">
           <tr v-for="f in family.items" :key="f.key" :class="f.enabled ? '' : 'bg-red-50'">
             <td class="px-4 py-3">
-              <p class="font-medium">{{ f.label }}</p>
-              <p class="text-xs text-slate-600">{{ f.description }}</p>
+              <p :class="['font-medium', f.parent ? 'pl-4' : '']"><span v-if="f.parent" class="text-slate-400">↳ </span>{{ f.label }}</p>
+              <p :class="['text-xs text-slate-600', f.parent ? 'pl-4' : '']">{{ f.description }}</p>
             </td>
             <td class="px-4 py-3 whitespace-nowrap tabular-nums">{{ f.companies }} sur {{ total }}</td>
             <td class="px-4 py-3 whitespace-nowrap text-xs">

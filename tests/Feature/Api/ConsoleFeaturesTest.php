@@ -153,7 +153,7 @@ class ConsoleFeaturesTest extends TestCase
         Sanctum::actingAs($this->owner);
         $this->putJson("/api/v1/console/ai/companies/{$company->id}", ['disabled' => true])->assertOk();
         $this->assertFalse($company->fresh()->hasFeature(PlatformFeature::JibiatAi));
-        $this->getJson("/api/v1/console/companies/{$company->id}/features")->assertJsonPath('data.11.key', 'jibiat_ai')->assertJsonPath('data.11.source', 'cut');
+        $this->assertSame('cut', collect($this->getJson("/api/v1/console/companies/{$company->id}/features")->json('data'))->firstWhere('key', 'jibiat_ai')['source']);
         $this->putJson("/api/v1/console/ai/companies/{$company->id}", ['disabled' => false])->assertOk();
         $this->assertTrue($company->fresh()->hasFeature(PlatformFeature::JibiatAi));
 

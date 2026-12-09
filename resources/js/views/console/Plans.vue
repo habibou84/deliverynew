@@ -50,6 +50,9 @@
           <li v-for="f in features" :key="f.key" :class="p.features.includes(f.key) ? 'text-slate-800' : 'text-slate-600 line-through'">
             {{ p.features.includes(f.key) ? '✓' : '✗' }} {{ f.label }}
           </li>
+          <li v-for="f in fineOf(p)" :key="f.key" :class="['pl-4 text-xs', p.feature_modes[f.key] === 'included' ? 'text-slate-800' : 'text-slate-600 line-through']">
+            {{ p.feature_modes[f.key] === 'included' ? '＋' : '−' }} {{ f.label }}
+          </li>
         </ul>
         <ul class="text-sm space-y-1 border-t pt-2">
           <li v-for="ap in appPlatforms" :key="ap.key" :class="p.apps[ap.key] === 'none' ? 'text-slate-600' : 'text-slate-800'">
@@ -181,7 +184,26 @@
             <input v-model="form.features" type="checkbox" :value="f.key" class="mt-1">
             <span>{{ f.label }}<span class="block text-slate-600">{{ f.description }}</span></span>
           </label>
-          <p class="text-xs text-slate-600">Courses, livreurs, caisse, suivi, notifications et import Excel sont inclus dans toutes les formules.</p>
+          <p class="text-xs text-slate-600">Courses, livreurs, caisse, suivi et notifications sont inclus dans toutes les formules.</p>
+        </fieldset>
+        <fieldset class="border rounded p-3 space-y-2">
+          <legend class="text-sm font-medium px-1">Réglage fin</legend>
+          <p class="text-xs text-slate-600">Le détail d'un module le suit, une fonctionnalité de base est incluse partout : ne changez une ligne que pour faire une différence entre vos formules (par exemple l'assignation automatique sans le chemin retour).</p>
+          <details :open="fineChanged > 0">
+            <summary class="cursor-pointer text-sm font-medium text-jibiat-700">{{ fineChanged ? `${fineChanged} réglage(s) propre(s) à cette formule` : 'Tout suit la règle normale — ouvrir pour régler' }}</summary>
+            <div class="mt-2 divide-y">
+              <div v-for="f in fine" :key="f.key" class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <label :for="`fm-${f.key}`" class="min-w-0 flex-1">
+                  <span class="font-medium">{{ f.label }}</span>
+                  <span v-if="f.parent_label" class="ml-1 rounded-full bg-slate-100 px-1.5 text-xs text-slate-600">{{ f.parent_label }}</span>
+                  <span class="block text-xs text-slate-600">{{ f.description }}</span>
+                </label>
+                <select :id="`fm-${f.key}`" v-model="form.feature_modes[f.key]" :class="['input w-auto', form.feature_modes[f.key] !== f.modes[0] ? 'ring-2 ring-amber-400' : '']">
+                  <option v-for="m in f.modes" :key="m" :value="m">{{ modeLabel(f, m) }}</option>
+                </select>
+              </div>
+            </div>
+          </details>
         </fieldset>
         <fieldset class="border rounded p-3 space-y-3">
           <legend class="text-sm font-medium px-1">📱 Applications à son nom (e-commerçant et livreur)</legend>
@@ -210,7 +232,7 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import http, { apiErrorMessage } from '../../bootstrap/axios'
 import Modal from '../../components/Modal.vue'
 import { consoleCan } from '../../roles'
@@ -234,6 +256,7 @@ const auth = useAuthStore()
 const can = (group) => consoleCan(auth.role, group)
 const plans = ref([])
 const features = ref([])
+const fine = ref([])
 const appPlatforms = ref([])
 const aiPrices = ref([])
 const options = ref([])
@@ -242,10 +265,19 @@ const trialDays = ref(0)
 const loaded = ref(false)
 const creating = ref(false)
 const form = reactive({ open: false })
+// Réglage fin : lignes qui s'écartent de la règle de la fonctionnalité
+const fineChanged = computed(() => fine.value.filter((f) => form.feature_modes && form.feature_modes[f.key] !== f.modes[0]).length)
+const fineOf = (plan) => fine.value.filter((f) => plan.feature_modes?.[f.key] && plan.feature_modes[f.key] !== f.modes[0])
+function modeLabel(feature, mode) {
+  const rule = mode === feature.modes[0] ? ' (règle normale)' : ''
+  if (mode === 'inherit') return `Suit « ${feature.parent_label} »${rule}`
+  return (mode === 'included' ? 'Incluse' : 'Non incluse') + rule
+}
 
 function apply(data) {
   plans.value = data.data
   features.value = data.meta.features
+  fine.value = data.meta.fine ?? []
   appPlatforms.value = data.meta.app_platforms ?? []
   aiPrices.value = data.meta.ai_prices ?? []
   trialDays.value = data.meta.trial_days
@@ -322,6 +354,7 @@ function edit(plan) {
     cap_amount: plan ? (plan.cap_amount ?? '') : 60000,
     min_invoice: plan ? (plan.min_invoice ?? '') : 1000,
     features: [...(plan?.features ?? [])],
+    feature_modes: Object.fromEntries(fine.value.map((f) => [f.key, plan?.feature_modes?.[f.key] ?? f.modes[0]])),
     ai_points: plan?.ai_points ?? '',
     ai_cost_cap: plan?.ai_cost_cap ?? '',
     apps: { android: 'none', android_price: '', ios: 'none', ios_price: '', ...(plan?.apps ?? {}) },
@@ -369,6 +402,7 @@ async function save() {
     cap_amount: percent ? orNull(form.cap_amount) : null,
     min_invoice: orNull(form.min_invoice),
     features: form.features,
+    feature_modes: form.feature_modes,
     ai_points: orNull(form.ai_points),
     ai_cost_cap: orNull(form.ai_points) ? orNull(form.ai_cost_cap) : null,
     apps: {
