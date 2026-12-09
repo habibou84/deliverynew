@@ -5,6 +5,7 @@ namespace App\Services\Premium;
 use App\Enums\LedgerEntryType;
 use App\Enums\MerchantStatus;
 use App\Enums\OrderStatus;
+use App\Enums\PlatformFeature;
 use App\Enums\WhatsAppTemplate;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Company;
@@ -331,6 +332,9 @@ class PremiumCards
         if (! self::configured()) {
             throw new BusinessRuleException('Le programme Premium n\'est pas encore relié à Jibiat Marchand. Réessayez plus tard.');
         }
+        if (! $company->hasFeature(PlatformFeature::PremiumCards)) {
+            throw new BusinessRuleException('Les cartes Premium ne sont pas disponibles pour votre entreprise pour le moment.');
+        }
         if ($merchant->company_id !== $company->id || $merchant->status !== MerchantStatus::Active) {
             throw new BusinessRuleException('Ce marchand n\'est pas un client actif de l\'entreprise.', 'merchant_id');
         }
@@ -445,7 +449,7 @@ class PremiumCards
 
         Company::query()->orderBy('id')->each(function (Company $company) use (&$counts) {
             $counts['synced'] += $this->sync($company);
-            if (! $this->settings()['enabled'] || ! $company->premium_auto) {
+            if (! $this->settings()['enabled'] || ! $company->premium_auto || ! $company->hasFeature(PlatformFeature::PremiumCards)) {
                 return;
             }
             $counts['companies']++;

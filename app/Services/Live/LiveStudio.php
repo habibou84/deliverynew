@@ -4,6 +4,7 @@ namespace App\Services\Live;
 
 use App\Enums\LedgerEntryType;
 use App\Enums\OrderStatus;
+use App\Enums\PlatformFeature;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Company;
 use App\Models\Live;
@@ -191,7 +192,7 @@ class LiveStudio
         $company = $merchant->company;
 
         return [
-            'enabled' => (bool) $s['enabled'],
+            'enabled' => (bool) $s['enabled'] && $company?->hasFeature(PlatformFeature::Live) !== false,
             'offered_by_company' => (bool) $company?->live_offered,
             // Nom de l'agence de livraison, mis en avant dans « Comment ça marche » (Jibiat reste discret)
             'agency' => $company?->name,
@@ -230,7 +231,7 @@ class LiveStudio
     /** Live en préparation (un seul à la fois), créé au besoin */
     public function draft(Merchant $merchant, User $user): Live
     {
-        $this->ensureEnabled();
+        $this->ensureEnabled($merchant->loadMissing('company')->company);
         $this->giveWelcomeCards($merchant);
 
         return Live::forCompany($merchant->company_id)->where('merchant_id', $merchant->id)->whereIn('status', [Live::DRAFT, Live::LIVE])->latest('id')->first()
@@ -531,7 +532,7 @@ class LiveStudio
      */
     public function start(Live $live, User $user, ?LivePayment $payment = null): Live
     {
-        $this->ensureEnabled();
+        $this->ensureEnabled($live->loadMissing('merchant.company')->merchant?->company);
         if ($live->status !== Live::DRAFT) {
             return $live;
         }
@@ -560,7 +561,7 @@ class LiveStudio
 
     public function subscribeMonthly(Merchant $merchant, User $user, ?LivePayment $payment = null): Merchant
     {
-        $this->ensureEnabled();
+        $this->ensureEnabled($merchant->loadMissing('company')->company);
         if ($payment === null && $this->paysOnline($merchant)) {
             throw new BusinessRuleException('Payez votre forfait pour l\'activer.', 'payment');
         }
@@ -580,7 +581,7 @@ class LiveStudio
 
     public function buyPack(Merchant $merchant, User $user, ?LivePayment $payment = null): Merchant
     {
-        $this->ensureEnabled();
+        $this->ensureEnabled($merchant->loadMissing('company')->company);
         if ($payment === null && $this->paysOnline($merchant)) {
             throw new BusinessRuleException('Payez vos fiches pour les ajouter.', 'payment');
         }
@@ -599,7 +600,7 @@ class LiveStudio
      */
     public function buyOrders(Merchant $merchant, User $user, ?int $index, ?LivePayment $payment = null): Merchant
     {
-        $this->ensureEnabled();
+        $this->ensureEnabled($merchant->loadMissing('company')->company);
         if ($payment === null && $this->paysOnline($merchant)) {
             throw new BusinessRuleException('Payez votre pack pour l\'ajouter.', 'payment');
         }
@@ -1070,9 +1071,9 @@ class LiveStudio
         ];
     }
 
-    private function ensureEnabled(): void
+    private function ensureEnabled(?Company $company): void
     {
-        if (! $this->settings()['enabled']) {
+        if (! $this->settings()['enabled'] || $company?->hasFeature(PlatformFeature::Live) === false) {
             throw new BusinessRuleException('L\'outil live n\'est pas disponible pour le moment.');
         }
     }

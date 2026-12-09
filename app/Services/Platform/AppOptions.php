@@ -2,6 +2,7 @@
 
 namespace App\Services\Platform;
 
+use App\Enums\PlatformFeature;
 use App\Models\AppOption;
 use App\Models\Company;
 use App\Models\Plan;
@@ -31,9 +32,14 @@ class AppOptions
 
     public const LABELS = ['android' => 'Android', 'ios' => 'iPhone'];
 
-    /** Mode d'une plateforme dans la formule */
+    /** Mode d'une plateforme (ou d'une fonctionnalité du catalogue) dans la formule */
     public static function mode(?Plan $plan, string $platform): string
     {
+        if ($feature = PlatformFeature::tryFrom($platform)) {
+            $mode = $plan?->mode($feature);
+
+            return in_array($mode, [self::INCLUDED, self::OPTION], true) ? $mode : self::NONE;
+        }
         $mode = $plan?->apps[$platform] ?? self::NONE;
 
         return in_array($mode, [self::INCLUDED, self::OPTION], true) ? $mode : self::NONE;
@@ -42,9 +48,50 @@ class AppOptions
     /** Prix par mois de l'option dans la formule */
     public static function price(?Plan $plan, string $platform): ?int
     {
+        if ($feature = PlatformFeature::tryFrom($platform)) {
+            return $plan?->mode($feature) === Plan::OPTION ? $plan->optionPrice($feature) : null;
+        }
         $price = $plan?->apps["{$platform}_price"] ?? null;
 
         return self::mode($plan, $platform) === self::OPTION && $price !== null ? (int) $price : null;
+    }
+
+    /** Nom de l'option, tel qu'il est écrit sur la facture */
+    public static function label(string $platform): string
+    {
+        return PlatformFeature::tryFrom($platform)?->label() ?? 'Applications '.(self::LABELS[$platform] ?? $platform).' à votre nom';
+    }
+
+    /**
+     * Fonctionnalités que la formule propose en option, et où en est chacune pour l'entreprise
+     * (active, pending ou available).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function featureState(Company $company): array
+    {
+        $plan = $company->isPerDelivery() ? null : $company->loadMissing('plan')->plan;
+        $rows = [];
+        foreach ($plan?->feature_options ?? [] as $key => $price) {
+            $feature = PlatformFeature::tryFrom((string) $key);
+            if ($feature === null || $plan->mode($feature) !== Plan::OPTION || ! app(Features::class)->enabled($feature)) {
+                continue;
+            }
+            $option = $this->current($company, $feature->value);
+            $rows[] = [
+                'key' => $feature->value,
+                'label' => $feature->label(),
+                'description' => $feature->description(),
+                'status' => $option?->status === AppOption::ACTIVE ? 'active' : ($option?->status === AppOption::PENDING ? 'pending' : 'available'),
+                'price' => $option?->status === AppOption::ACTIVE ? $option->price : $plan->optionPrice($feature),
+                'option_id' => $option?->id,
+                'since' => $option?->started_at?->toDateString(),
+                // Offerte ou coupée par Jibiat : l'option ne change rien tant que cette décision tient
+                'on' => $company->hasFeature($feature),
+            ];
+        }
+
+        return $rows;
     }
 
     /**
@@ -83,6 +130,12 @@ class AppOptions
             $lines[] = 'Applications '.self::LABELS[$platform].' à votre nom'.$soon.($mode === self::INCLUDED
                 ? ' incluses'
                 : ' en option ('.number_format((int) self::price($plan, $platform), 0, ',', ' ').' F / mois)');
+        }
+        foreach ($plan->feature_options ?? [] as $key => $price) {
+            $feature = PlatformFeature::tryFrom((string) $key);
+            if ($feature !== null && $plan->mode($feature) === Plan::OPTION) {
+                $lines[] = $feature->label().' en option ('.number_format((int) $price, 0, ',', ' ').' F / mois)';
+            }
         }
 
         return $lines;
@@ -162,7 +215,9 @@ class AppOptions
             $fail('Les applications iPhone arrivent bientôt : la demande sera possible à ce moment-là.');
         }
         if (self::mode($plan, $platform) === self::INCLUDED) {
-            $fail('Les applications '.self::LABELS[$platform].' sont déjà incluses dans votre formule.');
+            $fail(PlatformFeature::tryFrom($platform) !== null
+                ? '« '.self::label($platform).' » est déjà comprise dans votre formule.'
+                : 'Les applications '.self::LABELS[$platform].' sont déjà incluses dans votre formule.');
         }
         if (self::mode($plan, $platform) !== self::OPTION) {
             $fail('Votre formule ne propose pas cette option : passez à une formule qui la propose.');
@@ -192,6 +247,7 @@ class AppOptions
             'decided_by' => $by->id,
             'started_at' => now(),
         ])->save();
+        $this->afterChange($option);
 
         return $option;
     }
@@ -214,8 +270,17 @@ class AppOptions
             'stopped_at' => now(),
             'note' => $option->status === AppOption::PENDING ? 'Demande retirée' : $option->note,
         ])->save();
+        $this->afterChange($option);
 
         return $option;
+    }
+
+    /** Option de fonctionnalité acceptée ou arrêtée : mêmes suites qu'une décision de la console */
+    private function afterChange(AppOption $option): void
+    {
+        if ($feature = $option->feature()) {
+            app(FeatureEffects::class)->afterChange($option->company, $feature);
+        }
     }
 
     /**
@@ -248,7 +313,7 @@ class AppOptions
             $perDay = $cycle === PlatformInvoice::WEEKLY ? $option->price * 12 / 52 / 7 : $option->price / $first->daysInMonth;
             $lines[] = [
                 'platform' => $option->platform,
-                'label' => 'Applications '.self::LABELS[$option->platform].' à votre nom',
+                'label' => self::label($option->platform),
                 'days' => $days,
                 'price' => $option->price,
                 'amount' => (int) round($days * $perDay),

@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h1 class="text-xl font-bold">Entreprises de livraison</h1>
+      <h1 class="text-xl font-bold">{{ signupsOnly ? 'Inscriptions en ligne' : 'Entreprises de livraison' }}</h1>
       <button v-if="can('owner')" class="btn-primary" @click="openCreate">+ Nouvelle entreprise</button>
     </div>
 
@@ -12,30 +12,11 @@
       <StatCard title="Courses ce mois" :value="meta.totals.orders_month" icon="📦" />
     </div>
 
-    <div class="card flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-      <p>
-        <span class="font-medium">Inscription en ligne :</span>{{ ' ' }}
-        <template v-if="signupOpen === null">…</template>
-        <template v-else-if="signupOpen">
-          ouverte sur <a :href="signupUrl" target="_blank" rel="noopener" class="text-blue-600">{{ host(signupUrl) }}</a>
-          <span v-if="meta.totals?.signups_month" class="text-slate-600"> · {{ meta.totals.signups_month }} ce mois</span>
-        </template>
-        <template v-else>fermée (les entreprises sont créées ici)</template>
-      </p>
-      <button v-if="can('owner')" class="btn-secondary !py-1" :disabled="signupOpen === null" @click="toggleSignup">{{ signupOpen ? 'Fermer' : 'Ouvrir' }}</button>
-    </div>
-
-    <!-- Reprise de l'ancienne application : un seul interrupteur pour masquer tous ses menus (anciennes adresses comprises) -->
-    <div class="card flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-      <p>
-        <span class="font-medium">Reprise de l'ancienne application :</span>{{ ' ' }}
-        <template v-if="legacyOn === null">…</template>
-        <template v-else-if="legacyOn">ouverte (anciennes adresses visibles pour les entreprises qui l'ont faite)</template>
-        <template v-else>fermée (anciennes adresses masquées partout)</template>
-      </p>
-      <button v-if="can('owner')" class="btn-secondary !py-1" :disabled="legacyOn === null" @click="toggleLegacy">{{ legacyOn ? 'Fermer' : 'Rouvrir' }}</button>
-    </div>
-    <ConsolePlaceReports :can-decide="can('support')" />
+    <p v-if="signupsOnly" class="text-sm text-slate-600">
+      Entreprises inscrites en ligne.
+      <template v-if="meta.totals?.signups_month">{{ meta.totals.signups_month }} ce mois. </template>
+      L'inscription s'ouvre et se ferme dans <RouterLink to="/console/reglages" class="text-blue-600">Réglages</RouterLink>.
+    </p>
 
     <div class="flex flex-wrap gap-2">
       <input v-model="search" class="input w-64" placeholder="Nom ou adresse…" aria-label="Rechercher" @input="debouncedLoad">
@@ -44,22 +25,70 @@
         <option value="active">Actives</option>
         <option value="suspended">Suspendues</option>
       </select>
-      <select v-model="source" class="input w-auto" aria-label="Origine" @change="load">
+      <select v-if="!signupsOnly" v-model="source" class="input w-auto" aria-label="Origine" @change="load">
         <option value="">Toutes origines</option>
         <option value="signup">Inscrites en ligne</option>
       </select>
+      <select v-if="!signupsOnly" v-model="plan" class="input w-auto" aria-label="Formule" @change="load">
+        <option value="">Toutes formules</option>
+        <option v-for="p in meta.plans || []" :key="p.id" :value="String(p.id)">{{ p.name }}</option>
+        <option value="none">Sans formule</option>
+        <option value="per_delivery">À la course livrée</option>
+      </select>
+      <select v-if="!signupsOnly" v-model="feature" class="input w-auto max-w-56" aria-label="Fonctionnalité" @change="load">
+        <option value="">Toutes fonctionnalités</option>
+        <option v-for="f in meta.features || []" :key="f.key" :value="f.key">{{ f.parent ? '↳ ' : '' }}{{ f.label }}</option>
+      </select>
+      <select v-if="!signupsOnly && feature" v-model="has" class="input w-auto" aria-label="Avec ou sans la fonctionnalité" @change="load">
+        <option value="1">qui l'ont</option>
+        <option value="0">qui ne l'ont pas</option>
+      </select>
     </div>
+
+    <!-- Action groupée : une fonctionnalité offerte, coupée ou remise à sa règle pour les entreprises cochées -->
+    <form v-if="can('owner') && !signupsOnly && selected.length" class="card p-3 space-y-2 text-sm bg-sky-50" @submit.prevent="applyBulk">
+      <p class="font-medium">{{ selected.length }} entreprise(s) cochée(s)</p>
+      <div class="flex flex-wrap items-end gap-2">
+        <div>
+          <label class="label" for="b-feature">Fonctionnalité</label>
+          <select id="b-feature" v-model="bulk.feature" class="input w-auto max-w-56" required>
+            <option v-for="f in meta.features || []" :key="f.key" :value="f.key">{{ f.parent ? '↳ ' : '' }}{{ f.label }}</option>
+          </select>
+        </div>
+        <div>
+          <label class="label" for="b-state">Décision</label>
+          <select id="b-state" v-model="bulk.state" class="input w-auto">
+            <option value="on">Offrir</option>
+            <option value="off">Couper</option>
+            <option value="">Règle normale (retirer l'exception)</option>
+          </select>
+        </div>
+        <div v-if="bulk.state">
+          <label class="label" for="b-until">Jusqu'au (compris)</label>
+          <input id="b-until" v-model="bulk.until" type="date" class="input w-auto" :min="today()">
+        </div>
+        <div v-if="bulk.state" class="min-w-48 flex-1">
+          <label class="label" for="b-reason">Motif (inscrit au journal)</label>
+          <input id="b-reason" v-model.trim="bulk.reason" class="input" required minlength="3" maxlength="300" placeholder="Ex. : bêta du chemin retour">
+        </div>
+        <button class="btn-primary" :disabled="bulk.saving">Appliquer</button>
+        <button type="button" class="btn-secondary" @click="selected = []">Tout décocher</button>
+      </div>
+      <p v-if="bulk.error" class="field-error">{{ bulk.error }}</p>
+    </form>
 
     <div class="card overflow-x-auto">
       <table class="w-full text-sm">
         <thead class="bg-slate-50 text-left text-slate-600">
           <tr>
+            <th v-if="selectable" class="p-2 w-8"><input type="checkbox" :checked="companies.length > 0 && selected.length === companies.length" aria-label="Tout cocher" @change="selected = $event.target.checked ? companies.map((c) => c.id) : []"></th>
             <th class="p-2">Entreprise</th><th class="p-2">Adresse</th><th class="p-2 text-right">Marchands</th><th class="p-2 text-right">Livreurs</th>
             <th class="p-2 text-right">Courses du mois</th><th class="p-2">Dernière course</th><th class="p-2">Mise en route</th><th class="p-2">Formule</th><th class="p-2">Statut</th>
           </tr>
         </thead>
         <tbody class="divide-y">
           <tr v-for="c in companies" :key="c.id" class="hover:bg-slate-50 cursor-pointer" @click="$router.push(`/console/entreprises/${c.id}`)">
+            <td v-if="selectable" class="p-2" @click.stop><input v-model="selected" type="checkbox" :value="c.id" :aria-label="`Cocher ${c.name}`"></td>
             <td class="p-2 font-medium">
               {{ c.name }}
               <span v-if="c.source === 'signup'" class="ml-1 whitespace-nowrap rounded-full bg-violet-100 px-2 py-0.5 text-xs font-normal text-violet-800" :title="`Inscrite le ${date(c.created_at)}`">en ligne</span>
@@ -86,7 +115,7 @@
               </span>
             </td>
           </tr>
-          <tr v-if="loaded && !companies.length"><td colspan="9" class="p-6 text-center text-slate-600">Aucune entreprise.</td></tr>
+          <tr v-if="loaded && !companies.length"><td colspan="10" class="p-6 text-center text-slate-600">Aucune entreprise.</td></tr>
         </tbody>
       </table>
     </div>
@@ -140,16 +169,16 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../../bootstrap/axios'
-import ConsolePlaceReports from '../../components/ConsolePlaceReports.vue'
 import Modal from '../../components/Modal.vue'
 import StatCard from '../../components/StatCard.vue'
 import { consoleCan } from '../../roles'
 import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toasts'
-import { date, dateTime, money } from '../../utils/format'
+import { confirmDialog } from '../../composables/useDialog'
+import { date, dateTime, money, today } from '../../utils/format'
 
 const TIMEZONES = [
   { value: 'Africa/Abidjan', label: 'Côte d\'Ivoire, Sénégal, Mali… (GMT)' },
@@ -159,7 +188,11 @@ const TIMEZONES = [
   { value: 'Europe/Paris', label: 'France' },
 ]
 
+// Console › Inscriptions : la même liste, réduite aux entreprises inscrites en ligne
+const props = defineProps({ signupsOnly: { type: Boolean, default: false } })
+
 const router = useRouter()
+const route = useRoute()
 const toasts = useToastStore()
 const auth = useAuthStore()
 const can = (group) => consoleCan(auth.role, group)
@@ -168,11 +201,35 @@ const meta = ref({})
 const loaded = ref(false)
 const search = ref('')
 const status = ref('')
-const source = ref('')
-// Inscription des entreprises en libre-service (réglage de la plateforme)
-const signupOpen = ref(null)
-const legacyOn = ref(null)
-const signupUrl = `${window.location.origin}/creer-mon-entreprise`
+const source = ref(props.signupsOnly ? 'signup' : '')
+// Filtres par formule et par fonctionnalité, et entreprises cochées pour une action groupée (Propriétaire)
+const plan = ref('')
+const feature = ref(typeof route.query.fonctionnalite === 'string' ? route.query.fonctionnalite : '')
+const has = ref('1')
+const selected = ref([])
+const selectable = computed(() => can('owner') && !props.signupsOnly)
+const bulk = reactive({ feature: '', state: 'on', until: '', reason: '', saving: false, error: '' })
+
+async function applyBulk() {
+  const label = meta.value.features?.find((f) => f.key === bulk.feature)?.label || bulk.feature
+  const verb = bulk.state === 'on' ? 'Offrir' : bulk.state === 'off' ? 'Couper' : 'Remettre à sa règle normale'
+  if (!await confirmDialog(`${verb} « ${label} » pour ${selected.value.length} entreprise(s) ?`)) return
+  bulk.saving = true
+  bulk.error = ''
+  try {
+    const { data } = await http.post(`/console/features/${bulk.feature}/companies`, {
+      company_ids: selected.value, state: bulk.state || null, until: bulk.state && bulk.until ? bulk.until : null, reason: bulk.state ? bulk.reason : null,
+    })
+    toasts.success(`C'est fait pour ${data.data.companies} entreprise(s).`)
+    selected.value = []
+    bulk.reason = ''
+    await load()
+  } catch (e) {
+    bulk.error = apiErrorMessage(e)
+  } finally {
+    bulk.saving = false
+  }
+}
 const form = reactive({ open: false, name: '', slug: '', slugTouched: false, phone: '', timezone: 'Africa/Abidjan', plan_id: null, admin: {}, error: '', saving: false })
 // Formules proposées aux nouvelles entreprises
 const plans = ref([])
@@ -183,8 +240,13 @@ function host(url) {
 }
 
 async function load() {
-  const { data } = await http.get('/console/companies', { params: { search: search.value || undefined, status: status.value || undefined, source: source.value || undefined } })
+  const { data } = await http.get('/console/companies', { params: {
+    search: search.value || undefined, status: status.value || undefined, source: source.value || undefined,
+    plan: plan.value || undefined, feature: feature.value || undefined, has: feature.value ? has.value : undefined,
+  } })
   companies.value = data.data
+  selected.value = selected.value.filter((id) => data.data.some((c) => c.id === id))
+  if (!bulk.feature) bulk.feature = feature.value || data.meta.features?.[0]?.key || ''
   meta.value = data.meta
   loaded.value = true
 }
@@ -225,30 +287,10 @@ async function create() {
   }
 }
 
-async function toggleLegacy() {
-  try {
-    const { data } = await http.put('/console/settings', { legacy_enabled: !legacyOn.value })
-    legacyOn.value = data.data.legacy_enabled
-    toasts.success(legacyOn.value ? 'Reprise rouverte.' : 'Reprise fermée : ses menus sont masqués.')
-  } catch (e) {
-    toasts.error(apiErrorMessage(e))
-  }
-}
-
-async function toggleSignup() {
-  try {
-    const { data } = await http.put('/console/settings', { company_signup: !signupOpen.value })
-    signupOpen.value = data.data.company_signup
-    toasts.success(signupOpen.value ? 'Inscription en ligne ouverte.' : 'Inscription en ligne fermée.')
-  } catch (e) {
-    toasts.error(apiErrorMessage(e))
-  }
-}
-
-onMounted(async () => {
-  await load()
-  const settings = (await http.get('/console/settings')).data.data
-  signupOpen.value = settings.company_signup
-  legacyOn.value = settings.legacy_enabled
+onMounted(load)
+// Entreprises et Inscriptions partagent cet écran : le filtre suit la page
+watch(() => props.signupsOnly, (only) => {
+  source.value = only ? 'signup' : ''
+  load()
 })
 </script>

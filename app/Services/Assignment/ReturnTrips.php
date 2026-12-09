@@ -55,7 +55,7 @@ class ReturnTrips
     public function mode(?Company $company): string
     {
         $mode = $company?->return_trips ?? Company::AUTO_OFF;
-        if ($company === null || $mode === Company::AUTO_OFF || $company->automationPaused() || ! $company->hasFeature(PlatformFeature::Automation)) {
+        if ($company === null || $mode === Company::AUTO_OFF || $company->automationPaused() || ! $company->hasFeature(PlatformFeature::ReturnTrips)) {
             return Company::AUTO_OFF;
         }
 

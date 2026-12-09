@@ -8,6 +8,7 @@ use App\Enums\PlatformFeature;
 use App\Enums\WhatsAppTemplate;
 use App\Services\Connect\Directory;
 use App\Services\Platform\DeliveryBilling;
+use App\Services\Platform\Features;
 use App\Support\Tenancy;
 use Carbon\CarbonImmutable;
 use Database\Factories\CompanyFactory;
@@ -287,7 +288,7 @@ class Company extends Model
      */
     public function usesLegacy(): bool
     {
-        return $this->legacy_import_used_at !== null && PlatformSetting::get('legacy_enabled', '1') === '1';
+        return $this->legacy_import_used_at !== null && $this->hasFeature(PlatformFeature::Legacy);
     }
 
     /** Automatisation suspendue (bouton du planning) : plus d'assignation ni de passage au remplaçant, les alertes restent */
@@ -409,16 +410,23 @@ class Company extends Model
     }
 
     /**
-     * Module inclus dans la formule ; sans formule, l'entreprise a tout (aucune limite).
+     * Fonctionnalité disponible pour l'entreprise : interrupteur général, exception de la console, puis la formule
+     * (sans formule : tout ; à la course livrée : selon le Pro). Voir Features.
      */
     public function hasFeature(PlatformFeature $feature): bool
     {
-        // À la course livrée : tous les modules avec le Pro, aucun sans
-        if ($this->isPerDelivery()) {
-            return app(DeliveryBilling::class)->proActive($this);
-        }
+        return app(Features::class)->allows($this, $feature);
+    }
 
-        return $this->plan_id === null || (bool) $this->loadMissing('plan')->plan?->includes($feature);
+    public function hasAnyFeature(PlatformFeature ...$features): bool
+    {
+        return collect($features)->contains(fn (PlatformFeature $f) => $this->hasFeature($f));
+    }
+
+    /** Inscription en ligne des marchands : ouverte par l'entreprise, et permise par Jibiat */
+    public function merchantSignupOpen(): bool
+    {
+        return (bool) $this->merchant_signup && $this->hasFeature(PlatformFeature::MerchantSignup);
     }
 
     /**
@@ -431,7 +439,7 @@ class Company extends Model
     }
 
     /**
-     * Modules disponibles pour l'entreprise.
+     * Modules disponibles pour l'entreprise (les fonctionnalités de base et sur autorisation n'en font pas partie).
      *
      * @return list<string>
      */
@@ -439,7 +447,7 @@ class Company extends Model
     {
         return array_values(array_map(
             fn (PlatformFeature $f) => $f->value,
-            array_filter(PlatformFeature::cases(), fn (PlatformFeature $f) => $this->hasFeature($f)),
+            array_filter(PlatformFeature::modules(), fn (PlatformFeature $f) => $this->hasFeature($f)),
         ));
     }
 

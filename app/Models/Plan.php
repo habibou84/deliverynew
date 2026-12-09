@@ -20,6 +20,8 @@ class Plan extends Model
         'overage_per_order',
         'max_couriers',
         'features',
+        'features_off',
+        'feature_options',
         'apps',
         'is_active',
         'position',
@@ -48,6 +50,8 @@ class Plan extends Model
             'overage_per_order' => 'integer',
             'max_couriers' => 'integer',
             'features' => 'array',
+            'features_off' => 'array',
+            'feature_options' => 'array',
             'apps' => 'array',
             'is_active' => 'boolean',
             'position' => 'integer',
@@ -132,6 +136,92 @@ class Plan extends Model
     public function includes(PlatformFeature $feature): bool
     {
         return in_array($feature->value, $this->features ?? [], true);
+    }
+
+    public const INCLUDED = 'included';
+
+    public const NONE = 'none';
+
+    /** Le détail d'un module le suit */
+    public const INHERIT = 'inherit';
+
+    /** Proposée en option payante : active une fois demandée par l'entreprise et acceptée par Jibiat */
+    public const OPTION = 'option';
+
+    /**
+     * Ce que la formule dit d'une fonctionnalité : incluse (dans « features »), en option payante (dans
+     * « feature_options »), retirée (dans « features_off »), sinon sa règle : le détail suit son module, une fonctionnalité de base est incluse, le reste ne l'est pas.
+     */
+    public function mode(PlatformFeature $feature): string
+    {
+        return match (true) {
+            $this->includes($feature) => self::INCLUDED,
+            $this->optionPrice($feature) !== null => self::OPTION,
+            in_array($feature->value, $this->features_off ?? [], true) => self::NONE,
+            $feature->parent() !== null => self::INHERIT,
+            $feature->tier() === PlatformFeature::BASE => self::INCLUDED,
+            default => self::NONE,
+        };
+    }
+
+    /** Prix par mois de l'option, si la formule propose cette fonctionnalité en option */
+    public function optionPrice(PlatformFeature $feature): ?int
+    {
+        $price = $this->feature_options[$feature->value] ?? null;
+
+        return $price !== null && (int) $price > 0 ? (int) $price : null;
+    }
+
+    /** Choix possibles dans l'éditeur de formules, le premier étant la règle de la fonctionnalité */
+    public static function modesFor(PlatformFeature $feature): array
+    {
+        return match (true) {
+            $feature->parent() !== null => [self::INHERIT, self::INCLUDED, self::NONE, self::OPTION],
+            $feature->tier() === PlatformFeature::BASE => [self::INCLUDED, self::NONE, self::OPTION],
+            default => [self::NONE, self::INCLUDED, self::OPTION],
+        };
+    }
+
+    /**
+     * Range les choix de l'éditeur dans « features », « features_off » et « feature_options » (seul ce qui s'écarte
+     * de la règle est gardé). Les prix, quand ils sont donnés, remplacent toutes les options de la formule : une
+     * option sans prix n'existe pas, un module inclus n'est pas en option.
+     *
+     * @param  array<string, string>  $modes
+     * @param  array<string, mixed>|null  $prices
+     * @return array{features: list<string>, features_off: list<string>, feature_options: array<string, int>|null}
+     */
+    public function withModes(array $modes, ?array $prices = null): array
+    {
+        $on = $this->features ?? [];
+        $off = $this->features_off ?? [];
+        $options = [];
+        foreach ($prices ?? $this->feature_options ?? [] as $key => $price) {
+            if (PlatformFeature::tryFrom((string) $key) !== null && (int) $price > 0 && ! in_array($key, $on, true)
+                && in_array($modes[$key] ?? self::OPTION, [self::OPTION], true)) {
+                $options[$key] = (int) $price;
+            }
+        }
+        foreach ($modes as $key => $mode) {
+            $feature = PlatformFeature::tryFrom((string) $key);
+            if ($feature === null || ! in_array($mode, self::modesFor($feature), true)) {
+                continue;
+            }
+            $on = array_diff($on, [$key]);
+            $off = array_diff($off, [$key]);
+            $rule = self::modesFor($feature)[0];
+            if ($mode === self::INCLUDED && $rule !== self::INCLUDED) {
+                $on[] = $key;
+            } elseif ($mode === self::NONE && $rule !== self::NONE) {
+                $off[] = $key;
+            }
+        }
+
+        // Une fonctionnalité en option n'est ni incluse ni retirée
+        $on = array_diff($on, array_keys($options));
+        $off = array_diff($off, array_keys($options));
+
+        return ['features' => array_values(array_unique($on)), 'features_off' => array_values(array_unique($off)), 'feature_options' => $options ?: null];
     }
 
     /**

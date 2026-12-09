@@ -54,6 +54,8 @@ Schedule::command('billing:invoice')->dailyAt('01:30')->withoutOverlapping();
 // Livreurs actifs de chaque jour (livreurs en plus de la formule, facturés au prorata des jours)
 Schedule::command('billing:couriers')->hourly()->withoutOverlapping();
 Schedule::command('billing:remind')->dailyAt('08:05')->withoutOverlapping();
+// Fonctionnalités offertes ou coupées par la console : fin à la date prévue, rappel trois jours avant la fin d'une offre
+Schedule::command('features:expire')->hourlyAt(10)->withoutOverlapping();
 // Accès WhatsApp du bouton « Connecter WhatsApp » (60 jours) : relais par la plateforme ou alerte avant l'échéance
 Schedule::command('whatsapp:tokens')->dailyAt('08:15')->withoutOverlapping();
 // Modèles WhatsApp ajoutés depuis la connexion du numéro : soumis à Meta chaque nuit, état relu

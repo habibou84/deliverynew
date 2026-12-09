@@ -20,7 +20,7 @@ class AutoAssignChecks
         $pickup = $company->auto_pickup ?? 'off';
         $delivery = $company->auto_delivery ?? 'off';
 
-        if (! $company->hasFeature(PlatformFeature::Automation)) {
+        if (! $company->hasAnyFeature(PlatformFeature::AutoPickup, PlatformFeature::AutoDelivery)) {
             $items[] = $this->item('pro', $company->isPerDelivery() ? 'Assignation automatique à l\'arrêt : elle fait partie du Pro' : 'Assignation automatique non comprise dans votre formule',
                 $company->isPerDelivery() ? 'Allumez le Pro ou rechargez votre solde : d\'ici là, chaque course attend qu\'un dispatcher choisisse le livreur.' : 'Chaque course attend qu\'un dispatcher choisisse le livreur.',
                 'Voir mon abonnement', null, '/admin/abonnement');
