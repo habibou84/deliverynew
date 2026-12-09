@@ -134,6 +134,8 @@ class OrderResource extends JsonResource
             // (puis par WhatsApp en phase 3) ; jamais au livreur.
             'delivery_code' => $this->when(! $isCourier, fn () => $this->delivery_code),
 
+            // Mission en cours confiée par le chemin retour (liste des courses de l'agence)
+            'return_trip' => $this->when($user?->merchant_id === null && $this->resource->getAttribute('on_return_trip') !== null, fn () => (bool) $this->resource->getAttribute('on_return_trip')),
             'pickup_courier' => $this->whenLoaded('pickupCourier', fn () => $this->courierSummary($this->pickupCourier)),
             'delivery_courier' => $this->whenLoaded('deliveryCourier', fn () => $this->courierSummary($this->deliveryCourier)),
             'return_courier' => $this->whenLoaded('returnCourier', fn () => $this->courierSummary($this->returnCourier)),

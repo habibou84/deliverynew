@@ -27,6 +27,7 @@
         <p class="font-semibold">
           {{ c.name }}
           <span :class="['ml-1 rounded-full px-2 py-0.5 text-xs font-medium', STATES[c.state].class]">{{ STATES[c.state].label }}</span>
+          <span v-if="c.return_phase" class="ml-1 rounded-full bg-teal-100 px-2 py-0.5 text-xs font-semibold text-teal-800">↩ Sur le retour</span>
         </p>
         <p class="text-sm text-slate-600">
           <a v-if="c.phone" :href="telLink(c.phone)" class="text-blue-600">{{ c.phone }}</a>
@@ -36,6 +37,9 @@
           <template v-if="c.arrival_zone">Dernier arrêt à <strong>{{ c.arrival_zone.name }}</strong> à {{ time(c.last_stop_at) }}</template>
           <template v-else>Pas encore d'arrêt aujourd'hui</template>
           <span v-if="c.position" class="text-slate-600"> · position GPS il y a {{ ago(c.position.at) }}</span>
+        </p>
+        <p v-if="c.return_zones?.length" class="text-sm text-teal-800">
+          <template v-if="c.return_phase">Termine à <strong>{{ c.return_phase.ends_in.join(', ') }}</strong> · </template>Rentre par {{ c.return_zones.join(' → ') }}<template v-if="c.return_phase?.parcels"> · {{ c.return_phase.parcels }} colis retour aujourd'hui</template>
         </p>
         <p class="text-sm text-slate-600">
           {{ c.remaining.total ? `${c.remaining.total} mission${c.remaining.total > 1 ? 's' : ''} en cours (${missionsDetail(c)})` : 'Aucune mission en cours' }}
@@ -47,6 +51,7 @@
           <strong>{{ c.nearby.count }} colis</strong> à ramasser près de lui
           <span class="text-slate-600">({{ c.nearby.stops }} boutique{{ c.nearby.stops > 1 ? 's' : '' }}<template v-if="c.nearby.for_tomorrow">, {{ c.nearby.for_tomorrow }} pour demain ou plus tard</template>)</span>
         </p>
+        <p v-if="c.nearby.on_return_path" class="text-sm font-semibold text-teal-800">dont {{ c.nearby.on_return_path }} à livrer sur son chemin retour</p>
         <p v-else class="text-sm text-slate-600">Rien à ramasser près de lui</p>
         <button v-if="c.nearby.count && c.state !== 'off'" type="button" class="btn-primary mt-2" @click="openMission(c)"><Icone nom="course" /> Mission ramassage</button>
       </div>
@@ -78,6 +83,7 @@
               <input v-model="picked" type="checkbox" :value="o.id" :aria-label="`Colis ${o.tracking_code}`">
               <span class="font-mono text-xs">{{ o.tracking_code }}</span>
               <span class="text-slate-600 truncate">→ {{ o.delivery_zone_name || 'Client' }}</span>
+              <span v-if="o.on_return_path" class="rounded-full bg-teal-100 px-2 py-0.5 text-xs font-semibold text-teal-800 whitespace-nowrap">↩ sur son retour</span>
               <span class="ml-auto text-xs text-slate-600 whitespace-nowrap">{{ o.delivery_date ? `livraison ${date(o.delivery_date)}` : 'dès que possible' }}</span>
             </li>
           </ul>
