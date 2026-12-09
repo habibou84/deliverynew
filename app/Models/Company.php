@@ -288,7 +288,7 @@ class Company extends Model
      */
     public function usesLegacy(): bool
     {
-        return $this->legacy_import_used_at !== null && PlatformSetting::get('legacy_enabled', '1') === '1';
+        return $this->legacy_import_used_at !== null && $this->hasFeature(PlatformFeature::Legacy);
     }
 
     /** Automatisation suspendue (bouton du planning) : plus d'assignation ni de passage au remplaçant, les alertes restent */
@@ -428,7 +428,7 @@ class Company extends Model
     }
 
     /**
-     * Modules disponibles pour l'entreprise.
+     * Modules disponibles pour l'entreprise (les fonctionnalités de base et sur autorisation n'en font pas partie).
      *
      * @return list<string>
      */
@@ -436,7 +436,7 @@ class Company extends Model
     {
         return array_values(array_map(
             fn (PlatformFeature $f) => $f->value,
-            array_filter(PlatformFeature::cases(), fn (PlatformFeature $f) => $this->hasFeature($f)),
+            array_filter(PlatformFeature::modules(), fn (PlatformFeature $f) => $this->hasFeature($f)),
         ));
     }
 

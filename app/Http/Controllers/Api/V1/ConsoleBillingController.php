@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\PlatformFeature;
 use App\Http\Controllers\Controller;
 use App\Models\PlatformInvoice;
 use App\Models\PlatformPayment;
@@ -10,6 +11,7 @@ use App\Services\Platform\Billing;
 use App\Services\Platform\BillingSettings;
 use App\Services\Platform\CompanySignup;
 use App\Services\Platform\DeliveryBilling;
+use App\Services\Platform\Features;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -102,8 +104,8 @@ class ConsoleBillingController extends Controller
             ...self::documentSettings(),
             // Inscription des entreprises en libre-service (ouverte par défaut)
             'company_signup' => CompanySignup::enabledInConsole(),
-            // Reprise de l'ancienne application encore ouverte : ses menus (dont les anciennes adresses) restent visibles
-            'legacy_enabled' => PlatformSetting::get('legacy_enabled', '1') === '1',
+            // Reprise de l'ancienne application encore ouverte (interrupteur général de la fonctionnalité) : ses menus restent visibles
+            'legacy_enabled' => app(Features::class)->enabled(PlatformFeature::Legacy),
             // Prépayé : bandeau, délai de grâce, préavis de la facture d'avance, pack de courses
             'prepaid' => BillingSettings::all(),
             // À la course livrée : mode des nouvelles entreprises, courses offertes, alerte de solde bas, packs
@@ -145,7 +147,7 @@ class ConsoleBillingController extends Controller
             PlatformSetting::put('company_signup', $data['company_signup'] ? '1' : '0');
         }
         if (array_key_exists('legacy_enabled', $data)) {
-            PlatformSetting::put('legacy_enabled', $data['legacy_enabled'] ? '1' : '0');
+            app(Features::class)->switch(PlatformFeature::Legacy, (bool) $data['legacy_enabled']);
         }
 
         foreach (['payment_instructions', 'invoice_issuer'] as $key) {

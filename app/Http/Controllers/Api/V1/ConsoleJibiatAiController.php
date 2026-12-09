@@ -53,7 +53,7 @@ class ConsoleJibiatAiController extends Controller
     public function company(Request $request, Company $company): JsonResponse
     {
         $data = $request->validate(['disabled' => ['required', 'boolean']]);
-        $this->ai->setDisabled($company, $data['disabled']);
+        $this->ai->setDisabled($company, $data['disabled'], $request->user());
 
         return $this->show();
     }

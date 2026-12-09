@@ -25,7 +25,7 @@ class ConsolePlanController extends Controller
             'meta' => [
                 'features' => array_map(fn (PlatformFeature $f) => [
                     'key' => $f->value, 'label' => $f->label(), 'description' => $f->description(),
-                ], PlatformFeature::cases()),
+                ], PlatformFeature::modules()),
                 'trial_days' => (int) config('platform.trial_days'),
                 'app_platforms' => array_map(fn ($p) => ['key' => $p, 'label' => AppOptions::LABELS[$p], 'soon' => in_array($p, AppOptions::SOON, true)], AppOptions::PLATFORMS),
                 // Prix des actions de l'IA en points (réglés dans Console › Jibiat IA)

@@ -186,7 +186,7 @@ class Subscription
                     'source' => $state['source'],
                     'until' => $state['until'],
                 ];
-            }, PlatformFeature::cases()),
+            }, PlatformFeature::modules()),
             // Applications à votre nom : incluses, en option ou non disponibles, et l'option demandée
             'apps' => app(AppOptions::class)->state($company),
         ];

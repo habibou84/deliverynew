@@ -34,6 +34,10 @@ class Features
 
     public const BY_NO_PLAN = 'unlimited';
 
+    public const BY_BASE = 'base';
+
+    public const BY_GRANT = 'grant';
+
     /** Le Support offre une fonctionnalité pour cette durée au plus (jours) ; au-delà : Propriétaire */
     public const SUPPORT_MAX_DAYS = 14;
 
@@ -67,6 +71,10 @@ class Features
         if ($override = $this->override($company, $feature)) {
             return $state($override->state === FeatureOverride::ON, $override->state === FeatureOverride::ON ? self::BY_OFFER : self::BY_CUT, $override);
         }
+        // De base : ouverte à toutes ; sur autorisation : fermée tant que Jibiat ne l'a pas accordée
+        if ($feature->tier() !== PlatformFeature::MODULE) {
+            return $feature->tier() === PlatformFeature::BASE ? $state(true, self::BY_BASE) : $state(false, self::BY_GRANT);
+        }
         // À la course livrée : tous les modules avec le Pro, aucun sans
         if ($company->isPerDelivery()) {
             return $state(app(DeliveryBilling::class)->proActive($company), self::BY_PRO);
@@ -97,6 +105,7 @@ class Features
         }
         PlatformSetting::put(self::SWITCHES, json_encode((object) $switches));
         $this->forget();
+        app(FeatureEffects::class)->afterSwitch($feature);
     }
 
     /** Exception en cours pour l'entreprise (ni terminée, ni dépassée : la date de fin est comprise) */
@@ -121,14 +130,30 @@ class Features
         FeatureOverride::query()->where('company_id', $company->id)->where('feature', $feature->value)->whereNull('ended_at')
             ->get()->each(fn (FeatureOverride $o) => $o->update(['ended_at' => now(), 'ended_by' => $by?->id]));
         $this->forget();
-        if ($state === null) {
-            return null;
-        }
-
-        return FeatureOverride::create([
+        $override = $state === null ? null : FeatureOverride::create([
             'company_id' => $company->id, 'feature' => $feature->value, 'state' => $state, 'until' => $until,
             'reason' => (string) $reason, 'created_by' => $by?->id,
         ]);
+        app(FeatureEffects::class)->afterChange($company, $feature);
+
+        return $override;
+    }
+
+    /**
+     * Entreprises à qui une fonctionnalité de base est refusée (coupée par la console), pour filtrer une requête.
+     * Null : éteinte pour toute la plateforme.
+     *
+     * @return list<int>|null
+     */
+    public function cutCompanyIds(PlatformFeature $feature): ?array
+    {
+        if (! $this->enabled($feature)) {
+            return null;
+        }
+
+        return FeatureOverride::query()->where('feature', $feature->value)->where('state', FeatureOverride::OFF)->whereNull('ended_at')
+            ->where(fn ($q) => $q->whereNull('until')->orWhere('until', '>=', now()->subDay()->toDateString()))
+            ->pluck('company_id')->unique()->values()->all();
     }
 
     /**
@@ -217,6 +242,9 @@ class Features
             $today = now($override->company->timezone)->toDateString();
             if ($override->until->toDateString() < $today) {
                 $override->update(['ended_at' => now()]);
+                if ($feature = PlatformFeature::tryFrom($override->feature)) {
+                    app(FeatureEffects::class)->afterChange($override->company, $feature);
+                }
                 $ended++;
             } elseif ($override->state === FeatureOverride::ON && $override->reminded_at === null
                 && $override->until->toDateString() <= now($override->company->timezone)->addDays(self::REMIND_DAYS)->toDateString()) {

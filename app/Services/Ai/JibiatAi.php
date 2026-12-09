@@ -2,18 +2,21 @@
 
 namespace App\Services\Ai;
 
+use App\Enums\PlatformFeature;
 use App\Enums\Role;
 use App\Enums\UserStatus;
 use App\Exceptions\BusinessRuleException;
 use App\Models\AiRecharge;
 use App\Models\AiUsage;
 use App\Models\Company;
+use App\Models\FeatureOverride;
 use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Notifications\JibiatAiNotice;
 use App\Services\Platform\DeliveryBilling;
+use App\Services\Platform\Features;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -182,10 +185,10 @@ class JibiatAi
     {
         // À la course livrée : l'IA fait partie du Pro
         if ($company->isPerDelivery()) {
-            return $this->enabled() && ! $company->ai_disabled && $company->ai_credits > 0 && app(DeliveryBilling::class)->proActive($company);
+            return $this->enabled() && $company->hasFeature(PlatformFeature::JibiatAi) && $company->ai_credits > 0 && app(DeliveryBilling::class)->proActive($company);
         }
 
-        return $this->enabled() && ! $company->ai_disabled && $this->monthlyPoints($company) > 0;
+        return $this->enabled() && $company->hasFeature(PlatformFeature::JibiatAi) && $this->monthlyPoints($company) > 0;
     }
 
     /** Plafond de coût atteint ce mois-ci : pause jusqu'au mois suivant */
@@ -398,7 +401,7 @@ class JibiatAi
         return [
             'enabled' => $this->enabled(),
             'on' => $this->isOn($company),
-            'disabled' => (bool) $company->ai_disabled,
+            'disabled' => ! $company->hasFeature(PlatformFeature::JibiatAi),
             'paused' => $this->isPaused($company),
             'month' => $month,
             'points' => ['monthly' => $points, 'used' => $used, 'left' => max(0, $points - $used)],
@@ -437,7 +440,7 @@ class JibiatAi
                 return [
                     'id' => $company->id, 'name' => $company->name, 'slug' => $company->slug,
                     'plan' => $company->plan?->name,
-                    'on' => $this->isOn($company), 'disabled' => (bool) $company->ai_disabled, 'paused' => $this->isPaused($company),
+                    'on' => $this->isOn($company), 'disabled' => ! $company->hasFeature(PlatformFeature::JibiatAi), 'paused' => $this->isPaused($company),
                     'points' => $points, 'used' => $usedPoints,
                     'percent' => $points > 0 ? (int) floor($usedPoints * 100 / $points) : null,
                     'cost' => $this->costThisMonth($company), 'cost_cap' => $this->costCap($company),
@@ -447,9 +450,10 @@ class JibiatAi
     }
 
     /** Couper ou rallumer l'IA pour une entreprise (console) */
-    public function setDisabled(Company $company, bool $disabled): Company
+    public function setDisabled(Company $company, bool $disabled, ?User $by = null): Company
     {
-        $company->forceFill(['ai_disabled' => $disabled])->save();
+        // Même décision que dans l'onglet Fonctionnalités de la fiche entreprise
+        app(Features::class)->decide($company, PlatformFeature::JibiatAi, $disabled ? FeatureOverride::OFF : null, null, 'Coupée depuis Jibiat IA', $by);
 
         return $company;
     }

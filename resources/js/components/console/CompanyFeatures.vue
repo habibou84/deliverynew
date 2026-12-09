@@ -5,7 +5,7 @@
       <p v-if="rows" class="text-sm text-slate-600">{{ rows.filter((f) => f.on).length }} active(s) sur {{ rows.length }} · {{ rows.filter((f) => f.override).length }} exception(s)</p>
     </div>
     <p class="text-sm text-slate-600">
-      Chaque ligne suit la formule de l'entreprise, sauf décision de Jibiat : « Offrir » l'allume sans changer la formule, « Couper » l'éteint.
+      Chaque ligne suit sa règle (formule, ouverte à toutes, ou sur autorisation), sauf décision de Jibiat : « Offrir » l'allume sans changer la formule, « Couper » l'éteint.
       <span v-if="!owner && canDecide">Le Support peut offrir pour {{ maxDays }} jours au plus.</span>
     </p>
     <p v-if="error" class="field-error">{{ error }}</p>
@@ -27,7 +27,7 @@
               </td>
               <td class="px-2 py-2 whitespace-nowrap text-right">
                 <div v-if="canDecide" class="inline-flex overflow-hidden rounded-lg ring-1 ring-slate-300 text-xs">
-                  <button v-if="owner" type="button" :aria-pressed="!f.override" :class="['px-2.5 py-1.5', !f.override ? 'bg-slate-800 text-white font-medium' : 'bg-white hover:bg-slate-50']" @click="reset(f)">Selon la formule</button>
+                  <button v-if="owner" type="button" :aria-pressed="!f.override" :class="['px-2.5 py-1.5', !f.override ? 'bg-slate-800 text-white font-medium' : 'bg-white hover:bg-slate-50']" @click="reset(f)">Règle normale</button>
                   <button type="button" :aria-pressed="f.override?.state === 'on'" :class="['px-2.5 py-1.5', f.override?.state === 'on' ? 'bg-sky-600 text-white font-medium' : 'bg-white hover:bg-slate-50']" @click="open(f, 'on')">Offrir</button>
                   <button v-if="owner" type="button" :aria-pressed="f.override?.state === 'off'" :class="['px-2.5 py-1.5', f.override?.state === 'off' ? 'bg-red-600 text-white font-medium' : 'bg-white hover:bg-slate-50']" @click="open(f, 'off')">Couper</button>
                 </div>
@@ -96,7 +96,7 @@ const families = computed(() => {
   return groups
 })
 
-const status = (f) => ({ switch: 'Éteinte', offered: 'Offerte', cut: 'Coupée' }[f.source] || (f.on ? 'Active' : 'Non incluse'))
+const status = (f) => ({ switch: 'Éteinte', offered: 'Offerte', cut: 'Coupée', grant: 'Non accordée' }[f.source] || (f.on ? 'Active' : 'Non incluse'))
 const badge = (f) => ({ switch: 'bg-red-100 text-red-700', cut: 'bg-red-100 text-red-700', offered: 'bg-sky-100 text-sky-800' }[f.source] || (f.on ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'))
 function why(f) {
   const plan = props.company.plan?.name
@@ -106,6 +106,8 @@ function why(f) {
   }
   if (f.source === 'pro') return f.on ? 'Comprise dans le Pro, en service.' : 'Fait partie du Pro, à l\'arrêt.'
   if (f.source === 'unlimited') return 'Sans formule : tout est compris.'
+  if (f.source === 'base') return 'Ouverte à toutes les entreprises.'
+  if (f.source === 'grant') return 'Sur autorisation : « Offrir » pour l\'accorder à cette entreprise.'
   return f.on ? `Incluse dans la formule ${plan || ''}.` : `Pas dans la formule ${plan || ''}.`
 }
 
@@ -135,10 +137,10 @@ async function submit() {
 
 async function reset(feature) {
   if (!feature.override) return
-  if (!await confirmDialog(`Revenir à la formule pour « ${feature.label} » ? L'exception en cours s'arrête tout de suite.`)) return
+  if (!await confirmDialog(`Revenir à la règle normale pour « ${feature.label} » ? L'exception en cours s'arrête tout de suite.`)) return
   try {
     apply(await http.put(`${url.value}/${feature.key}`, { state: null }))
-    toasts.success('Retour à la formule.')
+    toasts.success('Retour à la règle normale.')
   } catch (e) {
     toasts.error(apiErrorMessage(e))
   }

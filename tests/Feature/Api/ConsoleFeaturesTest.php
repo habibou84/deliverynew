@@ -8,6 +8,7 @@ use App\Models\FeatureOverride;
 use App\Models\Plan;
 use App\Models\User;
 use App\Notifications\FeatureOfferEnding;
+use App\Services\Platform\Features;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
@@ -128,5 +129,36 @@ class ConsoleFeaturesTest extends TestCase
         // Une seule fois
         $this->artisan('features:expire')->assertSuccessful();
         Notification::assertSentToTimes($this->owner, FeatureOfferEnding::class, 1);
+    }
+
+    public function test_products_follow_the_catalogue(): void
+    {
+        $features = app(Features::class);
+
+        // De base : ouvertes à toutes, quelle que soit la formule ; sur autorisation : fermée
+        $company = $this->company->fresh();
+        $this->assertTrue($company->hasFeature(PlatformFeature::JibiatAi));
+        $this->assertTrue($company->hasFeature(PlatformFeature::Directory));
+        $this->assertFalse($company->hasFeature(PlatformFeature::WhatsAppQr));
+        $this->assertNotContains('jibiat_ai', $company->features(), 'Les modules de l\'API publique ne changent pas');
+
+        // Annuaire : coupé pour une entreprise, puis éteint pour toutes
+        $this->assertSame([], $features->cutCompanyIds(PlatformFeature::Directory));
+        $features->decide($company, PlatformFeature::Directory, FeatureOverride::OFF, null, 'Abus', $this->owner);
+        $this->assertSame([$company->id], $features->cutCompanyIds(PlatformFeature::Directory));
+        $features->switch(PlatformFeature::Directory, false);
+        $this->assertNull($features->cutCompanyIds(PlatformFeature::Directory));
+
+        // Jibiat IA : l'écran Jibiat IA et l'onglet Fonctionnalités prennent la même décision
+        Sanctum::actingAs($this->owner);
+        $this->putJson("/api/v1/console/ai/companies/{$company->id}", ['disabled' => true])->assertOk();
+        $this->assertFalse($company->fresh()->hasFeature(PlatformFeature::JibiatAi));
+        $this->getJson("/api/v1/console/companies/{$company->id}/features")->assertJsonPath('data.11.key', 'jibiat_ai')->assertJsonPath('data.11.source', 'cut');
+        $this->putJson("/api/v1/console/ai/companies/{$company->id}", ['disabled' => false])->assertOk();
+        $this->assertTrue($company->fresh()->hasFeature(PlatformFeature::JibiatAi));
+
+        // Reprise de l'ancienne application : le réglage de la plateforme est l'interrupteur général
+        $this->putJson('/api/v1/console/settings', ['legacy_enabled' => false])->assertOk()->assertJsonPath('data.legacy_enabled', false);
+        $this->assertFalse($features->enabled(PlatformFeature::Legacy));
     }
 }

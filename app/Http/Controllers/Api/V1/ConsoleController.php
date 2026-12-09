@@ -3,21 +3,22 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\CompanyStatus;
+use App\Enums\PlatformFeature;
 use App\Enums\PlatformTemplate;
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Models\FeatureOverride;
 use App\Models\PlatformInvoice;
 use App\Models\SupportSession;
 use App\Models\User;
 use App\Models\WhatsAppAccount;
 use App\Notifications\SupportSessionOpened;
-use App\Services\Messaging\MessagingException;
-use App\Services\Messaging\WhatsAppBridge;
 use App\Services\Onboarding\SetupGuide;
 use App\Services\Platform\Billing;
 use App\Services\Platform\CompanySignup;
 use App\Services\Platform\DeliveryBilling;
+use App\Services\Platform\Features;
 use App\Services\Platform\PlatformWhatsApp;
 use App\Services\Platform\Subscription;
 use App\Services\Premium\PremiumCards;
@@ -137,20 +138,12 @@ class ConsoleController extends Controller
      * Connexion WhatsApp par QR code (non officielle) autorisée ou non pour l'entreprise. Éteinte : la carte disparaît
      * de sa page WhatsApp et le numéro déjà relié par QR code est déconnecté.
      */
-    public function whatsappQr(Request $request, Company $company, Subscription $subscription, WhatsAppBridge $bridge): JsonResponse
+    public function whatsappQr(Request $request, Company $company, Subscription $subscription): JsonResponse
     {
         $data = $request->validate(['enabled' => ['required', 'boolean']]);
-        $company->forceFill(['whatsapp_qr_enabled' => $data['enabled']])->save();
-
-        $account = WhatsAppAccount::forCompanyId($company->id);
-        if (! $data['enabled'] && $account?->isQr() && $account->status !== 'disconnected') {
-            try {
-                $bridge->logout($account->bridgeSession());
-            } catch (MessagingException) {
-                // Service injoignable : le compte est tout de même marqué déconnecté
-            }
-            $account->forceFill(['status' => 'disconnected', 'last_error' => null])->save();
-        }
+        // Même décision que dans l'onglet Fonctionnalités ; le numéro relié par QR code est déconnecté à l'arrêt
+        app(Features::class)->decide($company, PlatformFeature::WhatsAppQr, $data['enabled'] ? FeatureOverride::ON : null, null,
+            'Autorisée depuis la fiche de l\'entreprise', $request->user());
 
         return $this->show($company->fresh(), $subscription);
     }
@@ -174,7 +167,7 @@ class ConsoleController extends Controller
             'billing' => app(Billing::class)->state($company),
             // Connexion WhatsApp par QR code : autorisée par la console, et numéro relié de cette façon
             'whatsapp_qr' => [
-                'enabled' => (bool) $company->whatsapp_qr_enabled,
+                'enabled' => $company->hasFeature(PlatformFeature::WhatsAppQr),
                 'status' => $qr?->status,
                 'phone' => $qr?->display_phone,
             ],

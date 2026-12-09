@@ -4,10 +4,12 @@ namespace App\Services\Connect;
 
 use App\Enums\CompanyStatus;
 use App\Enums\OrderStatus;
+use App\Enums\PlatformFeature;
 use App\Models\Company;
 use App\Models\Order;
 use App\Models\PricingRule;
 use App\Models\Zone;
+use App\Services\Platform\Features;
 use App\Support\Branding;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
@@ -48,9 +50,14 @@ class Directory
      */
     public static function listed(): Builder
     {
+        // Annuaire éteint pour la plateforme, ou coupé pour certaines entreprises (console › Fonctionnalités)
+        $cut = app(Features::class)->cutCompanyIds(PlatformFeature::Directory);
+
         return Company::query()
             ->where('status', CompanyStatus::Active->value)
             ->where('directory_listed', true)
+            ->when($cut === null, fn ($q) => $q->whereRaw('1 = 0'))
+            ->when($cut, fn ($q) => $q->whereNotIn('companies.id', $cut))
             ->whereExists(fn ($q) => $q->selectRaw('1')->from('zones')->whereColumn('zones.company_id', 'companies.id')
                 ->where('zones.is_active', true)->where('zones.is_shipping', false)->where('zones.legacy', false))
             ->whereExists(fn ($q) => $q->selectRaw('1')->from('pricing_grids')->whereColumn('pricing_grids.company_id', 'companies.id')

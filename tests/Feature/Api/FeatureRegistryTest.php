@@ -40,9 +40,9 @@ class FeatureRegistryTest extends TestCase
 
     public function test_rights_are_unchanged_without_switch_or_override(): void
     {
-        // Sans formule : tout
+        // Sans formule : tout, sauf ce qui demande une autorisation de Jibiat
         foreach (PlatformFeature::cases() as $feature) {
-            $this->assertTrue($this->company->hasFeature($feature));
+            $this->assertSame($feature->tier() !== PlatformFeature::GRANT, $this->company->hasFeature($feature));
         }
         $this->assertSame(Features::BY_NO_PLAN, app(Features::class)->state($this->company, PlatformFeature::Stock)['source']);
 
