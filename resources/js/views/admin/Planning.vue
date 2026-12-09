@@ -10,7 +10,7 @@
 
     <!-- Réglage rapide : ce que le planning fait tout seul, les règles des livreurs (relais, code, dépôt) et leurs alertes -->
     <SettingsShortcut
-      :blocks="['autoPickup', 'acceptance', 'autoDelivery', 'couriers', 'unassignedAlerts', 'holdAlert']" :summary-of="['autoPickup', 'acceptance', 'autoDelivery']" :summary-extra="relaySummary"
+      :blocks="['autoPickup', 'acceptance', 'autoDelivery', 'returnTrip', 'couriers', 'unassignedAlerts', 'holdAlert']" :summary-of="['autoPickup', 'acceptance', 'autoDelivery']" :summary-extra="relaySummary"
       title="Planning des livreurs" intro="Ce que le planning fait tout seul, les règles des livreurs sur le terrain et leurs alertes." more="/admin/automatisation" @saved="load"
     />
 

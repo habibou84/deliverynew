@@ -30,6 +30,13 @@ export const DELIVERY_MODES = [
   { value: 'on', label: 'Active', short: 'active', help: 'Dès que le colis est récupéré ou au dépôt, la livraison du jour part au livreur choisi.' },
 ]
 
+// Chemin retour
+export const RETURN_MODES = [
+  { value: 'off', label: 'Désactivé', short: 'désactivé', help: 'Les ramassages suivent seulement le planning.' },
+  { value: 'trial', label: 'À l\'essai', short: 'à l\'essai', help: 'Rien n\'est envoyé : le livreur qui aurait pris le colis sur son retour est noté sur la course.' },
+  { value: 'on', label: 'Actif', short: 'actif', help: 'En fin de tournée, le livreur reçoit les colis à récupérer puis à livrer en rentrant.' },
+]
+
 export const WEEKDAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
 
 // Acceptation des missions par le livreur

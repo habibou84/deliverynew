@@ -31,6 +31,9 @@ class ReturnTripSettingsTest extends TestCase
         $this->patchJson("/api/v1/couriers/{$this->courierA->id}", ['return_zone_ids' => $trip])
             ->assertOk()->assertJsonPath('data.return_zone_ids', $trip);
         $this->assertSame($trip, $this->courierA->fresh()->return_zone_ids);
+        // La fiche du livreur donne les noms, dans l'ordre du trajet
+        $this->getJson("/api/v1/couriers/{$this->courierA->id}/profile")->assertOk()
+            ->assertJsonPath('data.return_zones', [$this->yopougon->name, $this->plateau->name, $this->cocody->name]);
 
         // Les communes de départ ne bougent pas quand on change le retour, et inversement
         $this->courierA->zones()->sync([$this->cocody->id => ['is_backup' => false]]);
