@@ -55,6 +55,9 @@ class Billing
 
     public const RESTRICTED = 'restricted';
 
+    /** Sans formule, invitée à choisir la sienne : plus de nouvelles courses d'ici là */
+    public const CHOOSE = 'choose';
+
     /**
      * Factures de la période de toutes les entreprises actives qui ont une formule : un mois (AAAA-MM) pour celles
      * facturées au mois, une semaine (AAAA-Wss, du lundi au dimanche) pour celles facturées à la semaine.
@@ -463,6 +466,36 @@ class Billing
     }
 
     /**
+     * L'entreprise sans formule choisit la sienne (« Mon abonnement ») : facturée à partir d'aujourd'hui. Le reste de
+     * la période en cours est à payer tout de suite (formule « À la livraison » : après coup, comme toujours).
+     *
+     * @return PlatformInvoice|null facture à payer, s'il y en a une
+     */
+    public function choosePlan(Company $company, Plan $plan): ?PlatformInvoice
+    {
+        if (! $company->awaitsPlan()) {
+            throw ValidationException::withMessages(['plan_id' => 'Votre formule est déjà choisie. Pour en changer, contactez-nous.']);
+        }
+        if (! $plan->is_active) {
+            throw ValidationException::withMessages(['plan_id' => 'Cette formule n\'est plus proposée.']);
+        }
+
+        return DB::transaction(function () use ($company, $plan) {
+            $company->update([
+                'plan_id' => $plan->id,
+                'must_choose_plan' => false,
+                'plan_started_at' => CarbonImmutable::now($company->timezone)->toDateString(),
+                // Un ancien essai ne repousse pas la formule choisie
+                'trial_ends_at' => null,
+            ]);
+            $company->setRelation('plan', $plan);
+            $invoice = $this->invoiceFor($company, self::currentPeriod($company)['period'], true);
+
+            return $invoice?->wasRecentlyCreated ? $invoice : null;
+        });
+    }
+
+    /**
      * Ce que l'entreprise aurait payé sur les 30 derniers jours avec chaque formule proposée (aide au choix).
      *
      * @return list<array{plan_id: int, name: string, pricing: string, amount: int, current: bool}>
@@ -599,6 +632,13 @@ class Billing
                 $start = $afterTrial;
             }
         }
+        // Formule choisie par l'entreprise : facturée à partir de ce jour
+        if ($company->plan_started_at) {
+            $chosen = CarbonImmutable::parse($company->plan_started_at->toDateString(), $tz)->startOfDay();
+            if ($chosen->gt($start)) {
+                $start = $chosen;
+            }
+        }
         // Changement de rythme dans la période : seulement les jours de ce rythme
         if ($company->billing_cycle_from !== null) {
             $switch = CarbonImmutable::parse($company->billing_cycle_from->toDateString(), $tz)->startOfDay();
@@ -685,7 +725,7 @@ class Billing
         $daysLate = $overdue->isEmpty() ? 0 : (int) $overdue->first()->due_at->diffInDays($today);
 
         return [
-            'state' => $this->stateFor($daysLate, $overdue->isNotEmpty()),
+            'state' => $company->awaitsPlan() ? self::CHOOSE : $this->stateFor($daysLate, $overdue->isNotEmpty()),
             'amount_due' => (int) $open->sum(fn (PlatformInvoice $i) => $i->balance()),
             'overdue_amount' => (int) $overdue->sum(fn (PlatformInvoice $i) => $i->balance()),
             'days_late' => $daysLate,
@@ -694,10 +734,14 @@ class Billing
     }
 
     /**
-     * Plus de nouvelles courses : une facture d'abonnement impayée depuis le délai de restriction (3 jours).
+     * Plus de nouvelles courses : une facture d'abonnement impayée depuis le délai de restriction (3 jours), ou une
+     * formule à choisir.
      */
     public function isRestricted(Company $company): bool
     {
+        if ($company->awaitsPlan()) {
+            return true;
+        }
         $limit = now($company->timezone)->subDays(BillingSettings::get('grace_days'))->toDateString();
 
         return PlatformInvoice::query()->subscriptions()->where('company_id', $company->id)->unpaid()->where('due_at', '<=', $limit)->exists();

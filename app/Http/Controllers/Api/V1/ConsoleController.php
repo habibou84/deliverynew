@@ -275,6 +275,7 @@ class ConsoleController extends Controller
             'orders_month_count' => $c->orders_month_count,
             'last_order_at' => $c->last_order_at,
             'plan' => $c->plan ? ['id' => $c->plan->id, 'name' => $c->plan->name] : null,
+            'must_choose_plan' => $c->awaitsPlan(),
             'trial_ends_at' => $c->trial_ends_at?->toDateString(),
             'on_trial' => $c->onTrial(),
             // Inscrite seule en ligne (null : créée dans la console)

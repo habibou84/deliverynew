@@ -96,7 +96,8 @@
       <form class="flex flex-wrap items-end gap-3" @submit.prevent="linkGateway">
         <div class="max-w-xs">
           <label class="label" for="g-current">Votre mot de passe</label>
-          <input id="g-current" v-model="gatewayPassword" type="password" autocomplete="current-password" class="input" required>
+          <input id="g-current" ref="gatewayPasswordInput" v-model="gatewayPassword" type="password" autocomplete="current-password" class="input">
+          <p class="mt-1 text-xs text-slate-600">Saisissez-le, puis touchez le bouton : le code de liaison s'affiche juste au-dessus.</p>
         </div>
         <button class="btn-primary" :disabled="gatewayBusy">{{ settings.gateway.linked ? 'Relier un autre téléphone' : 'Relier le téléphone' }}</button>
         <button v-if="settings.gateway.linked" type="button" class="text-red-600 underline" @click="unlinkGateway">Délier</button>
@@ -216,6 +217,7 @@ const testResult = ref(null)
 const notifications = ref([])
 const gatewayCode = ref('')
 const gatewayPassword = ref('')
+const gatewayPasswordInput = ref(null)
 const gatewayBusy = ref(false)
 const OUTCOMES = {
   matched: { label: 'Validé seul', tone: 'bg-emerald-100 text-emerald-900' },
@@ -240,6 +242,12 @@ async function loadPending() {
 }
 
 async function linkGateway() {
+  // Mot de passe oublié : le dire clairement (la bulle du navigateur passe inaperçue sur téléphone)
+  if (!gatewayPassword.value) {
+    toasts.error('Saisissez d\'abord votre mot de passe de la console, puis touchez de nouveau le bouton.')
+    gatewayPasswordInput.value?.focus()
+    return
+  }
   if (settings.value.gateway.linked && !await confirmDialog('Relier un autre téléphone ? Le téléphone déjà relié ne transmettra plus rien.')) return
   gatewayBusy.value = true
   try {
@@ -247,6 +255,7 @@ async function linkGateway() {
     fill(data)
     gatewayCode.value = data.gateway_code
     gatewayPassword.value = ''
+    toasts.success('Code de liaison créé : copiez-le dans Passerelle Wave.')
   } catch (e) {
     toasts.error(apiErrorMessage(e))
   } finally {

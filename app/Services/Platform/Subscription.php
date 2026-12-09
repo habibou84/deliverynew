@@ -136,6 +136,8 @@ class Subscription
                 'lines' => PlatformCredit::query()->where('company_id', $company->id)->latest('id')->limit(10)
                     ->get(['amount', 'label', 'created_at'])->map(fn (PlatformCredit $c) => ['amount' => $c->amount, 'label' => $c->label, 'date' => $c->created_at->toDateString()])->all(),
             ],
+            // Sans formule : en illimité, ou invitée à choisir la sienne
+            'must_choose_plan' => $company->awaitsPlan(),
             'trial_ends_at' => $company->trial_ends_at?->toDateString(),
             'on_trial' => $company->onTrial(),
             'month' => CarbonImmutable::now($company->timezone)->format('Y-m'),

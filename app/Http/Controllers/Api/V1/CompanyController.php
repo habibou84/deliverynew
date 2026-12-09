@@ -85,6 +85,15 @@ class CompanyController extends Controller
         if (isset($data['day_advice'])) {
             $data['day_advice'] = [...$company->dayAdvice(), ...$data['day_advice']];
         }
+        // Une formule attribuée, ou l'illimité : l'entreprise n'a plus à choisir ; plus de formule : plus de début de formule
+        if (array_key_exists('plan_id', $data)) {
+            $data['must_choose_plan'] = $data['plan_id'] === null && (bool) ($data['must_choose_plan'] ?? false);
+            if ($data['plan_id'] !== $company->plan_id) {
+                $data['plan_started_at'] = null;
+            }
+        } else {
+            unset($data['must_choose_plan']);
+        }
         $company->update($data);
 
         return CompanyResource::make($company->loadCount('users'));

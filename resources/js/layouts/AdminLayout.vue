@@ -228,6 +228,7 @@ function hideCard() {
 const billingBanner = computed(() => ({
   due: { cls: 'bg-amber-50 text-amber-900', text: 'Une facture de votre abonnement est arrivée à échéance.' },
   warning: { cls: 'bg-amber-500 text-white', text: 'Facture d\'abonnement en retard : sans paiement, la création de courses sera bientôt suspendue.' },
+  choose: { cls: 'bg-red-600 text-white', text: 'Création de courses suspendue : choisissez votre formule.' },
   restricted: { cls: 'bg-red-600 text-white', text: 'Création de courses suspendue : une facture de votre abonnement est impayée. Tout le reste reste consultable.' },
 })[auth.user?.company?.billing_state] ?? null)
 let countsTimer

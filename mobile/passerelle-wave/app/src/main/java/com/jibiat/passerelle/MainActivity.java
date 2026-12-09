@@ -2,11 +2,17 @@ package com.jibiat.passerelle;
 
 import android.app.Activity;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -17,48 +23,74 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * Écran unique : coller le code de liaison de la console Jibiat, autoriser la lecture des notifications,
- * essayer la liaison et suivre ce qui a été transmis.
+ * Écran unique : état de la passerelle, quatre étapes de mise en route (accès aux notifications, code de liaison de
+ * la console Jibiat, batterie, essai) et journal de ce qui a été transmis.
  */
 public class MainActivity extends Activity {
 
-    private TextView status;
+    private static final int INK = 0xFF0F172A;      // ardoise foncée (titres, bouton principal)
+    private static final int MUTED = 0xFF64748B;    // texte secondaire
+    private static final int PAGE = 0xFFF1F5F9;     // fond de page
+    private static final int LINE = 0xFFE2E8F0;     // bordures
+    private static final int GREEN = 0xFF047857;
+    private static final int GREEN_SOFT = 0xFFD1FAE5;
+    private static final int AMBER = 0xFFB45309;
+    private static final int AMBER_SOFT = 0xFFFEF3C7;
+
+    private TextView stateBadge;
+    private TextView stateDetail;
+    private TextView[] marks = new TextView[4];
+    private TextView linkedTo;
     private TextView journal;
     private EditText code;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
 
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(pad, pad, pad, pad);
-        page.setFitsSystemWindows(true);
+        LinearLayout root = column();
+        root.setBackgroundColor(INK);
+        root.setFitsSystemWindows(true);
+        root.addView(header());
 
-        page.addView(text("Passerelle Wave", 22, true));
-        page.addView(text("Transmet à Jibiat les notifications « Paiement réussi » de Wave Business : les paiements annoncés se valident seuls. "
-                + "Les notifications des autres applications ne sont pas lues.", 14, false));
+        LinearLayout page = column();
+        page.setPadding(dp(16), dp(16), dp(16), dp(24));
 
-        status = text("", 15, false);
-        status.setPadding(0, pad, 0, pad / 2);
-        page.addView(status);
+        // 1. Accès aux notifications
+        LinearLayout access = step(0, "Autoriser l'accès aux notifications",
+                "Pour lire la notification « Paiement réussi » de Wave Business. Les autres applications ne sont pas lues.");
+        access.addView(secondary("Ouvrir les réglages", v -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
+        access.addView(note("Android refuse (« paramètre restreint ») ? Paramètres › Applications › Passerelle Wave › menu ⋮ › Autoriser les paramètres restreints."));
+        page.addView(access);
 
-        page.addView(button("1. Autoriser l'accès aux notifications", v -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
-        page.addView(text("Si Android refuse (« paramètre restreint ») : Paramètres › Applications › Passerelle Wave › menu ⋮ › Autoriser les paramètres restreints.", 12, false));
-
-        page.addView(text("2. Code de liaison (console Jibiat › Paiements Wave › Validation automatique)", 14, true));
+        // 2. Code de liaison
+        LinearLayout link = step(1, "Coller le code de liaison",
+                "Console Jibiat › Paiements Wave › Validation automatique › « Relier le téléphone ».");
+        linkedTo = note("");
+        linkedTo.setTextColor(GREEN);
+        link.addView(linkedTo);
         code = new EditText(this);
         code.setHint("https://…#…");
-        code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        code.setHintTextColor(0xFF94A3B8);
+        code.setTextColor(INK);
         code.setTextSize(13);
-        page.addView(code);
-        page.addView(button("Enregistrer le code", v -> saveCode()));
+        code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        code.setBackground(shape(0xFFFFFFFF, LINE, 10));
+        code.setPadding(dp(12), dp(10), dp(12), dp(10));
+        code.setLayoutParams(spaced(10));
+        link.addView(code);
+        link.addView(primary("Enregistrer le code", v -> saveCode()));
+        page.addView(link);
 
-        page.addView(button("3. Laisser l'application active (batterie)", v -> open(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))));
-        page.addView(text("Choisissez « Toutes les applications », puis Passerelle Wave : « Ne pas optimiser ». Sinon Android peut l'endormir.", 12, false));
+        // 3. Batterie
+        LinearLayout battery = step(2, "Laisser l'application active",
+                "Choisissez « Toutes les applications », puis Passerelle Wave : « Ne pas optimiser ». Sinon Android peut l'endormir.");
+        battery.addView(secondary("Réglages de la batterie", v -> open(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))));
+        page.addView(battery);
 
-        page.addView(button("4. Essayer la liaison", v -> {
+        // 4. Essai
+        LinearLayout test = step(3, "Essayer la liaison", "Jibiat doit reconnaître ce téléphone : le résultat s'affiche dans le journal.");
+        test.addView(primary("Essayer maintenant", v -> {
             if (!Outbox.linked(this)) {
                 toast("Collez d'abord le code de liaison.");
                 return;
@@ -66,15 +98,24 @@ public class MainActivity extends Activity {
             toast("Essai en cours…");
             Outbox.test(this, this::refresh);
         }));
+        page.addView(test);
 
-        page.addView(text("Journal", 16, true));
-        journal = text("", 13, false);
+        // Journal
+        LinearLayout log = card();
+        log.addView(label("Journal", 16, INK, true));
+        journal = label("", 13, 0xFF334155, false);
         journal.setTextIsSelectable(true);
-        page.addView(journal);
+        journal.setLineSpacing(dp(2), 1f);
+        journal.setLayoutParams(spaced(8));
+        log.addView(journal);
+        page.addView(log);
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(PAGE);
+        scroll.setFillViewport(true);
         scroll.addView(page);
-        setContentView(scroll);
+        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        setContentView(root);
     }
 
     @Override
@@ -98,17 +139,38 @@ public class MainActivity extends Activity {
     private void refresh() {
         boolean access = listening();
         boolean linked = Outbox.linked(this);
+        boolean awake = unrestricted();
         int waiting = Outbox.waiting(this);
-        status.setText((access ? "✓ Accès aux notifications autorisé" : "✗ Accès aux notifications à autoriser (étape 1)")
-                + "\n" + (linked ? "✓ Relié à " + Outbox.server(this) : "✗ Code de liaison à coller (étape 2)")
-                + (waiting > 0 ? "\n" + waiting + " notification(s) en attente d'envoi" : ""));
         String lines = Outbox.journalText(this);
-        journal.setText(lines.isEmpty() ? "Rien pour l'instant." : lines);
+        boolean tested = lines.contains("Essai réussi") || lines.contains("Paiement validé") || lines.contains("Transmis");
+
+        boolean ready = access && linked;
+        stateBadge.setText(ready ? "En service" : "À terminer");
+        stateBadge.setTextColor(ready ? GREEN : AMBER);
+        stateBadge.setBackground(shape(ready ? GREEN_SOFT : AMBER_SOFT, 0, 99));
+        stateDetail.setText(!access ? "Autorisez l'accès aux notifications (étape 1)."
+                : !linked ? "Collez le code de liaison (étape 2)."
+                : waiting > 0 ? waiting + " notification(s) en attente d'envoi."
+                : "Les paiements Wave annoncés se valident seuls.");
+
+        mark(0, access);
+        mark(1, linked);
+        mark(2, awake);
+        mark(3, linked && tested);
+
+        linkedTo.setVisibility(linked ? View.VISIBLE : View.GONE);
+        linkedTo.setText(linked ? "✓ Relié à " + Outbox.server(this) + ". Un nouveau code remplace l'ancien." : "");
+        journal.setText(lines.isEmpty() ? "Rien pour l'instant." : lines.trim());
     }
 
     private boolean listening() {
         String enabled = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
         return enabled != null && enabled.contains(new ComponentName(this, WaveListener.class).flattenToString());
+    }
+
+    private boolean unrestricted() {
+        PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        return power != null && power.isIgnoringBatteryOptimizations(getPackageName());
     }
 
     private void open(Intent intent) {
@@ -119,25 +181,137 @@ public class MainActivity extends Activity {
         }
     }
 
-    private TextView text(String value, int size, boolean bold) {
+    // ----- Mise en page -----
+
+    private View header() {
+        LinearLayout header = column();
+        header.setPadding(dp(20), dp(20), dp(20), dp(20));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = label("Passerelle Wave", 22, 0xFFFFFFFF, true);
+        top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        stateBadge = label("", 12, AMBER, true);
+        stateBadge.setPadding(dp(10), dp(4), dp(10), dp(4));
+        top.addView(stateBadge);
+        header.addView(top);
+
+        TextView by = label("Jibiat · validation automatique des paiements Wave", 13, 0xFF94A3B8, false);
+        by.setLayoutParams(spaced(2));
+        header.addView(by);
+
+        stateDetail = label("", 14, 0xFFE2E8F0, false);
+        stateDetail.setLayoutParams(spaced(12));
+        header.addView(stateDetail);
+        return header;
+    }
+
+    /** Carte d'une étape : pastille (numéro, puis ✓), titre et explication ; les boutons s'ajoutent dessous */
+    private LinearLayout step(int index, String title, String help) {
+        LinearLayout card = card();
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView mark = label(String.valueOf(index + 1), 13, MUTED, true);
+        mark.setGravity(Gravity.CENTER);
+        head.addView(mark, new LinearLayout.LayoutParams(dp(28), dp(28)));
+        marks[index] = mark;
+        TextView name = label(title, 16, INK, true);
+        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        nameParams.leftMargin = dp(10);
+        head.addView(name, nameParams);
+        card.addView(head);
+
+        TextView text = label(help, 14, MUTED, false);
+        text.setLayoutParams(spaced(8));
+        card.addView(text);
+        return card;
+    }
+
+    private void mark(int index, boolean done) {
+        TextView mark = marks[index];
+        mark.setText(done ? "✓" : String.valueOf(index + 1));
+        mark.setTextColor(done ? 0xFFFFFFFF : MUTED);
+        mark.setBackground(shape(done ? GREEN : PAGE, done ? 0 : LINE, 99));
+    }
+
+    private LinearLayout card() {
+        LinearLayout card = column();
+        card.setBackground(shape(0xFFFFFFFF, LINE, 16));
+        card.setPadding(dp(16), dp(16), dp(16), dp(16));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(12);
+        card.setLayoutParams(params);
+        return card;
+    }
+
+    private LinearLayout column() {
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        return column;
+    }
+
+    private TextView label(String value, int size, int color, boolean bold) {
         TextView view = new TextView(this);
         view.setText(value);
         view.setTextSize(size);
-        view.setTextColor(0xFF0F172A);
+        view.setTextColor(color);
         if (bold) {
             view.setTypeface(Typeface.DEFAULT_BOLD);
         }
-        view.setPadding(0, 12, 0, 12);
         return view;
     }
 
-    private Button button(String label, View.OnClickListener action) {
+    private TextView note(String value) {
+        TextView view = label(value, 12, MUTED, false);
+        view.setLayoutParams(spaced(8));
+        return view;
+    }
+
+    private Button primary(String text, View.OnClickListener action) {
+        return button(text, action, INK, 0, 0xFFFFFFFF);
+    }
+
+    private Button secondary(String text, View.OnClickListener action) {
+        return button(text, action, 0xFFFFFFFF, 0xFFCBD5E1, INK);
+    }
+
+    private Button button(String text, View.OnClickListener action, int fill, int stroke, int textColor) {
         Button button = new Button(this);
-        button.setText(label);
+        button.setText(text);
         button.setAllCaps(false);
+        button.setTextSize(15);
+        button.setTextColor(textColor);
+        button.setTypeface(Typeface.DEFAULT_BOLD);
+        button.setStateListAnimator(null);
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33808080), shape(fill, stroke, 12), null));
+        button.setMinHeight(dp(46));
+        button.setMinimumHeight(dp(46));
         button.setOnClickListener(action);
-        button.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        button.setLayoutParams(spaced(12));
         return button;
+    }
+
+    private GradientDrawable shape(int fill, int stroke, int radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(fill);
+        shape.setCornerRadius(dp(radius));
+        if (stroke != 0) {
+            shape.setStroke(dp(1), stroke);
+        }
+        return shape;
+    }
+
+    private LinearLayout.LayoutParams spaced(int top) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = dp(top);
+        return params;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     private void toast(String message) {

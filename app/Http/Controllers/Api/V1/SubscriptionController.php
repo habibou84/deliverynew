@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Models\PlatformSetting;
 use App\Models\PlatformWavePayment;
@@ -16,6 +17,7 @@ use App\Services\Platform\WaveSettings;
 use App\Support\PhoneNumber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * « Mon abonnement » : formule, essai, consommation du mois, factures et paiement.
@@ -31,6 +33,11 @@ class SubscriptionController extends Controller
             ...$subscription->summary($company),
             'billing' => $billing->state($company),
             'payment_instructions' => PlatformSetting::get('payment_instructions'),
+            // Formule à choisir : celles proposées, avec leurs conditions
+            'plan_offers' => $company->awaitsPlan() ? Plan::query()->where('is_active', true)->orderBy('position')->orderBy('price_monthly')->get()
+                ->map(fn (Plan $p) => ['id' => $p->id, 'name' => $p->name, 'description' => $p->description, 'pricing' => $p->pricing ?: Plan::FLAT,
+                    'price_monthly' => $p->price_monthly, 'included_orders' => $p->included_orders, 'overage_per_order' => $p->overage_per_order,
+                    'max_couriers' => $p->max_couriers, 'percent_rate' => $p->percent_rate])->values() : null,
             // Paiement par le lien marchand Wave (QR code pour payer depuis un ordinateur)
             'wave' => $wave->enabled() ? ['qr_url' => $wave->qrUrl()] : null,
             // Paiements Wave annoncés et pas encore vérifiés, par facture
@@ -123,6 +130,19 @@ class SubscriptionController extends Controller
         $billing->setCycle($company, $data['billing_cycle']);
 
         return response()->json(['data' => $subscription->summary($company->fresh())]);
+    }
+
+    /**
+     * L'entreprise sans formule choisit la sienne : le reste de la période en cours est à payer tout de suite.
+     */
+    public function choosePlan(Request $request, Billing $billing): JsonResponse
+    {
+        $company = $request->user()->company;
+        abort_if($company === null, 404, 'Aucune entreprise.');
+        $data = $request->validate(['plan_id' => ['required', 'integer', Rule::exists('plans', 'id')->where('is_active', true)]], [], ['plan_id' => 'formule']);
+        $invoice = $billing->choosePlan($company, Plan::findOrFail($data['plan_id']));
+
+        return response()->json(['data' => ['invoice' => $invoice ? ConsoleBillingController::invoiceData($invoice) : null]], 201);
     }
 
     /**
