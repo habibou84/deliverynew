@@ -39,8 +39,17 @@
       <p v-if="target.landmark" class="text-slate-600">Repère : {{ target.landmark }}</p>
       <p v-if="mission.type === 'delivery' && order.delivery.scheduled_date" class="text-sm text-slate-600">Prévue le {{ date(order.delivery.scheduled_date) }} {{ order.delivery.time_slot ? `(${order.delivery.time_slot}h)` : '' }}</p>
 
-      <ContactActions class="pt-2" :phone="target.phone" :maps-href="mapsLink(target.lat, target.lng, `${target.address || ''} ${target.zone}`)" />
-      <a v-if="target.phone2" :href="telLink(target.phone2)" class="flex items-center justify-center gap-1.5 text-sm text-[var(--app-color)] font-medium pt-1"><Icone nom="appeler" taille="petite" />Autre numéro : {{ target.phone2 }}</a>
+      <ContactActions class="pt-2" :phone="target.phone" @call="noteCall" :maps-href="mapsLink(target.lat, target.lng, `${target.address || ''} ${target.zone}`)" />
+      <a v-if="target.phone2" :href="telLink(target.phone2)" @click="noteCall(target.phone2)" class="flex items-center justify-center gap-1.5 text-sm text-[var(--app-color)] font-medium pt-1"><Icone nom="appeler" taille="petite" />Autre numéro : {{ target.phone2 }}</a>
+      <!-- Preuve d'appel : appels notés pour cette course, et autorisation du journal d'appels (Android) -->
+      <template v-if="callProof">
+        <p v-if="order.calls?.length" class="text-center text-sm text-slate-600">
+          {{ order.calls.length }} appel{{ order.calls.length > 1 ? 's' : '' }} noté{{ order.calls.length > 1 ? 's' : '' }} · dernier à {{ time(order.calls[0].started_at) }}<template v-if="order.calls[0].verified"> ({{ order.calls[0].answered ? `décroché, ${duration(order.calls[0].duration_seconds)}` : 'sans réponse' }})</template>
+        </p>
+        <button v-if="callLog && !callLog.granted" type="button" class="w-full rounded-xl bg-amber-50 p-3 text-left text-sm text-amber-900" @click="allowCallLog">
+          <strong>Prouvez vos appels.</strong> Autorisez le journal d'appels : l'agence verra que vous avez bien appelé le client. Seuls les appels vers les numéros de vos courses sont lus.
+        </button>
+      </template>
     </section>
 
     <!-- Argent et colis -->
@@ -188,9 +197,12 @@
           <input v-if="incident.when === 'other'" v-model="incident.date" type="date" :min="today()" class="m-input mt-2" aria-label="Date">
         </div>
         <textarea v-model="incident.note" rows="2" class="m-input" placeholder="Précisez (facultatif) : ex. téléphone éteint, 3 appels" />
+        <p v-if="noCallWarning" class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          <strong>Aucun appel au client noté pour cette course.</strong> Appelez-le d'abord avec le bouton « Appeler » : l'agence voit vos appels.
+        </p>
         <p class="text-xs text-slate-600">L'agence et le marchand sont prévenus immédiatement.</p>
         <p v-if="sheetError" class="text-red-600 text-sm">{{ sheetError }}</p>
-        <button class="m-btn-danger" :disabled="busy || !incident.reason" @click="confirmIncident">Envoyer</button>
+        <button class="m-btn-danger" :disabled="busy || !incident.reason" @click="confirmIncident">{{ noCallWarning ? 'Envoyer quand même' : 'Envoyer' }}</button>
       </div>
     </BottomSheet>
 
@@ -254,6 +266,7 @@ import { useToastStore } from '../../stores/toasts'
 import { currentPosition } from '../../composables/useGeolocation'
 import { enqueue, isNetworkError, sendStatus, withPending } from '../../composables/useOfflineQueue'
 import { pwa } from '../../composables/usePwa'
+import { callsStatus, noteCallTap, requestCallLog, syncCalls } from '../../native/calls'
 import { dateTime, date, DELIVERY_PAYMENT_METHODS, mapsLink, money, PAYMENT_METHODS, telLink, today } from '../../utils/format'
 
 const route = useRoute()
@@ -344,6 +357,30 @@ const primary = computed(() => {
   if (t === 'return' && ['return_assigned', 'returning'].includes(s)) return { icon: 'valider', label: 'Colis rendu au marchand', class: 'm-btn-success', action: () => move('returned') }
   return null
 })
+
+// Preuve d'appel (module de l'entreprise) : appui sur « Appeler » noté, journal du téléphone relu au retour
+const callProof = computed(() => auth.hasFeature('call_proof') && Array.isArray(order.value?.calls))
+const callLog = ref(null)
+const time = (v) => new Date(v).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+const duration = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`)
+const orderNumbers = () => [order.value.recipient?.phone, order.value.recipient?.phone2, order.value.pickup?.phone, order.value.merchant?.phone].filter(Boolean)
+async function noteCall(phone) {
+  if (!callProof.value || !phone) return
+  const calls = await noteCallTap(order.value.id, phone)
+  if (calls) order.value.calls = calls
+}
+async function refreshCalls() {
+  if (!callProof.value || document.visibilityState !== 'visible') return
+  const calls = await syncCalls(order.value.id, orderNumbers())
+  if (calls) order.value.calls = calls
+}
+async function allowCallLog() {
+  callLog.value = await requestCallLog()
+  refreshCalls()
+}
+// Aucun appel noté alors que le livreur dit le client injoignable ou absent : on le lui signale avant d'envoyer
+const noCallWarning = computed(() => callProof.value && stage.value === 'delivery' && ['unreachable', 'absent'].includes(selectedReason.value?.code)
+  && !order.value.calls.some((c) => c.party === 'recipient'))
 
 const stage = computed(() => (mission.value?.type === 'pickup' ? 'pickup' : 'delivery'))
 const reasonOptions = computed(() => reasons.value
@@ -574,10 +611,18 @@ async function uploadPhoto(e) {
 // Actions hors connexion envoyées : état du serveur rechargé
 const reloadAfterSync = () => load()
 window.addEventListener('offline-synced', reloadAfterSync)
-onBeforeUnmount(() => window.removeEventListener('offline-synced', reloadAfterSync))
+document.addEventListener('visibilitychange', refreshCalls)
+onBeforeUnmount(() => {
+  window.removeEventListener('offline-synced', reloadAfterSync)
+  document.removeEventListener('visibilitychange', refreshCalls)
+})
 
 onMounted(async () => {
   await load()
+  if (callProof.value) {
+    callLog.value = await callsStatus()
+    refreshCalls()
+  }
   reasons.value = (await cachedGet('/incident-reasons').catch(() => ({ data: { data: [] } }))).data.data
 })
 </script>
