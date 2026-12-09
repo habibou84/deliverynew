@@ -807,6 +807,12 @@ components:
           description: >-
             Nom de la commune ou du quartier, tel que saisi par votre client (« Cocody », « yop siporex »).
             Zone inconnue ou ambiguë : erreur 422 sur ce champ, avec les zones possibles.
+        shipping_city:
+          type: string
+          example: Bouaké
+          description: >-
+            Expédition vers une autre ville : ville de destination. Sans zone de livraison, la course prend la zone
+            « Expédition » de l'entreprise (course jusqu'à la gare) ; les frais du transporteur s'ajoutent au réel.
         delivery_address: { type: string }
         delivery_landmark: { type: string, example: Face pharmacie }
         delivery_scheduled_date: { type: string, format: date }

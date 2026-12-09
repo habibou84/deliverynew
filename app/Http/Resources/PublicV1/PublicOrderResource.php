@@ -43,6 +43,9 @@ class PublicOrderResource extends JsonResource
                 'address' => $this->delivery_address,
                 'landmark' => $this->delivery_landmark,
                 'scheduled_date' => $this->delivery_scheduled_date?->toDateString(),
+                // Contrat 1.17 : expédition vers une autre ville (transporteur et référence une fois le colis à la gare)
+                'is_shipping' => (bool) $this->is_shipping,
+                'shipping' => $this->is_shipping ? ['city' => $this->shipping_city, 'carrier' => $this->shipping_carrier, 'reference' => $this->shipping_reference] : null,
             ],
             'pickup' => [
                 'hub_id' => $this->pickup_hub_id,
