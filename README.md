@@ -417,7 +417,7 @@ absent sans aucun appel noté est averti (sans blocage). Jamais montré à l'e-c
 `App\Services\Couriers\CallProofs`, `resources/js/native/calls.js`, `mobile/livreur/.../calls/CallsPlugin.java`.
 
 
-#### Paiement Wave à la porte (module « Paiement Wave à la porte », compris dans le Pro)
+#### Paiement à la porte, Wave et Orange Money (module « Paiement Wave à la porte », compris dans le Pro)
 
 L'agence renseigne son lien marchand Wave (Règles des livreurs, `companies.wave_door_link`) et relie le téléphone où
 Wave Business reçoit ses paiements : même application **Passerelle Wave** que la plateforme, avec le code de liaison de
@@ -428,6 +428,17 @@ demandé du même montant est confirmé (deux courses au même montant : il faut
 confirmé). L'écran du livreur passe au vert et l'encaissement, livré avec la référence `WAVE-<id>`, est validé d'office
 à la caisse (`company_confirmed_at`). Sans téléphone relié ou sans notification : référence saisie à la main et
 vérification par la caisse, comme avant. Code : `App\Services\Payments\DoorPayments`.
+
+**Orange Money** : l'agence peut aussi (ou seulement) renseigner son numéro Orange Money
+(`companies.orange_door_number`) et les frais de transfert en % ajoutés au montant (`orange_door_fee_percent`,
+0 par défaut ; 1 % : une course de 10 000 F demande 10 100 F). Le livreur touche « Orange Money » : l'écran montre le
+numéro de l'agence et le montant à envoyer, frais compris (`door_payments.method`, `fee`). Le client fait un transfert ;
+le SMS d'Orange Money reçu par le téléphone de l'agence (« Transfert de 10100.00F recu de NOM 07… Ref :PP… ») est
+transmis par la même Passerelle (autorisation SMS, étape 5 de l'application) et lu par
+`App\Services\Payments\OrangeMoneyNotifications`. Ne sont acceptés que les SMS dont l'expéditeur est Orange Money,
+vieux de moins de 45 minutes, et dont la référence n'a jamais servi (`provider_ref`). L'encaissement porte la référence
+`OM-<id>` et ne compte que le prix de la course : les frais restent à Orange. Seul le SMS d'un transfert reçu sur un
+compte personnel est lu ; un nom d'expéditeur de SMS peut être imité, d'où le contrôle du relevé Orange en fin de journée.
 
 
 #### Surveillance des livreurs (module « Surveillance des livreurs », compris dans le Pro)

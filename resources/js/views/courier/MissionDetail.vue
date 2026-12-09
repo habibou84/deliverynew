@@ -163,11 +163,16 @@
         </div>
         <!-- Paiement Wave à la porte : QR code du compte de l'agence, confirmé tout seul -->
         <p v-if="wavePaid" class="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 font-semibold text-emerald-900">
-          <span>✅</span><span>Paiement Wave reçu : {{ money(wavePaid.amount) }}<template v-if="wavePaid.payer_name"> de {{ wavePaid.payer_name }}</template>. Rien à verser à la caisse pour cette course.</span>
+          <span>✅</span><span>Paiement {{ wavePaid.method === 'orange_money' ? 'Orange Money' : 'Wave' }} reçu : {{ money(wavePaid.amount_to_send ?? wavePaid.amount) }}<template v-if="wavePaid.payer_name"> de {{ wavePaid.payer_name }}</template>. Rien à verser à la caisse pour cette course.</span>
         </p>
-        <button v-else-if="doorPayment && !shipping && order.amounts.cod_amount > 0" type="button" class="m-btn-secondary" @click="openWave">
-          <span class="inline-flex items-center justify-center gap-2">📱 Faire payer par Wave (QR code)</span>
-        </button>
+        <template v-else-if="doorPayment && !shipping && order.amounts.cod_amount > 0">
+          <button v-if="doorMethods.includes('wave')" type="button" class="m-btn-secondary" @click="openWave('wave')">
+            <span class="inline-flex items-center justify-center gap-2">📱 Faire payer par Wave (QR code)</span>
+          </button>
+          <button v-if="doorMethods.includes('orange_money')" type="button" class="m-btn-secondary" @click="openWave('orange_money')">
+            <span class="inline-flex items-center justify-center gap-2">🟠 Faire payer par Orange Money</span>
+          </button>
+        </template>
         <div v-if="delivery.collected_amount > 0 && !wavePaid">
           <p class="m-label">Le client a payé en</p>
           <ChoiceChips v-model="delivery.payment_method" :options="paymentOptions" :columns="2" label="Mode de paiement" />
@@ -214,9 +219,24 @@
     </BottomSheet>
 
     <!-- Paiement Wave à la porte -->
-    <BottomSheet :open="sheet === 'wave'" title="Paiement par Wave" @close="closeWave(false)">
+    <BottomSheet :open="sheet === 'wave'" :title="doorMethod === 'orange_money' ? 'Paiement par Orange Money' : 'Paiement par Wave'" @close="closeWave(false)">
       <div class="space-y-3 text-center">
         <p v-if="sheetError" class="text-red-600 text-sm">{{ sheetError }}</p>
+        <!-- Orange Money : le client envoie le montant au numéro de l'agence -->
+        <template v-else-if="wave && wave.method === 'orange_money'">
+          <p class="text-slate-700">Le client envoie par Orange Money (transfert d'argent)</p>
+          <p class="text-4xl font-bold">{{ money(wave.amount_to_send) }}</p>
+          <p v-if="wave.fee" class="text-sm text-slate-600">{{ money(wave.amount) }} pour la course + {{ money(wave.fee) }} de frais</p>
+          <p class="text-slate-700">au numéro de l'agence</p>
+          <p class="select-all text-3xl font-bold tracking-wide text-orange-600">{{ wave.number }}</p>
+          <p class="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">Le montant doit être exact, envoyé de préférence depuis le numéro du client.</p>
+          <p v-if="wave.automatic" class="flex items-center justify-center gap-2 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
+            <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-sky-600" />En attente du paiement… L'écran passe au vert tout seul.
+          </p>
+          <p v-else class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Le téléphone de l'agence n'est pas relié : demandez au client la référence du transfert et saisissez-la.</p>
+          <button type="button" class="m-btn-secondary" @click="closeWave(true)">{{ wave.automatic ? 'Le client a payé mais rien ne s\'affiche' : 'Le client a payé : saisir la référence' }}</button>
+          <button type="button" class="text-sm font-medium text-slate-600" @click="closeWave(false)">Il paie autrement (espèces…)</button>
+        </template>
         <template v-else-if="wave">
           <p class="text-slate-700">Le client scanne ce code avec Wave et paie</p>
           <p class="text-4xl font-bold">{{ money(wave.amount) }}</p>
@@ -228,7 +248,7 @@
           <button type="button" class="m-btn-secondary" @click="closeWave(true)">{{ wave.automatic ? 'Le client a payé mais rien ne s\'affiche' : 'Le client a payé : saisir la référence' }}</button>
           <button type="button" class="text-sm font-medium text-slate-600" @click="closeWave(false)">Il paie autrement (espèces…)</button>
         </template>
-        <p v-else class="text-slate-600">Préparation du QR code…</p>
+        <p v-else class="text-slate-600">Préparation du paiement…</p>
       </div>
     </BottomSheet>
 
@@ -387,6 +407,9 @@ const primary = computed(() => {
 
 // Paiement Wave à la porte : QR code du lien marchand de l'agence, confirmation par le téléphone de l'agence
 const doorPayment = computed(() => !!auth.user?.company?.door_payment)
+// Moyens proposés à la porte : Wave (QR code), Orange Money (numéro de l'agence)
+const doorMethods = computed(() => auth.user?.company?.door_payment_methods ?? (doorPayment.value ? ['wave'] : []))
+const doorMethod = ref('wave')
 const wave = ref(null)
 const waveQr = ref('')
 const wavePaid = ref(null)
@@ -398,19 +421,20 @@ function stopWaveTimer() {
 function waveReceived(payment) {
   stopWaveTimer()
   wavePaid.value = payment
-  Object.assign(delivery, { collected_amount: payment.amount, payment_method: 'wave', received_by_company: true, transaction_ref: payment.reference, note: '' })
+  Object.assign(delivery, { collected_amount: payment.amount, payment_method: payment.method === 'orange_money' ? 'orange_money' : 'wave', received_by_company: true, transaction_ref: payment.reference, note: '' })
   sheet.value = 'delivered'
 }
-async function openWave() {
+async function openWave(method = 'wave') {
+  doorMethod.value = method
   sheetError.value = ''
   wave.value = null
   waveQr.value = ''
   sheet.value = 'wave'
   try {
-    const payment = (await http.post(`/orders/${order.value.id}/door-payment`)).data.data
+    const payment = (await http.post(`/orders/${order.value.id}/door-payment`, { method })).data.data
     if (payment.status === 'received') return waveReceived(payment)
     wave.value = payment
-    waveQr.value = await QRCode.toDataURL(payment.link, { width: 480, margin: 1, errorCorrectionLevel: 'M' })
+    if (payment.link) waveQr.value = await QRCode.toDataURL(payment.link, { width: 480, margin: 1, errorCorrectionLevel: 'M' })
     stopWaveTimer()
     waveTimer = setInterval(async () => {
       const latest = (await http.get(`/orders/${order.value.id}/door-payment`).catch(() => null))?.data?.data
@@ -423,7 +447,7 @@ async function openWave() {
 // Retour à « Colis livré » : payé sans confirmation (référence à saisir, la caisse vérifiera) ou autre moyen
 function closeWave(paid) {
   stopWaveTimer()
-  if (paid) Object.assign(delivery, { payment_method: 'wave', received_by_company: true })
+  if (paid) Object.assign(delivery, { payment_method: doorMethod.value === 'orange_money' ? 'orange_money' : 'wave', received_by_company: true })
   sheet.value = 'delivered'
 }
 

@@ -55,8 +55,8 @@ export const BLOCKS = {
   },
   doorPayment: {
     component: DoorPaymentBlock,
-    fields: ['wave_door_link', 'wave_gateway'],
-    summary: (f) => [['Wave à la porte', f.wave_door_link ? (f.wave_gateway?.linked ? 'confirmation automatique' : 'sans confirmation automatique') : 'non réglé']],
+    fields: ['wave_door_link', 'wave_gateway', 'orange_door_number', 'orange_door_fee_percent'],
+    summary: (f) => [['Paiement à la porte', f.wave_door_link || f.orange_door_number ? `${[f.wave_door_link && 'Wave', f.orange_door_number && 'Orange Money'].filter(Boolean).join(' et ')}, ${f.wave_gateway?.linked ? 'confirmation automatique' : 'sans confirmation automatique'}` : 'non réglé']],
   },
   paymentAsk: {
     component: PaymentAskBlock,
