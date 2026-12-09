@@ -54,7 +54,7 @@ class ConsoleAppOptionController extends Controller
             'company' => ['id' => $o->company?->id, 'name' => $o->company?->name],
             'plan' => $o->company?->plan?->name,
             'platform' => $o->platform,
-            'label' => $o->feature()?->label() ?? 'Applications '.(AppOptions::LABELS[$o->platform] ?? $o->platform).' à son nom',
+            'label' => $o->feature()?->label() ?? 'Application livreur '.(AppOptions::LABELS[$o->platform] ?? $o->platform).' à son nom',
             'feature' => $o->feature()?->value,
             'status' => $o->status,
             'price' => $o->price,

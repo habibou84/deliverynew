@@ -142,8 +142,8 @@
       <!-- Applications à votre nom : incluses, en option ou non disponibles -->
       <div v-if="!perDelivery && summary.plan && summary.apps?.length" class="card p-4 space-y-3 text-sm">
         <div>
-          <h2 class="font-semibold">📱 Applications à votre nom</h2>
-          <p class="text-slate-600">Vos e-commerçants et vos livreurs installent une application à votre nom, avec votre logo et vos couleurs.</p>
+          <h2 class="font-semibold">📱 Application livreur à votre nom</h2>
+          <p class="text-slate-600">Vos livreurs installent une application à votre nom, avec votre logo et vos couleurs. Vos e-commerçants, eux, utilisent Jibiat Marchand.</p>
         </div>
         <div class="grid gap-3 sm:grid-cols-2">
           <div v-for="a in summary.apps" :key="a.platform" class="flex gap-3 rounded-lg border p-3">

@@ -3,6 +3,7 @@
 namespace App\Services\Merchants;
 
 use App\Enums\MerchantStatus;
+use App\Enums\PlatformFeature;
 use App\Enums\Role;
 use App\Enums\WhatsAppTemplate;
 use App\Exceptions\BusinessRuleException;
@@ -81,7 +82,10 @@ class QuickMerchant
     public function welcome(Merchant $merchant, Order $order, User $by): array
     {
         $owner = User::query()->where('merchant_id', $merchant->id)->firstOrFail();
-        $url = $this->invitations->create($owner, $by)['url'];
+        // Espace e-commerçant coupé : le lien mène à Jibiat Marchand (inscription parrainée par l'entreprise)
+        $url = $merchant->company->hasFeature(PlatformFeature::MerchantSpace)
+            ? $this->invitations->create($owner, $by)['url']
+            : $merchant->company->jibiatMarchandInviteUrl();
         $params = [$merchant->business_name, $merchant->company->name, $order->tracking_code, $url];
         $text = WhatsAppTemplate::MerchantWelcome->render($params);
 
