@@ -6,7 +6,7 @@ import { useToastStore } from '../stores/toasts'
 import { confirmDialog } from './useDialog'
 
 // Champs qu'on peut vider (sinon un champ vide est ignoré) ; les heures vides deviennent null
-const CLEARABLE = ['tagline', 'daily_cutoff_time', 'depot_closes_at', 'auto_delivery_max_cod']
+const CLEARABLE = ['wave_door_link', 'orange_door_number', 'tagline', 'daily_cutoff_time', 'depot_closes_at', 'auto_delivery_max_cod', 'return_trips_max_parcels']
 const TIMES = ['daily_cutoff_time', 'depot_closes_at']
 
 /**

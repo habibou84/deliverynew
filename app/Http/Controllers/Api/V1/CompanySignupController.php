@@ -9,6 +9,7 @@ use App\Models\Plan;
 use App\Rules\PhoneNumber;
 use App\Services\Ai\JibiatAi;
 use App\Services\Platform\CompanySignup;
+use App\Services\Platform\DeliveryBilling;
 use App\Support\PhoneNumber as Phone;
 use App\Support\Tenancy;
 use Illuminate\Http\JsonResponse;
@@ -38,7 +39,9 @@ class CompanySignupController extends Controller
             'open' => $open,
             'domain' => Tenancy::enabled() ? Tenancy::domain() : null,
             'trial_days' => (int) config('platform.trial_days'),
-            'plans' => $open ? $this->signup->plans()->map(fn (Plan $p) => [
+            // À la course livrée : tout le travail manuel gratuit, Pro en packs de courses ; pas de formule à choisir
+            'delivery' => $open && $this->signup->perDelivery() ? ['welcome' => DeliveryBilling::settings()['welcome'], 'packs' => app(DeliveryBilling::class)->packs()] : null,
+            'plans' => $open && ! $this->signup->perDelivery() ? $this->signup->plans()->map(fn (Plan $p) => [
                 'id' => $p->id,
                 'name' => $p->name,
                 'description' => $p->description,
@@ -84,7 +87,7 @@ class CompanySignupController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:255'],
             'slug' => ['required', ...Company::slugRules()],
-            'plan_id' => ['required', 'integer', Rule::exists('plans', 'id')->where('is_active', true)],
+            'plan_id' => [$this->signup->perDelivery() ? 'nullable' : 'required', 'integer', Rule::exists('plans', 'id')->where('is_active', true)],
             'admin_name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', new PhoneNumber],
             'email' => ['nullable', 'email', 'max:255'],
@@ -106,7 +109,7 @@ class CompanySignupController extends Controller
         [$company, $user] = $this->signup->register([
             'name' => trim($data['name']),
             'slug' => $data['slug'],
-            'plan_id' => (int) $data['plan_id'],
+            'plan_id' => isset($data['plan_id']) ? (int) $data['plan_id'] : null,
             'admin_name' => trim($data['admin_name']),
             'phone' => $data['phone'],
             'email' => filled($data['email'] ?? null) ? mb_strtolower(trim($data['email'])) : null,
@@ -116,7 +119,8 @@ class CompanySignupController extends Controller
         $token = $user->createToken('inscription')->plainTextToken;
 
         return response()->json(['data' => [
-            'company' => ['id' => $company->id, 'name' => $company->name, 'slug' => $company->slug, 'trial_ends_at' => $company->trial_ends_at?->toDateString()],
+            'company' => ['id' => $company->id, 'name' => $company->name, 'slug' => $company->slug, 'trial_ends_at' => $company->trial_ends_at?->toDateString(),
+                'billing_mode' => $company->billing_mode, 'pro_credits' => (int) $company->pro_credits],
             'url' => $company->url(),
             // Le jeton est dans le fragment (#) : jamais envoyé au serveur ni journalisé
             'login_url' => $company->url('/admin#session='.$token),

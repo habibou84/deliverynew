@@ -170,6 +170,8 @@ class CourierDirectoryController extends Controller
         return response()->json(['data' => [
             'courier' => CourierResource::make($courier)->resolve($request),
             'created_at' => $courier->created_at,
+            // Chemin retour : noms des communes, dans l'ordre du trajet
+            'return_zones' => $courier->returnZones()->pluck('name')->values(),
             'days' => $days,
             'figures' => $figures ?? [
                 'delivered' => 0, 'pickups' => 0, 'failed' => 0, 'returned' => 0, 'success_rate' => null, 'delivery_minutes' => null,

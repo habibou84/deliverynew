@@ -77,7 +77,7 @@
               <span v-if="c.setup?.alerts" class="ml-1 rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-700" :title="'Points à corriger au bilan de santé'">{{ c.setup.alerts }} alerte(s)</span>
             </td>
             <td class="p-2">
-              <span v-if="c.plan">{{ c.plan.name }}</span><span v-else class="text-slate-600">Sans formule</span>
+              <span v-if="c.billing_mode === 'delivery'">À la course livrée <span class="text-slate-600">· solde {{ c.pro_credits }}</span></span><span v-else-if="c.plan">{{ c.plan.name }}</span><span v-else class="text-slate-600">{{ c.must_choose_plan ? 'Formule à choisir' : 'Illimité' }}</span>
               <span v-if="c.on_trial" class="ml-1 rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-800">essai → {{ date(c.trial_ends_at) }}</span>
             </td>
             <td class="p-2">
@@ -117,7 +117,7 @@
         <div>
           <label class="label" for="c-plan">Formule</label>
           <select id="c-plan" v-model="form.plan_id" class="input">
-            <option :value="null">Sans formule (aucune limite)</option>
+            <option :value="null">Illimité (aucune limite, aucune facture)</option>
             <option v-for="p in plans" :key="p.id" :value="p.id">{{ p.name }} · {{ money(p.price_monthly) }} / mois</option>
           </select>
           <p v-if="form.plan_id && trialDays" class="text-xs text-slate-600 mt-1">Essai gratuit de {{ trialDays }} jours, puis facturation mensuelle.</p>

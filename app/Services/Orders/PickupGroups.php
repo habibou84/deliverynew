@@ -13,6 +13,7 @@ use App\Models\Order;
 use App\Models\OrderAssignment;
 use App\Models\PremiumLevel;
 use App\Models\User;
+use App\Services\Assignment\ReturnTrips;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -123,6 +124,8 @@ class PickupGroups
         $sibling = OrderAssignment::query()
             ->active()
             ->where('type', AssignmentType::Pickup->value)
+            // Pas un ramassage du chemin retour : ce livreur ne prend que les colis qu'il livre en rentrant
+            ->where(fn (Builder $q) => $q->whereNull('source')->orWhere('source', '!=', ReturnTrips::SOURCE))
             ->whereHas('order', fn (Builder $q) => $this->sameStop($q, $order)
                 ->whereIn('status', [OrderStatus::PickupAssigned->value, OrderStatus::PickupInProgress->value]))
             ->with('courier.user')

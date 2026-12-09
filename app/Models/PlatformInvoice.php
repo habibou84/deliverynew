@@ -37,7 +37,10 @@ class PlatformInvoice extends Model
 
     public const AI_POINTS = 'ai_points';
 
-    public const PURCHASES = [self::COURIER, self::ORDERS, self::AI_POINTS];
+    // Pack de courses Pro (facturation à la course livrée), actions Jibiat IA comprises
+    public const PRO_PACK = 'pro_pack';
+
+    public const PURCHASES = [self::COURIER, self::ORDERS, self::AI_POINTS, self::PRO_PACK];
 
     // Petite facture reportée sur la suivante (rien à payer à part)
     public const CARRIED = 'carried';

@@ -22,7 +22,7 @@ class UpdateCompanyRequest extends FormRequest
         }
 
         // Statut, adresse (slug), formule et essai : gérés par le super administrateur
-        if ($this->hasAny(['status', 'slug', 'plan_id', 'trial_ends_at'])) {
+        if ($this->hasAny(['status', 'slug', 'plan_id', 'must_choose_plan', 'trial_ends_at'])) {
             return $this->user()->can('changeStatus', $company);
         }
 
@@ -83,6 +83,11 @@ class UpdateCompanyRequest extends FormRequest
             'auto_delivery' => ['sometimes', 'in:off,trial,on'],
             'auto_delivery_max_cod' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'same_courier_delivery' => ['sometimes', 'boolean'],
+            // Chemin retour : colis récupérés en fin de tournée et livrés en rentrant
+            'return_trips' => ['sometimes', 'in:off,trial,on'],
+            'return_trips_remaining' => ['sometimes', 'integer', 'min:0', 'max:10'],
+            'return_trips_min_parcels' => ['sometimes', 'integer', 'min:1', 'max:20'],
+            'return_trips_max_parcels' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:100'],
             'cutoff_by_day' => ['sometimes', 'nullable', 'array'],
             'cutoff_by_day.*' => ['nullable', 'date_format:H:i'],
             // Conseil d'ouverture ou de fermeture de la journée
@@ -98,12 +103,21 @@ class UpdateCompanyRequest extends FormRequest
             'reschedule_evening_time' => ['sometimes', 'date_format:H:i'],
             'reschedule_channel' => ['sometimes', Rule::in(Reschedules::CHANNELS)],
             'reschedule_no_answer' => ['sometimes', Rule::in(Reschedules::NO_ANSWER)],
+            // Confirmation du client le matin : heure du message (l'interrupteur est dans WhatsApp › Messages automatiques)
+            'payment_ask_time' => ['sometimes', 'date_format:H:i', 'before:19:00'],
+            // Paiement Wave à la porte : lien marchand Wave de l'agence
+            'wave_door_link' => ['sometimes', 'nullable', 'string', 'max:500', 'starts_with:https://'],
+            // Paiement à la porte par Orange Money : numéro qui reçoit, frais ajoutés au montant demandé (en %)
+            'orange_door_number' => ['sometimes', 'nullable', 'string', 'max:20', 'regex:/^\+?[\d ]{8,20}$/'],
+            'orange_door_fee_percent' => ['sometimes', 'numeric', 'min:0', 'max:5'],
             'courier_available_alert' => ['sometimes', 'boolean'],
             'directory_listed' => ['sometimes', 'boolean'],
             'directory_pitch' => ['sometimes', 'nullable', 'string', 'max:240'],
             'status' => ['sometimes', 'required', new Enum(CompanyStatus::class)],
             // Vide = sans formule (aucune limite)
             'plan_id' => ['sometimes', 'nullable', 'integer', 'exists:plans,id'],
+            // Sans formule : l'entreprise choisit la sienne (sinon illimité)
+            'must_choose_plan' => ['sometimes', 'boolean'],
             'trial_ends_at' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
         ];
     }
@@ -112,6 +126,8 @@ class UpdateCompanyRequest extends FormRequest
     {
         return [
             'name' => 'nom',
+            'orange_door_number' => 'numéro Orange Money',
+            'orange_door_fee_percent' => 'frais Orange Money',
             'phone' => 'téléphone',
             'address' => 'adresse',
             'status' => 'statut',
@@ -124,6 +140,10 @@ class UpdateCompanyRequest extends FormRequest
             'auto_delivery' => 'livraison automatique',
             'auto_delivery_max_cod' => 'plafond du montant à encaisser',
             'same_courier_delivery' => 'même livreur du ramassage à la livraison',
+            'return_trips' => 'chemin retour',
+            'return_trips_remaining' => 'livraisons restantes qui lancent le retour',
+            'return_trips_min_parcels' => 'colis au minimum pour le retour',
+            'return_trips_max_parcels' => 'colis retour au maximum par livreur',
             'cutoff_by_day' => 'heure limite par jour',
             'day_advice.min_couriers' => 'nombre de livreurs libres',
             'day_advice.seen_minutes' => 'dernier signe de vie',

@@ -3,6 +3,27 @@
     <h1 class="text-xl font-bold">Mon abonnement</h1>
 
     <template v-if="summary">
+      <!-- Formule à choisir par l'entreprise -->
+      <div v-if="summary.plan_offers" class="card space-y-3 p-4 text-sm ring-2 ring-red-300">
+        <div>
+          <h2 class="font-semibold">Choisissez votre formule</h2>
+          <p class="text-slate-600">La création de courses est suspendue tant qu'aucune formule n'est choisie. La formule commence aujourd'hui : le reste de la période en cours est à payer tout de suite.</p>
+        </div>
+        <p v-if="!summary.plan_offers.length" class="text-slate-600">Aucune formule n'est proposée pour le moment : contactez-nous.</p>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div v-for="o in summary.plan_offers" :key="o.id" class="flex flex-col gap-1 rounded-lg border p-3">
+            <p class="font-semibold">{{ o.name }}</p>
+            <p class="text-base font-bold">{{ o.pricing === 'percent' ? `${Number(o.percent_rate)} % des frais de livraison` : `${money(o.price_monthly)} / mois` }}</p>
+            <p v-if="o.description" class="text-slate-600">{{ o.description }}</p>
+            <p class="flex-1 text-xs text-slate-600">
+              <template v-if="o.pricing !== 'percent'">{{ o.included_orders !== null ? `${o.included_orders} courses incluses par mois` : 'Courses illimitées' }}</template>
+              <template v-if="o.max_couriers"> · {{ o.max_couriers }} livreur{{ o.max_couriers > 1 ? 's' : '' }}</template>
+            </p>
+            <button class="btn-primary !py-1" :disabled="choosing" @click="choosePlan(o)">Choisir cette formule</button>
+          </div>
+        </div>
+      </div>
+
       <!-- À payer -->
       <div v-if="summary.billing.amount_due" :class="['card p-4 space-y-2', summary.billing.state === 'ok' ? '' : 'ring-2', ringClass]">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -17,12 +38,81 @@
         </div>
       </div>
 
-      <div class="card p-4">
+      <!-- À la course livrée : gratuit sans limite, Pro payé d'avance en packs de courses -->
+      <template v-if="perDelivery">
+        <div class="card space-y-3 p-4 text-sm">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="text-base font-semibold">Gratuit, sans limite</h2>
+              <p class="text-slate-600">Courses, livreurs, caisse, reversements, étiquettes et suivi : rien à payer, jamais de blocage.</p>
+            </div>
+            <span class="flex-none whitespace-nowrap rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">Toujours actif</span>
+          </div>
+        </div>
+
+        <div :class="['card space-y-4 p-4 text-sm', pro.active ? '' : 'ring-2 ring-amber-300']">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="text-base font-semibold">Pro</h2>
+              <p class="text-slate-600">Automatisation, modules avancés et Jibiat IA. Une course est retirée de votre solde seulement quand elle est livrée : annulée, échouée ou retournée, elle ne coûte rien.</p>
+            </div>
+            <label class="flex flex-none cursor-pointer items-center gap-2 whitespace-nowrap font-medium">
+              <input type="checkbox" class="h-5 w-5 accent-emerald-700" :checked="pro.enabled" :disabled="savingPro" @change="togglePro($event.target.checked)">
+              {{ pro.enabled ? 'Pro allumé' : 'Pro éteint' }}
+            </label>
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-3">
+            <div class="rounded-lg bg-slate-50 p-3">
+              <p class="text-slate-600">Solde</p>
+              <p :class="['text-2xl font-bold', pro.credits <= 0 ? 'text-red-700' : pro.low ? 'text-amber-700' : '']">{{ pro.credits.toLocaleString('fr-FR') }}</p>
+              <p class="text-xs text-slate-600">course{{ Math.abs(pro.credits) > 1 ? 's' : '' }} Pro{{ pro.days_left !== null ? ` · environ ${pro.days_left} jour${pro.days_left > 1 ? 's' : ''}` : '' }}</p>
+            </div>
+            <div class="rounded-lg bg-slate-50 p-3">
+              <p class="text-slate-600">Livrées ce mois-ci</p>
+              <p class="text-2xl font-bold">{{ pro.billed_this_month.toLocaleString('fr-FR') }}</p>
+              <p class="text-xs text-slate-600">comptées dans le solde</p>
+            </div>
+            <div class="rounded-lg bg-slate-50 p-3">
+              <p class="text-slate-600">Actions Jibiat IA</p>
+              <p class="text-2xl font-bold">{{ pro.ai_credits.toLocaleString('fr-FR') }}</p>
+              <p class="text-xs text-slate-600">comprises dans vos packs</p>
+            </div>
+          </div>
+
+          <p v-if="!pro.enabled" class="rounded-lg bg-slate-100 p-3">Le Pro est éteint : rien n'est compté et ses modules sont à l'arrêt. Votre solde est gardé.</p>
+          <p v-else-if="pro.active && pro.credits <= 0" class="rounded-lg bg-amber-50 p-3 text-amber-900">Solde épuisé : le Pro reste en service jusqu'à ce soir. Rechargez pour le garder demain ; les courses comptées d'ici là seront reprises sur votre recharge.</p>
+          <p v-else-if="!pro.active" class="rounded-lg bg-amber-50 p-3 text-amber-900">Solde épuisé : le Pro est à l'arrêt. Vos courses continuent normalement. Rechargez pour le remettre en service.</p>
+          <p v-else-if="pro.low" class="rounded-lg bg-amber-50 p-3 text-amber-900">Solde bas : pensez à recharger.</p>
+
+          <div>
+            <h3 class="mb-2 font-semibold">Recharger</h3>
+            <div class="grid gap-2 sm:grid-cols-3">
+              <div v-for="p in summary.prepaid.purchases" :key="p.quantity" class="flex flex-col gap-1 rounded-lg border p-3">
+                <p class="font-medium">{{ p.quantity.toLocaleString('fr-FR') }} courses</p>
+                <p class="text-lg font-bold">{{ money(p.total) }}</p>
+                <p class="flex-1 text-xs text-slate-600">{{ money(p.unit_price) }} par course livrée · {{ p.quantity.toLocaleString('fr-FR') }} actions Jibiat IA comprises</p>
+                <button class="btn-primary !py-1" :disabled="buying" @click="buy(p)">Acheter et payer</button>
+              </div>
+            </div>
+            <p class="mt-2 text-xs text-slate-600">Sans date limite. Le pack est ajouté à votre solde dès que le paiement est confirmé.</p>
+          </div>
+
+          <div>
+            <h3 class="mb-1 font-semibold">Compris dans le Pro</h3>
+            <ul class="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+              <li v-for="f in summary.features" :key="f.key" :class="f.included ? '' : 'text-slate-600'">{{ f.included ? '✓' : '○' }} {{ f.label }}</li>
+            </ul>
+          </div>
+        </div>
+      </template>
+
+      <div v-else class="card p-4">
         <SubscriptionSummary :summary="summary" />
       </div>
 
       <!-- Tout prépayé : courses de la période, achats payés tout de suite -->
-      <div v-if="summary.plan && summary.prepaid" class="card p-4 space-y-3 text-sm">
+      <div v-if="!perDelivery && summary.plan && summary.prepaid" class="card p-4 space-y-3 text-sm">
         <div>
           <h2 class="font-semibold">💳 Tout est payé d'avance</h2>
           <p class="text-slate-600">
@@ -47,10 +137,10 @@
       </div>
 
       <!-- Jibiat IA : comprise dans la formule -->
-      <AiInPlan id="jibiat-ia" />
+      <AiInPlan v-if="!perDelivery" id="jibiat-ia" />
 
       <!-- Applications à votre nom : incluses, en option ou non disponibles -->
-      <div v-if="summary.plan && summary.apps?.length" class="card p-4 space-y-3 text-sm">
+      <div v-if="!perDelivery && summary.plan && summary.apps?.length" class="card p-4 space-y-3 text-sm">
         <div>
           <h2 class="font-semibold">📱 Applications à votre nom</h2>
           <p class="text-slate-600">Vos e-commerçants et vos livreurs installent une application à votre nom, avec votre logo et vos couleurs.</p>
@@ -89,7 +179,7 @@
       </div>
 
       <!-- Comparaison des formules sur les 30 derniers jours -->
-      <div v-if="summary.comparison?.length > 1" class="card p-4 space-y-2 text-sm">
+      <div v-if="!perDelivery && summary.comparison?.length > 1" class="card p-4 space-y-2 text-sm">
         <h2 class="font-semibold">Combien vous auriez payé avec chaque formule</h2>
         <p class="text-slate-600">Calcul sur vos courses prises en charge des 30 derniers jours.</p>
         <ul class="divide-y">
@@ -105,7 +195,7 @@
       </div>
 
       <!-- Rythme de facturation : au mois ou à la semaine -->
-      <div v-if="summary.plan" class="card p-4 space-y-3 text-sm">
+      <div v-if="!perDelivery && summary.plan" class="card p-4 space-y-3 text-sm">
         <h2 class="font-semibold">Rythme de facturation</h2>
         <div class="grid gap-2 sm:grid-cols-2">
           <label v-for="c in CYCLES" :key="c.value" :class="['flex cursor-pointer gap-2 rounded-lg border p-3', chosenCycle === c.value ? 'border-emerald-600 bg-emerald-50' : 'border-slate-200']">
@@ -192,18 +282,19 @@
       </div>
     </Modal>
 
-    <p class="text-sm text-slate-600">
+    <p v-if="!perDelivery" class="text-sm text-slate-600">
       Pour changer de formule ou activer un module, contactez-nous.
     </p>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import http, { apiErrorMessage } from '../../bootstrap/axios'
 import InvoiceStatus from '../../components/InvoiceStatus.vue'
 import Modal from '../../components/Modal.vue'
+import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toasts'
 import AiInPlan from '../../components/AiInPlan.vue'
 import SubscriptionSummary from '../../components/SubscriptionSummary.vue'
@@ -211,6 +302,28 @@ import { date, money } from '../../utils/format'
 import { confirmDialog } from '../../composables/useDialog'
 
 const summary = ref(null)
+// Facturation à la course livrée : solde de courses Pro, interrupteur, packs
+const perDelivery = computed(() => summary.value?.billing_mode === 'delivery')
+const pro = computed(() => summary.value?.pro ?? {})
+const savingPro = ref(false)
+
+async function togglePro(enabled) {
+  if (!enabled && !await confirmDialog('Éteindre le Pro ? Plus aucune course ne sera comptée, et l\'automatisation, les modules avancés et Jibiat IA s\'arrêtent. Votre solde est gardé.')) {
+    return load()
+  }
+  savingPro.value = true
+  try {
+    const { data } = await http.put('/subscription/pro', { enabled })
+    summary.value = { ...summary.value, ...data.data }
+    await useAuthStore().fetchUser().catch(() => {})
+    toasts.success(enabled ? 'Pro allumé.' : 'Pro éteint.')
+  } catch (e) {
+    toasts.error(apiErrorMessage(e))
+    await load()
+  } finally {
+    savingPro.value = false
+  }
+}
 
 const ringClass = computed(() => ({
   due: 'ring-amber-300', warning: 'ring-amber-500', restricted: 'ring-red-500',
@@ -306,7 +419,7 @@ async function stopApps(a, question) {
 onMounted(load)
 
 // Achats payés tout de suite : la facture est créée, puis le paiement Wave s'ouvre
-const PURCHASE_ICONS = { courier: '🛵', orders: '📦', ai_points: '✨' }
+const PURCHASE_ICONS = { courier: '🛵', orders: '📦', ai_points: '✨', pro_pack: '🚀' }
 const buying = ref(false)
 const quotaPercent = computed(() => {
   const q = summary.value?.prepaid?.quota
@@ -318,7 +431,7 @@ async function buy(p) {
   if (!await confirmDialog(p.total ? `${p.label} : ${money(p.total)}, à payer maintenant. Continuer ?` : `${p.label} ? ${p.detail}.`)) return
   buying.value = true
   try {
-    const invoice = (await http.post('/subscription/purchases', { kind: p.kind })).data.data
+    const invoice = (await http.post('/subscription/purchases', { kind: p.kind, quantity: p.quantity })).data.data
     await load()
     if (invoice.status === 'open' && summary.value.wave) {
       openWave(invoice)
@@ -329,6 +442,27 @@ async function buy(p) {
     toasts.error(apiErrorMessage(e))
   } finally {
     buying.value = false
+  }
+}
+
+// Entreprise sans formule : elle choisit la sienne, puis paie le reste de la période en cours
+const choosing = ref(false)
+async function choosePlan(offer) {
+  if (!await confirmDialog(`Choisir la formule ${offer.name} ? Elle commence aujourd'hui. Pour en changer ensuite, il faudra nous contacter.`)) return
+  choosing.value = true
+  try {
+    const invoice = (await http.post('/subscription/plan', { plan_id: offer.id })).data.data.invoice
+    // Le bandeau « choisissez votre formule » disparaît
+    await Promise.all([load(), useAuthStore().fetchUser().catch(() => {})])
+    if (invoice?.status === 'open' && summary.value.wave) {
+      openWave(invoice)
+    } else {
+      toasts.success(invoice ? `Formule ${offer.name} choisie : facture ${invoice.number} à payer.` : `Formule ${offer.name} choisie.`)
+    }
+  } catch (e) {
+    toasts.error(apiErrorMessage(e))
+  } finally {
+    choosing.value = false
   }
 }
 
@@ -363,13 +497,49 @@ async function startWave() {
   }
 }
 
+// Paiement validé (seul, par la notification de Wave Business, ou par le validateur) : l'écran se met à jour sans
+// rechargement. Tant qu'un paiement est annoncé, son état est relu toutes les 4 secondes, et tout de suite au
+// retour de l'application Wave.
+let waveTimer = null
+let waveChecking = false
+const waveWatched = () => [...(summary.value?.wave_pending ?? []).map((p) => p.id), ...(wave.open && wave.payment ? [wave.payment.id] : [])]
+
+async function checkWave() {
+  const watched = waveWatched()
+  if (!watched.length || waveChecking || document.hidden) return
+  waveChecking = true
+  try {
+    const states = (await http.get('/subscription/wave-payments')).data.data
+    const decided = states.filter((s) => watched.includes(s.id) && s.status !== 'pending')
+    if (!decided.length) return
+    const received = decided.find((s) => s.status === 'received')
+    if (wave.open && decided.some((s) => s.id === wave.payment?.id)) wave.open = false
+    await Promise.all([load(), useAuthStore().fetchUser().catch(() => {})])
+    if (received) toasts.success('Paiement reçu : votre facture est payée. Merci !')
+    else toasts.error('Votre paiement Wave n\'a pas été retrouvé. Vérifiez dans Wave, puis réessayez ou contactez-nous.')
+  } catch {
+    // Réseau coupé un instant : nouvel essai au prochain tour
+  } finally {
+    waveChecking = false
+  }
+}
+
+onMounted(() => {
+  waveTimer = setInterval(checkWave, 4000)
+  document.addEventListener('visibilitychange', checkWave)
+})
+onUnmounted(() => {
+  clearInterval(waveTimer)
+  document.removeEventListener('visibilitychange', checkWave)
+})
+
 async function claimWave() {
   wave.busy = true
   wave.error = ''
   try {
     await http.post(`/subscription/wave-payments/${wave.payment.id}/paid`)
     wave.open = false
-    toasts.success(`Merci ! Nous vérifions votre paiement de ${money(wave.payment.amount)}. Il sera enregistré sur la facture dès qu'il est confirmé.`)
+    toasts.success(`Merci ! Nous vérifions votre paiement de ${money(wave.payment.amount)}. Cette page se met à jour dès qu'il est confirmé.`)
     await load()
   } catch (e) {
     wave.error = apiErrorMessage(e)

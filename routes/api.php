@@ -49,6 +49,7 @@ use App\Http\Controllers\Api\V1\CourierRingController;
 use App\Http\Controllers\Api\V1\CourierSpaceController;
 use App\Http\Controllers\Api\V1\CustomDomainController;
 use App\Http\Controllers\Api\V1\DeliveryDayController;
+use App\Http\Controllers\Api\V1\DoorPaymentController;
 use App\Http\Controllers\Api\V1\FieldReportController;
 use App\Http\Controllers\Api\V1\FinanceController;
 use App\Http\Controllers\Api\V1\HubController;
@@ -127,6 +128,7 @@ use App\Http\Controllers\Api\V1\ZonePriceController;
 use App\Http\Controllers\BrandingController;
 use App\Http\Controllers\CourierAppController;
 use App\Http\Controllers\Webhooks\PayDunyaWebhookController;
+use App\Http\Controllers\Webhooks\WaveNotificationController;
 use App\Http\Controllers\Webhooks\WhatsAppBridgeWebhookController;
 use App\Http\Controllers\Webhooks\WhatsAppWebhookController;
 use App\Http\Middleware\VerifyPartnerSignature;
@@ -140,6 +142,8 @@ Route::prefix('webhooks')->name('webhooks.')->group(function () {
     Route::post('whatsapp-bridge', WhatsAppBridgeWebhookController::class)->name('whatsapp-bridge');
     // PayDunya : paiements des e-commerçants (outil live)
     Route::post('paydunya', PayDunyaWebhookController::class)->middleware('throttle:120,1')->name('paydunya');
+    // Téléphone du compte marchand Wave (application Passerelle Wave) : notifications « Paiement réussi », avec son jeton
+    Route::post('wave-notifications', WaveNotificationController::class)->middleware('throttle:60,1')->name('wave-notifications');
 });
 
 // Reprise depuis l'ancienne application (Laravel 5.8) : paquets envoyés par son bouton, avec la clé de reprise
@@ -331,6 +335,8 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::post('companies/{company}/support-session', 'supportSession')->middleware([$support, 'throttle:10,1'])->name('companies.support');
             Route::delete('companies/{company}/support-sessions/{session}', 'closeSupportSession')->middleware($support)->name('companies.support.close');
             Route::put('companies/{company}/billing-cycle', 'billingCycle')->middleware($accounting)->name('companies.billing-cycle');
+            Route::put('companies/{company}/billing-mode', 'billingMode')->middleware($accounting)->name('companies.billing-mode');
+            Route::post('companies/{company}/pro-credits', 'grantPro')->middleware($accounting)->name('companies.pro-credits');
             Route::put('companies/{company}/whatsapp-qr', 'whatsappQr')->middleware($support)->name('companies.whatsapp-qr');
         });
         Route::get('console/dashboard', [ConsoleDashboardController::class, 'show'])->middleware($team)->name('console.dashboard');
@@ -442,6 +448,9 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::delete('wave/qr', 'removeQr')->middleware($owner)->name('wave.qr.remove');
             Route::put('wave/mail', 'updateMail')->middleware($owner)->name('wave.mail');
             Route::post('wave/test-alert', 'testAlert')->middleware([$owner, 'throttle:5,1'])->name('wave.test-alert');
+            Route::post('wave/gateway', 'linkGateway')->middleware([$owner, 'throttle:10,1'])->name('wave.gateway.link');
+            Route::delete('wave/gateway', 'unlinkGateway')->middleware($owner)->name('wave.gateway.unlink');
+            Route::get('wave/notifications', 'notifications')->middleware($accounting)->name('wave.notifications');
             Route::get('wave/payments', 'pending')->middleware($accounting)->name('wave.pending');
             Route::post('wave/payments/{payment}/decide', 'decide')->middleware($accounting)->name('wave.decide');
         });
@@ -550,10 +559,13 @@ Route::prefix('v1')->name('v1.')->group(function () {
         Route::post('subscription/apps/{platform}', [SubscriptionController::class, 'requestApps'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.apps.request');
         Route::delete('subscription/apps/{platform}', [SubscriptionController::class, 'stopApps'])->middleware('can:settings.manage')->name('subscription.apps.stop');
         Route::get('subscription/invoices/{invoice}', [SubscriptionController::class, 'invoice'])->middleware('can:settings.manage')->name('subscription.invoice');
+        Route::post('subscription/plan', [SubscriptionController::class, 'choosePlan'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.plan');
         Route::post('subscription/purchases', [SubscriptionController::class, 'purchase'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.purchase');
         Route::delete('subscription/purchases/{invoice}', [SubscriptionController::class, 'cancelPurchase'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.purchase.cancel');
+        Route::put('subscription/pro', [SubscriptionController::class, 'updatePro'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.pro');
         Route::put('subscription/billing-cycle', [SubscriptionController::class, 'updateCycle'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.cycle');
         Route::post('subscription/invoices/{invoice}/wave', [SubscriptionController::class, 'waveStart'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.wave');
+        Route::get('subscription/wave-payments', [SubscriptionController::class, 'wavePayments'])->middleware('can:settings.manage')->name('subscription.wave.index');
         Route::post('subscription/wave-payments/{payment}/paid', [SubscriptionController::class, 'waveClaim'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.wave.paid');
 
         Route::get('roles', [RoleController::class, 'index'])->name('roles.index');
@@ -817,6 +829,12 @@ Route::prefix('v1')->name('v1.')->group(function () {
         Route::post('orders/picked-late/decide', [PickedLateController::class, 'decide'])->name('orders.picked-late.decide');
         Route::post('orders/{order}/lost', [OrderActionController::class, 'declareLost'])->name('orders.lost');
         Route::post('orders/{order}/notes', [OrderActionController::class, 'note'])->name('orders.notes');
+        Route::post('orders/{order}/calls', [OrderActionController::class, 'calls'])->name('orders.calls');
+        // Paiement Wave à la porte : demandé par le livreur, confirmé par le téléphone de l'agence
+        Route::post('orders/{order}/door-payment', [DoorPaymentController::class, 'start'])->middleware('throttle:30,1')->name('orders.door-payment.start');
+        Route::get('orders/{order}/door-payment', [DoorPaymentController::class, 'show'])->name('orders.door-payment.show');
+        Route::post('door-payments/gateway', [DoorPaymentController::class, 'linkGateway'])->middleware('throttle:10,1')->name('door-payments.gateway.link');
+        Route::delete('door-payments/gateway', [DoorPaymentController::class, 'unlinkGateway'])->name('door-payments.gateway.unlink');
         Route::post('orders/{order}/rating', [OrderActionController::class, 'rate'])->name('orders.rating');
         Route::post('orders/{order}/verify-delivery-code', [OrderActionController::class, 'verifyDeliveryCode'])->name('orders.verify-delivery-code');
         Route::post('orders/{order}/return-request', [OrderActionController::class, 'requestReturn'])->name('orders.return-request');
@@ -918,6 +936,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
             // Statistiques avancées : selon la formule de l'entreprise
             Route::get('zones', 'zones')->middleware('feature:advanced_stats')->name('zones');
             Route::get('finances', 'finances')->middleware('feature:advanced_stats')->name('finances');
+            Route::get('watch', 'watch')->middleware('feature:courier_watch')->name('watch');
         });
 
         // Caisse et finances (droits vérifiés dans le contrôleur : finance.view / finance.manage)

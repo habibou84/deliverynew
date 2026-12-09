@@ -67,9 +67,11 @@ class OrderService
 
         // Facture de la plateforme impayée au-delà du délai : plus de nouvelles courses
         if ($merchant->company && app(Billing::class)->isRestricted($merchant->company)) {
-            throw new BusinessRuleException($actor->merchant_id
-                ? 'La création de courses est momentanément suspendue. Contactez votre entreprise de livraison.'
-                : 'Création de courses suspendue : une facture de votre abonnement est impayée. Voir « Mon abonnement ».');
+            throw new BusinessRuleException(match (true) {
+                (bool) $actor->merchant_id => 'La création de courses est momentanément suspendue. Contactez votre entreprise de livraison.',
+                $merchant->company->awaitsPlan() => 'Création de courses suspendue : choisissez votre formule dans « Mon abonnement ».',
+                default => 'Création de courses suspendue : une facture de votre abonnement est impayée. Voir « Mon abonnement ».',
+            });
         }
         // Courses de la période payée d'avance épuisées (formule + packs)
         if ($merchant->company && ($quota = app(Billing::class)->orderQuota($merchant->company)) !== null && $quota['left'] <= 0) {

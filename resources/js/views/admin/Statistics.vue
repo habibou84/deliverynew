@@ -58,11 +58,20 @@
     <!-- Onglet hors formule : on montre ce qu'il apporte -->
     <section v-if="current?.locked" class="card p-6 text-center space-y-3">
       <p class="text-4xl">🔒</p>
-      <h2 class="text-lg font-semibold">Statistiques avancées</h2>
-      <p class="mx-auto max-w-md text-slate-600">
-        Statistiques par commune (réussite, délais, frais moyen), finances de l'entreprise (revenus, dépenses, marge, argent en circulation)
-        et export des tableaux vers Excel. Ce module n'est pas inclus dans votre formule actuelle.
-      </p>
+      <template v-if="tab === 'watch'">
+        <h2 class="text-lg font-semibold">Surveillance des livreurs</h2>
+        <p class="mx-auto max-w-md text-slate-600">
+          Pour chaque livreur : les clients dits injoignables sans aucun appel, les paiements mobile money reçus sur son téléphone, les écarts de caisse
+          et les avis des clients, avec les signaux à traiter en premier. Ce module fait partie du Pro.
+        </p>
+      </template>
+      <template v-else>
+        <h2 class="text-lg font-semibold">Statistiques avancées</h2>
+        <p class="mx-auto max-w-md text-slate-600">
+          Statistiques par commune (réussite, délais, frais moyen), finances de l'entreprise (revenus, dépenses, marge, argent en circulation)
+          et export des tableaux vers Excel. Ce module n'est pas inclus dans votre formule actuelle.
+        </p>
+      </template>
       <RouterLink v-if="auth.can('settings.manage')" to="/admin/abonnement" class="btn-primary inline-block">Voir mon abonnement</RouterLink>
     </section>
 
@@ -185,6 +194,7 @@
             <tr v-for="r in sortedCouriers" :key="r.id" :class="r.active ? '' : 'text-slate-600'">
               <td class="p-2 font-medium">{{ r.name }}<span v-if="!r.active" class="ml-1 text-xs">(inactif)</span></td>
               <td class="p-2 text-right font-semibold">{{ r.delivered }}</td>
+              <td v-if="hasReturnTrips" class="p-2 text-right">{{ r.return_delivered || '—' }}</td>
               <td class="p-2 text-right">{{ r.pickups }}</td>
               <td class="p-2 text-right">{{ r.failed }}</td>
               <td class="p-2 text-right">
@@ -219,6 +229,7 @@
     <ZonesTab v-if="tab === 'zones' && data.zones" :data="data.zones" :with-amounts="withAmounts" :exportable="advanced" />
     <FinancesTab v-if="tab === 'finances' && data.finances" :data="data.finances" />
     <FailuresTab v-if="tab === 'failures' && data.failures" :data="data.failures" :exportable="advanced" />
+    <WatchTab v-if="tab === 'watch' && data.watch" :data="data.watch" :exportable="advanced" />
     <LiveTab v-if="tab === 'live' && data.live" :data="data.live" :exportable="advanced" />
   </div>
 </template>
@@ -235,6 +246,7 @@ import FailuresTab from '../../components/stats/FailuresTab.vue'
 import FinancesTab from '../../components/stats/FinancesTab.vue'
 import Highlights from '../../components/stats/Highlights.vue'
 import LiveTab from '../../components/stats/LiveTab.vue'
+import WatchTab from '../../components/stats/WatchTab.vue'
 import KpiTile from '../../components/stats/KpiTile.vue'
 import LineChart from '../../components/stats/LineChart.vue'
 import MerchantsTab from '../../components/stats/MerchantsTab.vue'
@@ -290,10 +302,12 @@ const tabs = computed(() => [
   // Statistiques avancées (selon la formule) : onglets visibles mais verrouillés sans le module
   { key: 'zones', label: 'Zones', locked: !advanced.value },
   ...(auth.can('finance.view') ? [{ key: 'finances', label: 'Argent', locked: !advanced.value }] : []),
+  // Surveillance des livreurs (module du Pro) : visible mais verrouillé sans le module
+  ...(auth.can('orders.dispatch') && auth.can('finance.view') ? [{ key: 'watch', label: 'Surveillance', locked: !auth.hasFeature('courier_watch') }] : []),
   { key: 'live', label: 'Live' },
 ])
 const current = computed(() => tabs.value.find((t) => t.key === tab.value))
-const ENDPOINTS = Object.fromEntries(['overview', 'deliveries', 'failures', 'couriers', 'merchants', 'zones', 'finances', 'live'].map((k) => [k, `/stats/${k}`]))
+const ENDPOINTS = Object.fromEntries(['overview', 'deliveries', 'failures', 'couriers', 'merchants', 'zones', 'finances', 'live', 'watch'].map((k) => [k, `/stats/${k}`]))
 
 const preset = ref(PRESETS[route.query.periode] ? route.query.periode : 'month')
 const [initialFrom, initialTo] = PRESETS[preset.value].range()
@@ -348,6 +362,8 @@ const showTable = ref(false)
 const ov = computed(() => data.overview)
 const dl = computed(() => data.deliveries)
 const cr = computed(() => data.couriers)
+// Colonne « Dont chemin retour » : seulement quand des colis ont été livrés ainsi sur la période
+const hasReturnTrips = computed(() => (cr.value?.totals?.return_delivered ?? 0) > 0)
 const withAmounts = computed(() => auth.can('finance.view'))
 
 async function load() {
@@ -419,6 +435,7 @@ const outcomes = [
 const courierColumns = computed(() => [
   { key: 'name', label: 'Livreur' },
   { key: 'delivered', label: 'Livrées', align: 'right' },
+  ...(hasReturnTrips.value ? [{ key: 'return_delivered', label: 'Dont chemin retour', align: 'right' }] : []),
   { key: 'pickups', label: 'Ramassages', align: 'right' },
   { key: 'failed', label: 'Échecs', align: 'right' },
   { key: 'success_rate', label: 'Réussite', align: 'right' },

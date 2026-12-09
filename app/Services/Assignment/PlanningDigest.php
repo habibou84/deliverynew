@@ -2,7 +2,9 @@
 
 namespace App\Services\Assignment;
 
+use App\Enums\PlatformFeature;
 use App\Models\Company;
+use App\Models\Courier;
 use App\Models\CourierRule;
 use App\Models\User;
 use App\Notifications\PlanningDigestNotice;
@@ -23,7 +25,8 @@ class PlanningDigest
         $sent = 0;
 
         Company::query()->where('status', 'active')
-            ->whereHas('courierRules', fn ($q) => $q->where('is_active', true))
+            ->where(fn ($q) => $q->whereHas('courierRules', fn ($r) => $r->where('is_active', true))
+                ->orWhere('return_trips', Company::AUTO_ON))
             ->each(function (Company $company) use (&$sent) {
                 $now = CarbonImmutable::now($company->timezone ?: config('app.timezone'));
                 $today = $now->toDateString();
@@ -60,6 +63,18 @@ class PlanningDigest
                 } elseif ($rule->backup && $this->planning->available($rule->backup, $absent)) {
                     $byCourier[$rule->backup_courier_id]['user'] = $rule->backup->user;
                     $byCourier[$rule->backup_courier_id]['lines'][] = "{$word} (remplace {$rule->courier?->user?->name}) : {$where}";
+                }
+            }
+        }
+
+        // Chemin retour actif : rappel de ses communes retour, dans l'ordre du trajet
+        $company = Company::query()->find($companyId);
+        if ($company?->return_trips === Company::AUTO_ON && ! $company->automationPaused() && $company->hasFeature(PlatformFeature::Automation)) {
+            foreach (Courier::forCompany($companyId)->whereNotNull('return_zone_ids')->with('user')->get() as $courier) {
+                $path = $courier->returnZones()->pluck('name');
+                if ($path->isNotEmpty() && $this->planning->available($courier, $absent)) {
+                    $byCourier[$courier->id]['user'] = $courier->user;
+                    $byCourier[$courier->id]['lines'][] = 'Chemin retour : '.$path->join(' → ').' (colis à récupérer en fin de tournée et à livrer en rentrant)';
                 }
             }
         }

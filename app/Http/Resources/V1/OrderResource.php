@@ -4,13 +4,17 @@ namespace App\Http\Resources\V1;
 
 use App\Enums\OrderEventType;
 use App\Enums\OrderStatus;
+use App\Models\DoorPayment;
 use App\Models\Order;
+use App\Services\Couriers\CallProofs;
 use App\Services\Couriers\CourierRatings;
 use App\Services\Couriers\ParcelRelays;
 use App\Services\Orders\AwaitingCourier;
 use App\Services\Orders\Cancellations;
 use App\Services\Orders\OrderService;
+use App\Services\Orders\PaymentChoices;
 use App\Services\Orders\Reschedules;
+use App\Services\Payments\DoorPayments;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -108,10 +112,30 @@ class OrderResource extends JsonResource
                 'cod_amount' => $this->cod_amount,
                 'collected_amount' => $this->collected_amount,
             ],
+            // Paiement à la porte (Wave ou Orange Money) confirmé tout seul (fiche seulement, pas pour l'e-commerçant)
+            'door_payment' => $this->when($user?->merchant_id === null && ! $request->routeIs('*.index') && in_array($this->status, [OrderStatus::OutForDelivery, OrderStatus::Delivered], true), function () {
+                $payment = app(DoorPayments::class)->latest($this->resource);
+
+                return $payment?->status === DoorPayment::RECEIVED ? ['summary' => app(DoorPayments::class)->summary($payment), 'paid_at' => $payment->paid_at, 'reference' => $payment->reference()] : null;
+            }),
+            // Preuve d'appel : appels du livreur pour cette course (fiche seulement, jamais montrés à l'e-commerçant)
+            'calls' => $this->when($user?->merchant_id === null && ! $request->routeIs('*.index') && app(CallProofs::class)->enabled($user?->company),
+                fn () => app(CallProofs::class)->of($this->resource)),
+            // Réponse du client au message du matin (mobile_money ou cash) ; « usual » : son choix habituel, sans réponse
+            'payment_choice' => $this->when($this->payment_choice !== null || $this->payment_choice_asked_at !== null, fn () => [
+                'choice' => $this->payment_choice,
+                'label' => PaymentChoices::LABELS[$this->payment_choice] ?? null,
+                'asked_at' => $this->payment_choice_asked_at,
+                'answered_at' => $this->payment_choice_at,
+                // Sur la fiche seulement (pas dans les listes)
+                'usual' => $this->payment_choice === null && ! $request->routeIs('*.index') ? app(PaymentChoices::class)->usual($this->resource) : null,
+            ]),
             // Le code de livraison est communiqué au destinataire par le marchand
             // (puis par WhatsApp en phase 3) ; jamais au livreur.
             'delivery_code' => $this->when(! $isCourier, fn () => $this->delivery_code),
 
+            // Mission en cours confiée par le chemin retour (liste des courses de l'agence)
+            'return_trip' => $this->when($user?->merchant_id === null && $this->resource->getAttribute('on_return_trip') !== null, fn () => (bool) $this->resource->getAttribute('on_return_trip')),
             'pickup_courier' => $this->whenLoaded('pickupCourier', fn () => $this->courierSummary($this->pickupCourier)),
             'delivery_courier' => $this->whenLoaded('deliveryCourier', fn () => $this->courierSummary($this->deliveryCourier)),
             'return_courier' => $this->whenLoaded('returnCourier', fn () => $this->courierSummary($this->returnCourier)),

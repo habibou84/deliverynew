@@ -5,6 +5,7 @@ namespace App\Http\Resources\V1;
 use App\Models\Company;
 use App\Models\PremiumLevel;
 use App\Models\WhatsAppAccount;
+use App\Services\Payments\DoorPayments;
 use App\Services\Platform\Billing;
 use App\Services\Premium\PremiumCards;
 use App\Support\Branding;
@@ -63,6 +64,15 @@ class CompanyResource extends JsonResource
             'reschedule_evening_time' => $this->reschedule_evening_time ?? '18:00',
             'reschedule_channel' => $this->reschedule_channel ?? 'app_first',
             'reschedule_no_answer' => $this->reschedule_no_answer ?? 'remind',
+            'wave_door_link' => $this->wave_door_link,
+            'orange_door_number' => $this->orange_door_number,
+            'orange_door_fee_percent' => (float) $this->orange_door_fee_percent,
+            'door_payment_methods' => app(DoorPayments::class)->methods($this->resource),
+            'wave_gateway' => ['linked' => filled($this->wave_gateway_token), 'seen_at' => $this->wave_gateway_seen_at],
+            // Paiement Wave à la porte proposé au livreur (lien renseigné et module compris)
+            'door_payment' => app(DoorPayments::class)->enabled($this->resource),
+            'payment_ask' => (bool) $this->payment_ask,
+            'payment_ask_time' => substr((string) ($this->payment_ask_time ?? '08:00'), 0, 5),
             'courier_available_alert' => (bool) ($this->courier_available_alert ?? true),
             'directory_listed' => (bool) $this->directory_listed,
             // Reprise de l'ancienne application : rubrique « Adresses de l'ancienne application » visible
@@ -74,6 +84,10 @@ class CompanyResource extends JsonResource
             'auto_delivery' => $this->auto_delivery ?? 'off',
             'auto_delivery_max_cod' => $this->auto_delivery_max_cod,
             'same_courier_delivery' => (bool) $this->same_courier_delivery,
+            'return_trips' => $this->return_trips ?? 'off',
+            'return_trips_remaining' => $this->return_trips_remaining ?? 2,
+            'return_trips_min_parcels' => $this->return_trips_min_parcels ?? 2,
+            'return_trips_max_parcels' => $this->return_trips_max_parcels,
             'cutoff_by_day' => (object) ($this->cutoff_by_day ?? []),
             'day_advice' => $this->resource->dayAdvice(),
             'tagline' => $this->tagline,
@@ -87,10 +101,14 @@ class CompanyResource extends JsonResource
             // Programme Premium : ouvert par la console, ou niveaux déjà créés par l'entreprise (à gérer encore)
             'premium_program' => app(PremiumCards::class)->settings()['enabled'] || PremiumLevel::forCompany($this->resource->id)->exists(),
             'plan' => $this->whenLoaded('plan', fn () => $this->plan ? ['id' => $this->plan->id, 'name' => $this->plan->name] : null),
+            // Facturation : abonnement (formule) ou à la course livrée (gratuit + Pro en packs de courses)
+            'billing_mode' => $this->billing_mode ?: 'subscription',
+            // Sans formule : en illimité (false) ou invitée à choisir la sienne (true)
+            'must_choose_plan' => $this->resource->awaitsPlan(),
             'trial_ends_at' => $this->trial_ends_at?->toDateString(),
             // Facture impayée (bandeau du back-office) : seulement pour qui gère l'abonnement
             'billing_state' => $this->when(
-                $this->plan_id !== null && (bool) $request->user()?->can('settings.manage') && ! $request->user()->isSuperAdmin(),
+                ($this->plan_id !== null || $this->resource->awaitsPlan()) && (bool) $request->user()?->can('settings.manage') && ! $request->user()->isSuperAdmin(),
                 fn () => app(Billing::class)->state($this->resource)['state'],
             ),
             // Mode sans carte du numéro WhatsApp de l'agence (bandeau du back-office) : pour qui gère les réglages

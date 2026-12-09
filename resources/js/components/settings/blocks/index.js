@@ -1,6 +1,6 @@
 // Blocs de réglages de l'entreprise : un même bloc s'affiche dans la page Réglages et dans le panneau ⚙️ de la page
 // concernée. Chaque bloc déclare ses champs (chargés et enregistrés ensemble) et son résumé (étiquettes en haut de page).
-import { ACCEPT_MODES, AUTO_MODES, DELIVERY_MODES, EDIT_APPROVAL_MODES, RELAY_MODES, RESCHEDULE_NO_ANSWER, VALIDATION_MODES, relayMode } from '../../../views/admin/settings/options'
+import { ACCEPT_MODES, AUTO_MODES, DELIVERY_MODES, EDIT_APPROVAL_MODES, RELAY_MODES, RESCHEDULE_NO_ANSWER, RETURN_MODES, VALIDATION_MODES, relayMode } from '../../../views/admin/settings/options'
 import AcceptanceBlock from './AcceptanceBlock.vue'
 import AutoDeliveryBlock from './AutoDeliveryBlock.vue'
 import AutoPickupBlock from './AutoPickupBlock.vue'
@@ -12,7 +12,10 @@ import EditApprovalBlock from './EditApprovalBlock.vue'
 import FieldReminderBlock from './FieldReminderBlock.vue'
 import HoldAlertBlock from './HoldAlertBlock.vue'
 import MerchantSignupBlock from './MerchantSignupBlock.vue'
+import DoorPaymentBlock from './DoorPaymentBlock.vue'
+import PaymentAskBlock from './PaymentAskBlock.vue'
 import RescheduleBlock from './RescheduleBlock.vue'
+import ReturnTripBlock from './ReturnTripBlock.vue'
 import UnassignedAlertsBlock from './UnassignedAlertsBlock.vue'
 import ValidationBlock from './ValidationBlock.vue'
 import WeeklyReportBlock from './WeeklyReportBlock.vue'
@@ -35,6 +38,11 @@ export const BLOCKS = {
     fields: ['auto_delivery', 'auto_delivery_max_cod', 'same_courier_delivery'],
     summary: (f) => [['Livraison', short(DELIVERY_MODES, f.auto_delivery)]],
   },
+  returnTrip: {
+    component: ReturnTripBlock,
+    fields: ['return_trips', 'return_trips_remaining', 'return_trips_min_parcels', 'return_trips_max_parcels'],
+    summary: (f) => [['Chemin retour', short(RETURN_MODES, f.return_trips)]],
+  },
   acceptance: {
     component: AcceptanceBlock,
     fields: ['mission_acceptance', 'unreachable_minutes', 'late_pickup_alert_minutes', 'courier_available_alert'],
@@ -44,6 +52,16 @@ export const BLOCKS = {
     component: RescheduleBlock,
     fields: ['reschedule_evening', 'reschedule_evening_time', 'reschedule_channel', 'reschedule_no_answer'],
     summary: (f) => [['Colis non ramassés', f.reschedule_evening ? `message à ${(f.reschedule_evening_time || '').slice(0, 5)}` : 'pas de message'], ['Sans réponse', short(RESCHEDULE_NO_ANSWER, f.reschedule_no_answer)]],
+  },
+  doorPayment: {
+    component: DoorPaymentBlock,
+    fields: ['wave_door_link', 'wave_gateway', 'orange_door_number', 'orange_door_fee_percent'],
+    summary: (f) => [['Paiement à la porte', f.wave_door_link || f.orange_door_number ? `${[f.wave_door_link && 'Wave', f.orange_door_number && 'Orange Money'].filter(Boolean).join(' et ')}, ${f.wave_gateway?.linked ? 'confirmation automatique' : 'sans confirmation automatique'}` : 'non réglé']],
+  },
+  paymentAsk: {
+    component: PaymentAskBlock,
+    fields: ['payment_ask', 'payment_ask_time'],
+    summary: (f) => [['Confirmation du client', f.payment_ask ? `message à ${(f.payment_ask_time || '').slice(0, 5)}` : 'pas de message']],
   },
   unassignedAlerts: {
     component: UnassignedAlertsBlock,

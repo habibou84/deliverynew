@@ -5,6 +5,7 @@ namespace App\Services\Assignment;
 use App\Enums\AssignmentStatus;
 use App\Enums\AssignmentType;
 use App\Enums\OrderStatus;
+use App\Enums\PlatformFeature;
 use App\Enums\Role;
 use App\Models\Company;
 use App\Models\OrderAssignment;
@@ -97,14 +98,18 @@ class MissionWatch
     private function handOver(Company $company, Collection $list, string $name, int $minutes): array
     {
         $actor = User::forCompany($company->id)->where('status', 'active')->role(Role::Admin->value)->first();
-        if ($company->automationPaused() || $actor === null) {
+        if ($company->automationPaused() || $actor === null || ! $company->hasFeature(PlatformFeature::Automation)) {
             return [];
         }
 
         $moved = [];
         foreach ($list as $assignment) {
             // Missions confiées par l'automatisme seulement : ramassages du planning, livraisons automatiques
-            $pickup = $assignment->type === AssignmentType::Pickup && $assignment->source === AutoAssigner::SOURCE_PLANNING && $company->auto_pickup === Company::AUTO_ON;
+            $pickup = $assignment->type === AssignmentType::Pickup && (
+                ($assignment->source === AutoAssigner::SOURCE_PLANNING && $company->auto_pickup === Company::AUTO_ON)
+                // Ramassage du chemin retour : il revient à un autre livreur sur le retour, sinon au planning
+                || ($assignment->source === ReturnTrips::SOURCE && $company->return_trips === Company::AUTO_ON)
+            );
             $delivery = $assignment->type === AssignmentType::Delivery && $assignment->source !== null && $company->auto_delivery === Company::AUTO_ON;
             if (! $pickup && ! $delivery) {
                 continue;

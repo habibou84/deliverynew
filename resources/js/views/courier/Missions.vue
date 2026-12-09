@@ -36,6 +36,15 @@
       <span class="font-bold text-lg">{{ money(Math.abs(wallet.cash_in_hand)) }}</span>
     </RouterLink>
 
+    <!-- Chemin retour : colis à récupérer puis à livrer en rentrant -->
+    <div v-if="returnTrip.total" class="flex items-center gap-3 rounded-2xl bg-teal-50 p-4 ring-1 ring-teal-200">
+      <Icone nom="itineraire" taille="grande" class="text-teal-700" />
+      <span class="flex-1 text-teal-900">
+        <span class="block font-semibold">Chemin retour : {{ returnTrip.total }} colis</span>
+        <span class="block text-sm">{{ returnTrip.text }}</span>
+      </span>
+    </div>
+
     <!-- Mon itinéraire : à part, au-dessus (il a un autre rôle : ce que je fais maintenant, dans l'ordre) -->
     <RouterLink to="/livreur/itineraire" class="tap flex items-center gap-3 rounded-2xl bg-[var(--app-color)] p-4 text-white shadow-md active:opacity-90">
       <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/20"><Icone nom="itineraire" taille="grande" /></span>
@@ -204,6 +213,14 @@ const subTabs = computed(() => (SUB_TABS[tab.value] || []).map(([value, label]) 
 
 // Itinéraire : arrêts dans l'ordre enregistré ; place de chaque mission
 const stops = computed(() => buildStops(missions.value))
+// Chemin retour : missions en cours confiées pour être livrées en rentrant (un colis compte une fois)
+const returnTrip = computed(() => {
+  const mine = missions.value.filter((m) => m.source === 'return' && ['assigned', 'accepted', 'in_progress'].includes(m.status))
+  const pickups = mine.filter((m) => m.type === 'pickup').length
+  const deliveries = mine.filter((m) => m.type === 'delivery').length
+  const parts = [pickups && `${pickups} à récupérer`, deliveries && `${deliveries} à livrer en rentrant`].filter(Boolean)
+  return { total: pickups + deliveries, text: `${parts.join(', ')}. Ne prenez que les colis de votre liste.` }
+})
 const stopOf = computed(() => {
   const map = new Map()
   stops.value.forEach((s, i) => s.missions.forEach((m) => map.set(m.id, i + 1)))

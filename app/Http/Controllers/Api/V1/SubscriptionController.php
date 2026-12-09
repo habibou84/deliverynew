@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Models\PlatformSetting;
 use App\Models\PlatformWavePayment;
@@ -10,12 +11,14 @@ use App\Rules\PhoneNumber as PhoneRule;
 use App\Services\Platform\AppOptions;
 use App\Services\Platform\Billing;
 use App\Services\Platform\BillingSettings;
+use App\Services\Platform\DeliveryBilling;
 use App\Services\Platform\Subscription;
 use App\Services\Platform\WavePayments;
 use App\Services\Platform\WaveSettings;
 use App\Support\PhoneNumber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * « Mon abonnement » : formule, essai, consommation du mois, factures et paiement.
@@ -31,6 +34,11 @@ class SubscriptionController extends Controller
             ...$subscription->summary($company),
             'billing' => $billing->state($company),
             'payment_instructions' => PlatformSetting::get('payment_instructions'),
+            // Formule à choisir : celles proposées, avec leurs conditions
+            'plan_offers' => $company->awaitsPlan() ? Plan::query()->where('is_active', true)->orderBy('position')->orderBy('price_monthly')->get()
+                ->map(fn (Plan $p) => ['id' => $p->id, 'name' => $p->name, 'description' => $p->description, 'pricing' => $p->pricing ?: Plan::FLAT,
+                    'price_monthly' => $p->price_monthly, 'included_orders' => $p->included_orders, 'overage_per_order' => $p->overage_per_order,
+                    'max_couriers' => $p->max_couriers, 'percent_rate' => $p->percent_rate])->values() : null,
             // Paiement par le lien marchand Wave (QR code pour payer depuis un ordinateur)
             'wave' => $wave->enabled() ? ['qr_url' => $wave->qrUrl()] : null,
             // Paiements Wave annoncés et pas encore vérifiés, par facture
@@ -56,10 +64,28 @@ class SubscriptionController extends Controller
     {
         $company = $request->user()->company;
         abort_if($company === null, 404, 'Aucune entreprise.');
-        $data = $request->validate(['kind' => ['required', 'in:'.implode(',', PlatformInvoice::PURCHASES)]], [], ['kind' => 'achat']);
-        $invoice = $billing->purchase($company, $data['kind']);
+        $data = $request->validate([
+            'kind' => ['required', 'in:'.implode(',', PlatformInvoice::PURCHASES)],
+            // Taille du pack, quand l'achat en propose plusieurs (courses Pro)
+            'quantity' => ['nullable', 'integer', 'min:1'],
+        ], [], ['kind' => 'achat', 'quantity' => 'quantité']);
+        $invoice = $billing->purchase($company, $data['kind'], isset($data['quantity']) ? (int) $data['quantity'] : null);
 
         return response()->json(['data' => ConsoleBillingController::invoiceData($invoice)], 201);
+    }
+
+    /**
+     * Facturation à la course livrée : Pro allumé ou éteint par l'entreprise. Éteint : plus aucune course n'est
+     * comptée et les modules du Pro s'arrêtent ; le solde est gardé.
+     */
+    public function updatePro(Request $request, DeliveryBilling $delivery, Subscription $subscription): JsonResponse
+    {
+        $company = $request->user()->company;
+        abort_if($company === null || ! $company->isPerDelivery(), 404, 'Votre entreprise n\'est pas facturée à la course livrée.');
+        $data = $request->validate(['enabled' => ['required', 'boolean']]);
+        $delivery->setEnabled($company, (bool) $data['enabled']);
+
+        return response()->json(['data' => $subscription->summary($company->fresh())]);
     }
 
     /** Achat pas encore payé, annulé */
@@ -126,6 +152,19 @@ class SubscriptionController extends Controller
     }
 
     /**
+     * L'entreprise sans formule choisit la sienne : le reste de la période en cours est à payer tout de suite.
+     */
+    public function choosePlan(Request $request, Billing $billing): JsonResponse
+    {
+        $company = $request->user()->company;
+        abort_if($company === null, 404, 'Aucune entreprise.');
+        $data = $request->validate(['plan_id' => ['required', 'integer', Rule::exists('plans', 'id')->where('is_active', true)]], [], ['plan_id' => 'formule']);
+        $invoice = $billing->choosePlan($company, Plan::findOrFail($data['plan_id']));
+
+        return response()->json(['data' => ['invoice' => $invoice ? ConsoleBillingController::invoiceData($invoice) : null]], 201);
+    }
+
+    /**
      * « Payer avec Wave » : le paiement est annoncé (le validateur est prévenu), puis le lien et le QR code s'affichent.
      */
     public function waveStart(Request $request, PlatformInvoice $invoice, WavePayments $payments, WaveSettings $wave): JsonResponse
@@ -136,6 +175,19 @@ class SubscriptionController extends Controller
         $payment = $payments->start($invoice, $request->user(), PhoneNumber::display(PhoneNumber::normalize($data['payer_phone'])));
 
         return response()->json(['data' => self::wavePayment($payment, $wave)], 201);
+    }
+
+    /**
+     * Paiements Wave annoncés depuis deux jours et leur état : l'écran les relit pour se mettre à jour seul dès que
+     * le paiement est validé.
+     */
+    public function wavePayments(Request $request): JsonResponse
+    {
+        abort_if($request->user()->company_id === null, 404, 'Aucune entreprise.');
+        $payments = PlatformWavePayment::query()->where('company_id', $request->user()->company_id)->where('created_at', '>=', now()->subDays(2))
+            ->latest('id')->limit(20)->get(['id', 'platform_invoice_id', 'status']);
+
+        return response()->json(['data' => $payments->map(fn (PlatformWavePayment $p) => ['id' => $p->id, 'invoice_id' => $p->platform_invoice_id, 'status' => $p->status])->values()]);
     }
 
     /**

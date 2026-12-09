@@ -7,6 +7,7 @@ use App\Enums\NotificationEvent;
 use App\Enums\PlatformFeature;
 use App\Enums\WhatsAppTemplate;
 use App\Services\Connect\Directory;
+use App\Services\Platform\DeliveryBilling;
 use App\Support\Tenancy;
 use Carbon\CarbonImmutable;
 use Database\Factories\CompanyFactory;
@@ -76,6 +77,11 @@ class Company extends Model
         'reschedule_evening_time',
         'reschedule_channel',
         'reschedule_no_answer',
+        'payment_ask',
+        'payment_ask_time',
+        'wave_door_link',
+        'orange_door_number',
+        'orange_door_fee_percent',
         'merchant_whatsapp_events', 'merchant_messages_locked', 'message_settings',
         // Alerte « livreur libre avec des ramassages près de lui »
         'courier_available_alert',
@@ -86,6 +92,12 @@ class Company extends Model
         'auto_delivery',
         'auto_delivery_max_cod',
         'same_courier_delivery',
+        // Chemin retour : off, trial (essai), on ; livraisons de départ restantes qui lancent le retour ;
+        // colis au minimum pour se déplacer ; colis retour au maximum par livreur (null : sans limite)
+        'return_trips',
+        'return_trips_remaining',
+        'return_trips_min_parcels',
+        'return_trips_max_parcels',
         // Heure limite différente certains jours : {"6": "12:00"} (1 = lundi … 7 = dimanche)
         'cutoff_by_day',
         // Conseil d'ouverture ou de fermeture de la journée : {enabled, min_couriers, seen_minutes, margin_minutes}
@@ -96,11 +108,13 @@ class Company extends Model
         'whatsapp_qr_enabled',
         'status',
         'plan_id',
+        'must_choose_plan',
+        'plan_started_at',
         'trial_ends_at',
     ];
 
     /** Empreinte de la clé de reprise : jamais renvoyée */
-    protected $hidden = ['legacy_import_key_hash', 'legacy_switch_key_hash', 'legacy_sync_key'];
+    protected $hidden = ['wave_gateway_token', 'legacy_import_key_hash', 'legacy_switch_key_hash', 'legacy_sync_key'];
 
     protected function casts(): array
     {
@@ -152,6 +166,8 @@ class Company extends Model
             'unreachable_minutes' => 'integer',
             'late_pickup_alert_minutes' => 'integer',
             'reschedule_evening' => 'boolean',
+            'payment_ask' => 'boolean',
+            'wave_gateway_seen_at' => 'datetime',
             'merchant_whatsapp_events' => 'array',
             'message_settings' => 'array',
             'day_advice' => 'array',
@@ -170,8 +186,20 @@ class Company extends Model
             'setup_test_delivered_at' => 'datetime',
             'auto_delivery_max_cod' => 'integer',
             'same_courier_delivery' => 'boolean',
+            'return_trips_remaining' => 'integer',
+            'return_trips_min_parcels' => 'integer',
+            'return_trips_max_parcels' => 'integer',
             'status' => CompanyStatus::class,
             'trial_ends_at' => 'date:Y-m-d',
+            'must_choose_plan' => 'boolean',
+            'billing_mode_since' => 'date:Y-m-d',
+            'pro_credits' => 'integer',
+            'pro_exhausted_on' => 'date:Y-m-d',
+            'pro_enabled' => 'boolean',
+            'pro_welcomed_at' => 'datetime',
+            'pro_low_alerted_at' => 'datetime',
+            'ai_credits' => 'integer',
+            'plan_started_at' => 'date:Y-m-d',
             'legacy_import_key_expires_at' => 'datetime',
             'legacy_import_used_at' => 'datetime',
             'legacy_switch_at' => 'datetime',
@@ -385,7 +413,21 @@ class Company extends Model
      */
     public function hasFeature(PlatformFeature $feature): bool
     {
+        // À la course livrée : tous les modules avec le Pro, aucun sans
+        if ($this->isPerDelivery()) {
+            return app(DeliveryBilling::class)->proActive($this);
+        }
+
         return $this->plan_id === null || (bool) $this->loadMissing('plan')->plan?->includes($feature);
+    }
+
+    /**
+     * Facturée à la course livrée (travail manuel gratuit, Pro payé d'avance en packs de courses) plutôt qu'à
+     * l'abonnement.
+     */
+    public function isPerDelivery(): bool
+    {
+        return $this->billing_mode === DeliveryBilling::DELIVERY;
     }
 
     /**
@@ -399,6 +441,15 @@ class Company extends Model
             fn (PlatformFeature $f) => $f->value,
             array_filter(PlatformFeature::cases(), fn (PlatformFeature $f) => $this->hasFeature($f)),
         ));
+    }
+
+    /**
+     * Sans formule et invitée à choisir la sienne (« Mon abonnement ») : plus de nouvelles courses d'ici là.
+     * Sans formule et sans cette invitation : illimité.
+     */
+    public function awaitsPlan(): bool
+    {
+        return ! $this->isPerDelivery() && $this->plan_id === null && (bool) $this->must_choose_plan;
     }
 
     public function onTrial(): bool

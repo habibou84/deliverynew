@@ -14,6 +14,7 @@ use App\Models\OrderAssignment;
 use App\Models\User;
 use App\Models\Zone;
 use App\Notifications\CourierAvailableAlert;
+use App\Services\Assignment\ReturnTrips;
 use App\Services\Orders\OrderDispatcher;
 use App\Services\Orders\OrderJournal;
 use App\Services\Orders\PickupGroups;
@@ -47,6 +48,7 @@ class CourierAvailability
         private readonly OrderDispatcher $dispatcher,
         private readonly OrderJournal $journal,
         private readonly PickupCustody $custody,
+        private readonly ReturnTrips $returns,
     ) {}
 
     /**
@@ -59,13 +61,14 @@ class CourierAvailability
         $zones = Zone::withoutGlobalScopes()->where('company_id', $company->id)->get(['id', 'name', 'parent_id'])->keyBy('id');
         $candidates = $this->pickupCandidates($company);
         [$since, $today] = $this->day($company);
+        $phases = $this->returnPhases($company);
 
         return Courier::withoutGlobalScopes()
             ->where('company_id', $company->id)
             ->whereHas('user', fn ($q) => $q->where('status', 'active'))
             ->with(['user', 'zones:id,name,parent_id', 'activeAssignments:id,courier_id,order_id,type'])
             ->get()
-            ->map(fn (Courier $courier) => $this->row($courier, $zones, $candidates, $since, $today))
+            ->map(fn (Courier $courier) => $this->row($courier, $zones, $candidates, $since, $today, phases: $phases))
             ->sortBy(fn (array $r) => [array_search($r['state'], ['free', 'soon', 'busy', 'off'], true), -$r['nearby']['count'], $r['name']])
             ->values();
     }
@@ -83,15 +86,16 @@ class CourierAvailability
 
         [$since, $today] = $this->day($company);
 
-        return $this->row($courier, $zones, $this->pickupCandidates($company), $since, $today, withStops: true);
+        return $this->row($courier, $zones, $this->pickupCandidates($company), $since, $today, withStops: true, phases: $this->returnPhases($company));
     }
 
     /**
      * @param  Collection<int, Zone>  $zones
      * @param  Collection<int, Order>  $candidates
+     * @param  array<int, array{area: list<int>, return_today: int}>  $phases  livreurs en phase retour
      * @return array<string, mixed>
      */
-    private function row(Courier $courier, Collection $zones, Collection $candidates, CarbonImmutable $since, string $today, bool $withStops = false): array
+    private function row(Courier $courier, Collection $zones, Collection $candidates, CarbonImmutable $since, string $today, bool $withStops = false, array $phases = []): array
     {
         $active = $courier->activeAssignments;
         $remaining = $active->count();
@@ -137,13 +141,45 @@ class CourierAvailability
             'last_stop_at' => $last?->completed_at?->toIso8601String(),
             'arrival_zone' => $arrivalZoneId ? ['id' => $arrivalZoneId, 'name' => $zones->get($arrivalZoneId)?->name] : null,
             'position' => $position,
+            // Chemin retour : ses communes retour dans l'ordre du trajet, et sa phase retour s'il y est
+            'return_zones' => collect($courier->return_zone_ids ?? [])->map(fn ($id) => $zones->get($id)?->name)->filter()->values(),
+            'return_phase' => isset($phases[$courier->id]) ? [
+                'ends_in' => collect($phases[$courier->id]['area'])->map(fn ($id) => $zones->get($id)?->name)->filter()->values(),
+                'parcels' => $phases[$courier->id]['return_today'],
+            ] : null,
             'nearby' => [
                 'count' => $stops->sum('count'),
+                'on_return_path' => $stops->sum('on_return_path'),
                 'stops' => $stops->count(),
                 'for_tomorrow' => $stops->sum('for_tomorrow'),
             ],
             ...($withStops ? ['stops' => $stops->values()->all()] : []),
         ];
+    }
+
+    /**
+     * @param  Collection<int, int|null>  $parents
+     */
+    private function onReturnPath(Courier $courier, Order $order, Collection $parents, string $today): bool
+    {
+        return ($order->delivery_scheduled_date?->toDateString() ?? $today) <= $today
+            && $this->returns->onPath($courier, $order->delivery_zone_id, $parents);
+    }
+
+    /**
+     * Livreurs en phase retour, par identifiant (vide si le chemin retour est à l'arrêt).
+     *
+     * @return array<int, array{area: list<int>, return_today: int}>
+     */
+    private function returnPhases(Company $company): array
+    {
+        if ($this->returns->mode($company) === Company::AUTO_OFF) {
+            return [];
+        }
+        $now = CarbonImmutable::now($company->timezone ?: config('app.timezone'));
+
+        return collect($this->returns->inReturnPhase($company, $now))
+            ->mapWithKeys(fn (array $s) => [$s['courier']->id => ['area' => $s['area'], 'return_today' => $s['return_today']]])->all();
     }
 
     /**
@@ -178,10 +214,11 @@ class CourierAvailability
         $family = fn (?int $id) => $id === null ? null : ($zones->get($id)?->parent_id ?? $id);
         $arrival = $family($arrivalZoneId);
         $usual = $courier->zones->map(fn (Zone $z) => $family($z->id))->unique()->all();
+        $parents = $zones->map(fn (Zone $z) => $z->parent_id);
 
         return $candidates
             ->groupBy(fn (Order $o) => PickupGroups::key($o))
-            ->map(function (Collection $group) use ($family, $arrival, $usual, $position, $today, $zones) {
+            ->map(function (Collection $group) use ($family, $arrival, $usual, $position, $today, $zones, $courier, $parents) {
                 /** @var Order $first */
                 $first = $group->first();
                 $lat = $first->pickup_lat ?? $first->merchant?->pickup_lat;
@@ -210,12 +247,15 @@ class CourierAvailability
                     'count' => $group->count(),
                     'for_tomorrow' => $group->filter(fn (Order $o) => $o->delivery_scheduled_date?->toDateString() > $today)->count(),
                     'waiting_since' => $group->min('confirmed_at'),
+                    // Colis qu'il peut livrer en rentrant : destination sur son chemin retour, à livrer aujourd'hui au plus tard
+                    'on_return_path' => $group->filter(fn (Order $o) => $this->onReturnPath($courier, $o, $parents, $today))->count(),
                     'orders' => $group->map(fn (Order $o) => [
                         'id' => $o->id,
                         'tracking_code' => $o->tracking_code,
                         'recipient_name' => $o->recipient_name,
                         'delivery_zone_name' => $o->deliveryZone?->name,
                         'delivery_date' => $o->delivery_scheduled_date?->toDateString(),
+                        'on_return_path' => $this->onReturnPath($courier, $o, $parents, $today),
                     ])->values()->all(),
                 ];
             })

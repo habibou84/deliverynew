@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Enums\AssignmentStatus;
 use App\Enums\AssignmentType;
 use App\Enums\OrderStatus;
+use App\Enums\PlatformFeature;
 use App\Enums\Role;
 use App\Enums\VehicleType;
 use App\Models\Company;
@@ -12,9 +13,12 @@ use App\Models\Courier;
 use App\Models\CourierAbsence;
 use App\Models\CourierRule;
 use App\Models\Order;
+use App\Models\Plan;
 use App\Models\Zone;
 use App\Services\Assignment\AutoAssigner;
+use App\Services\Orders\AutoAssignChecks;
 use App\Services\Orders\OrderWorkflow;
+use App\Services\Platform\DeliveryBilling;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -90,6 +94,29 @@ class AutoDeliveryTest extends TestCase
         $this->company->update(['auto_delivery' => Company::AUTO_ON]);
         $this->artisan('assignments:auto')->assertSuccessful();
         $this->assertSame($this->courierA->id, $trial->fresh()->delivery_courier_id);
+    }
+
+    public function test_automatic_assignment_is_part_of_pro_and_of_plans_that_include_it(): void
+    {
+        // À la course livrée : confiée seule tant que le Pro sert
+        app(DeliveryBilling::class)->switch($this->company, DeliveryBilling::DELIVERY);
+        $this->assertSame('Koffi Ramasseur', $this->deliverer($this->ready()));
+
+        // Pro éteint : la course attend le dispatcher, et le bilan le dit
+        $this->company->forceFill(['pro_enabled' => false])->save();
+        $this->assertNull($this->deliverer($this->ready()));
+        $this->assertSame('pro', app(AutoAssignChecks::class)->missing($this->company->fresh())[0]['key']);
+        $this->artisan('assignments:auto')->assertSuccessful();
+        $this->assertSame(1, Order::query()->whereNotNull('delivery_courier_id')->count());
+
+        // Abonnement : seulement avec une formule qui comprend le module
+        $without = Plan::create(['name' => 'Sans', 'price_monthly' => 1000, 'features' => []]);
+        $with = Plan::create(['name' => 'Avec', 'price_monthly' => 2000, 'features' => [PlatformFeature::Automation->value]]);
+        app(DeliveryBilling::class)->switch($this->company->fresh(), DeliveryBilling::SUBSCRIPTION);
+        $this->company->forceFill(['plan_id' => $without->id])->save();
+        $this->assertNull($this->deliverer($this->ready()));
+        $this->company->forceFill(['plan_id' => $with->id])->save();
+        $this->assertSame('Koffi Ramasseur', $this->deliverer($this->ready()));
     }
 
     public function test_the_course_must_be_for_today_before_the_cutoff_and_safe(): void

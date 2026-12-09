@@ -119,6 +119,22 @@
           </div>
           <div><p class="text-slate-600">À encaisser</p><p class="font-semibold text-lg">{{ money(order.amounts.cod_amount) }}</p></div>
           <div><p class="text-slate-600">Encaissé</p><p class="font-semibold">{{ money(order.amounts.collected_amount) }}</p></div>
+          <p v-if="order.door_payment" class="sm:col-span-4 rounded bg-emerald-50 p-2 text-emerald-900">✅ {{ order.door_payment.summary }} · {{ dateTime(order.door_payment.paid_at) }}</p>
+          <div v-if="order.calls" class="sm:col-span-4 rounded bg-slate-50 p-2 text-slate-800">
+            <p>📞 <strong>Appels du livreur</strong><template v-if="!order.calls.length"> : aucun appel noté pour cette course</template></p>
+            <ul v-if="order.calls.length" class="mt-1 space-y-0.5">
+              <li v-for="c in order.calls" :key="c.id">
+                {{ dateTime(c.started_at) }} · {{ c.by }} → {{ c.party === 'recipient' ? 'client' : 'e-commerçant' }} ·
+                <template v-if="c.verified"><strong :class="c.answered ? 'text-emerald-700' : 'text-amber-700'">{{ c.answered ? `décroché, ${c.duration_seconds} s` : 'sans réponse' }}</strong> (journal du téléphone)</template>
+                <template v-else>appui sur « Appeler », durée inconnue</template>
+              </li>
+            </ul>
+          </div>
+          <p v-if="order.payment_choice" class="sm:col-span-4 rounded bg-slate-50 p-2 text-slate-800">
+            💬 Paiement prévu par le client :
+            <strong v-if="order.payment_choice.choice">{{ order.payment_choice.label }}</strong>
+            <template v-else>pas encore de réponse au message du matin<template v-if="order.payment_choice.usual"> (d'habitude : {{ order.payment_choice.usual === 'cash' ? 'espèces' : 'mobile money' }})</template></template>
+          </p>
           <div v-if="order.is_shipping" class="sm:col-span-4 rounded bg-indigo-50 text-indigo-900 p-2">
             🚌 <strong>Expédition<template v-if="order.shipping.city"> vers {{ order.shipping.city }}</template></strong> ·
             <template v-if="order.shipping.carrier">

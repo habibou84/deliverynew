@@ -375,6 +375,80 @@ attribuée aux entreprises qui l'ont.
 - **« Mon abonnement »** (`GET /subscription`, administrateurs) : formule, essai, consommation du mois (courses,
   livreurs), estimation du mois (forfait + dépassement ; offert pendant l'essai) et modules.
 
+### Facturation à la course livrée (au choix avec l'abonnement)
+
+Deux modes de facturation coexistent, par entreprise (`companies.billing_mode`) : **abonnement** (formules ci-dessus,
+inchangé) et **à la course livrée** (`App\Services\Platform\DeliveryBilling`).
+
+- **Gratuit, sans limite** : tout le travail manuel. Ni formule, ni essai, ni facture de période, ni quota de courses,
+  ni limite de livreurs, jamais de blocage des courses.
+- **Pro** : les modules (`PlatformFeature`, dont l'assignation automatique `automation`) et Jibiat IA, payés d'avance en **packs de courses** (100 pour 2 500 F,
+  300 pour 6 000 F, 1 000 pour 15 000 F par défaut ; chaque pack apporte autant d'actions Jibiat IA, sans échéance).
+  Une course est retirée du solde (`pro_credits`) **quand elle est livrée**, une seule fois (`orders.pro_billed_at`) ;
+  annulée, échouée ou retournée, elle ne coûte rien. L'entreprise peut éteindre le Pro (plus rien n'est compté).
+- **Solde épuisé** : le Pro tient jusqu'au soir (le solde finit sous zéro, repris sur la recharge suivante), puis
+  s'arrête ; le gratuit continue. Alertes « solde bas » et « solde épuisé » aux administrateurs.
+- **Achat** : « Mon abonnement » › Recharger crée une facture `pro_pack`, payée par Wave comme les autres achats ;
+  le pack est ajouté au solde dès le paiement validé.
+- **Console › Factures › Réglages** : mode des nouvelles entreprises (abonnement par défaut), courses offertes au
+  départ (100), seuil de solde bas, packs. **Fiche d'une entreprise** : bascule d'un mode à l'autre, dans les deux
+  sens, à partir du jour même (l'abonnement ne facture jamais les jours passés à la course livrée ; le solde Pro est
+  gardé), et courses Pro offertes à la main.
+
+
+#### Confirmation du client le matin (module « Confirmation du client », compris dans le Pro)
+
+À partir de l'heure choisie (Règles des livreurs, 08:00 par défaut) et jusqu'à 19 h, `orders:payment-choice` (toutes les
+5 minutes) envoie à chaque client qui a un colis à payer aujourd'hui le modèle WhatsApp `livraison_du_jour` : montant,
+« vous payez seulement après avoir vu le colis », boutons **Mobile money** / **Espèces** (un message par client, ses colis
+réunis). Sa réponse (bouton, mots, ou « 1 » / « 2 ») est notée sur la course (`orders.payment_choice`), reçoit une
+réponse de suite (avoir le montant sur son compte, ou préparer le montant exact) et s'affiche chez le livreur et sur la
+fiche de la course ; sans réponse, le livreur voit le choix habituel du client. Interrupteur : WhatsApp › Messages
+automatiques (`companies.payment_ask`, éteint par défaut). Code : `App\Services\Orders\PaymentChoices`.
+
+
+#### Preuve d'appel (module « Preuve d'appel », compris dans le Pro)
+
+Dans la mission du livreur, chaque appui sur « Appeler » est noté sur la course (`order_calls`). Dans l'application
+Android (hors Play Store, autorisation `READ_CALL_LOG`, module natif `Calls`), le journal d'appels du téléphone est relu au
+retour dans l'application, **pour les seuls numéros de la course** : heure et durée réelles (« décroché, 42 s » ou « sans
+réponse »). Le dispatch voit les appels sur la fiche de la course ; le livreur qui déclare le client injoignable ou
+absent sans aucun appel noté est averti (sans blocage). Jamais montré à l'e-commerçant. Code :
+`App\Services\Couriers\CallProofs`, `resources/js/native/calls.js`, `mobile/livreur/.../calls/CallsPlugin.java`.
+
+
+#### Paiement à la porte, Wave et Orange Money (module « Paiement Wave à la porte », compris dans le Pro)
+
+L'agence renseigne son lien marchand Wave (Règles des livreurs, `companies.wave_door_link`) et relie le téléphone où
+Wave Business reçoit ses paiements : même application **Passerelle Wave** que la plateforme, avec le code de liaison de
+l'agence (`POST door-payments/gateway`, jeton haché dans `companies.wave_gateway_token`). À la livraison, le livreur
+touche « Faire payer par Wave » : QR code du lien avec le montant (`door_payments`, en attente 45 minutes). La
+notification de Wave Business arrive sur `/api/webhooks/wave-notifications` avec le jeton de l'agence ; un paiement
+demandé du même montant est confirmé (deux courses au même montant : il faut le numéro du client, sinon rien n'est
+confirmé). L'écran du livreur passe au vert et l'encaissement, livré avec la référence `WAVE-<id>`, est validé d'office
+à la caisse (`company_confirmed_at`). Sans téléphone relié ou sans notification : référence saisie à la main et
+vérification par la caisse, comme avant. Code : `App\Services\Payments\DoorPayments`.
+
+**Orange Money** : l'agence peut aussi (ou seulement) renseigner son numéro Orange Money
+(`companies.orange_door_number`) et les frais de transfert en % ajoutés au montant (`orange_door_fee_percent`,
+0 par défaut ; 1 % : une course de 10 000 F demande 10 100 F). Le livreur touche « Orange Money » : l'écran montre le
+numéro de l'agence et le montant à envoyer, frais compris (`door_payments.method`, `fee`). Le client fait un transfert ;
+le SMS d'Orange Money reçu par le téléphone de l'agence (« Transfert de 10100.00F recu de NOM 07… Ref :PP… ») est
+transmis par la même Passerelle (autorisation SMS, étape 5 de l'application) et lu par
+`App\Services\Payments\OrangeMoneyNotifications`. Ne sont acceptés que les SMS dont l'expéditeur est Orange Money,
+vieux de moins de 45 minutes, et dont la référence n'a jamais servi (`provider_ref`). L'encaissement porte la référence
+`OM-<id>` et ne compte que le prix de la course : les frais restent à Orange. Seul le SMS d'un transfert reçu sur un
+compte personnel est lu ; un nom d'expéditeur de SMS peut être imité, d'où le contrôle du relevé Orange en fin de journée.
+
+
+#### Surveillance des livreurs (module « Surveillance des livreurs », compris dans le Pro)
+
+Statistiques › Surveillance (`GET stats/watch`, `Statistics::watch`) : pour chaque livreur sur la période, les clients
+déclarés injoignables ou absents sans aucun appel noté avant (preuve d'appel), les appels et la part décrochée, les
+paiements en espèces, mobile money sur le compte de l'agence ou sur son propre téléphone, l'écart de caisse et les avis.
+Des signaux (« important », « à surveiller ») classent les livreurs à voir en premier. Réservé aux comptes qui voient
+les finances.
+
 ### Abonnements des entreprises : factures et paiements
 
 - **Facture mensuelle** (`billing:invoice`, le 1er à 01:30 pour le mois écoulé ; ou « Générer » dans la console,
@@ -599,6 +673,31 @@ principale avant la zone de secours, celui qui livre déjà dans le secteur, le 
 (« Livraison confiée automatiquement à Koffi : zone principale Yopougon, déjà 1 livraison dans le secteur, 2 colis en
 cours »). Zones principales et de secours, colis et argent en main au plus, fin de service : fiche de chaque livreur.
 L'**heure limite** peut être différente certains jours de la semaine (`cutoff_by_day`).
+
+**Chemin retour** (Réglages › Automatisation : désactivé, à l'essai, actif ; `App\Services\Assignment\ReturnTrips`) :
+en fin de tournée, un livreur récupère près de là où il termine les colis qu'il peut livrer le jour même en rentrant.
+Chaque livreur a ses **communes retour**, dans l'ordre du trajet (fiche du livreur), à part de ses zones desservies.
+Il est en **phase retour** quand il est en service, a déjà fait au moins une livraison de départ aujourd'hui et qu'il
+lui en reste au plus le nombre réglé (2 par défaut) ; il « termine » dans les communes de ses livraisons restantes, ou
+de sa dernière livraison. La phase s'arrête à sa première livraison retour faite. **Tri des colis** : un ramassage dans
+la commune où il termine lui revient seulement si la livraison va vers une de ses communes retour et reste possible
+aujourd'hui (jour, heure limite, téléphone, plafond du montant de la livraison automatique, véhicule, capacité, argent
+en main) ; les autres colis du même e-commerçant suivent le ramassage habituel. Il passe avant le planning : à la
+validation d'une course, et toutes les cinq minutes pour les ramassages sans livreur ou du planning pas encore
+commencés ; les ramassages confiés à la main par l'équipe ne bougent pas. Sous le **minimum de colis** (2 par défaut)
+il ne se déplace pas ; un **maximum de colis retour** par livreur et par jour est possible. Une fois le colis récupéré,
+la livraison lui est confiée dans la foulée, même sans livraison automatique. Les missions portent la source `return`
+et la course la note « Ramassage confié automatiquement à…, sur son chemin retour (il termine à Cocody, il livre à
+Plateau en rentrant) ». Une course validée ne rejoint pas d'office un ramassage du chemin retour en cours chez le même
+e-commerçant. Un livreur injoignable rend ses ramassages retour pas commencés. Fait partie du module `automation`.
+**À l'écran** : dans l'application du livreur, un bandeau « Chemin retour : N colis » et l'étiquette « Chemin retour »
+sur les missions concernées ; dans la liste des courses de l'agence, la pastille « ↩ Chemin retour » (`return_trip`) ;
+sur **Livreurs libres** (`GET /couriers/availability`), la pastille « ↩ Sur le retour », la commune où il termine, ses
+communes retour, et pour une mission ramassage confiée à la main les colis « ↩ sur son retour » (`on_return_path`),
+même quand le chemin retour automatique est à l'arrêt.
+**Suivi** : l'onglet Livreurs des statistiques compte les colis livrés sur le chemin retour (`return_delivered`,
+colonne « Dont chemin retour » dès qu'il y en a, et une ligne dans « À retenir ») ; le message du matin rappelle à
+chaque livreur ses communes retour quand le chemin retour est actif.
 
 ### Courses sans livreur
 

@@ -39,8 +39,17 @@
       <p v-if="target.landmark" class="text-slate-600">Repère : {{ target.landmark }}</p>
       <p v-if="mission.type === 'delivery' && order.delivery.scheduled_date" class="text-sm text-slate-600">Prévue le {{ date(order.delivery.scheduled_date) }} {{ order.delivery.time_slot ? `(${order.delivery.time_slot}h)` : '' }}</p>
 
-      <ContactActions class="pt-2" :phone="target.phone" :maps-href="mapsLink(target.lat, target.lng, `${target.address || ''} ${target.zone}`)" />
-      <a v-if="target.phone2" :href="telLink(target.phone2)" class="flex items-center justify-center gap-1.5 text-sm text-[var(--app-color)] font-medium pt-1"><Icone nom="appeler" taille="petite" />Autre numéro : {{ target.phone2 }}</a>
+      <ContactActions class="pt-2" :phone="target.phone" @call="noteCall" :maps-href="mapsLink(target.lat, target.lng, `${target.address || ''} ${target.zone}`)" />
+      <a v-if="target.phone2" :href="telLink(target.phone2)" @click="noteCall(target.phone2)" class="flex items-center justify-center gap-1.5 text-sm text-[var(--app-color)] font-medium pt-1"><Icone nom="appeler" taille="petite" />Autre numéro : {{ target.phone2 }}</a>
+      <!-- Preuve d'appel : appels notés pour cette course, et autorisation du journal d'appels (Android) -->
+      <template v-if="callProof">
+        <p v-if="order.calls?.length" class="text-center text-sm text-slate-600">
+          {{ order.calls.length }} appel{{ order.calls.length > 1 ? 's' : '' }} noté{{ order.calls.length > 1 ? 's' : '' }} · dernier à {{ time(order.calls[0].started_at) }}<template v-if="order.calls[0].verified"> ({{ order.calls[0].answered ? `décroché, ${duration(order.calls[0].duration_seconds)}` : 'sans réponse' }})</template>
+        </p>
+        <button v-if="callLog && !callLog.granted" type="button" class="w-full rounded-xl bg-amber-50 p-3 text-left text-sm text-amber-900" @click="allowCallLog">
+          <strong>Prouvez vos appels.</strong> Autorisez le journal d'appels : l'agence verra que vous avez bien appelé le client. Seuls les appels vers les numéros de vos courses sont lus.
+        </button>
+      </template>
     </section>
 
     <!-- Argent et colis -->
@@ -51,6 +60,14 @@
         <span class="text-slate-600">À encaisser</span>
         <span class="text-3xl font-bold">{{ money(order.amounts.cod_amount) }}</span>
       </div>
+      <!-- Réponse du client au message du matin : comment il compte payer -->
+      <p v-if="mission.type === 'delivery' && order.amounts.cod_amount > 0 && order.payment_choice?.choice" :class="['flex items-start gap-2 rounded-xl p-3 font-semibold', order.payment_choice.choice === 'cash' ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-900']">
+        <span>{{ order.payment_choice.choice === 'cash' ? '💵' : '📱' }}</span>
+        <span>Le client a prévu de payer {{ order.payment_choice.choice === 'cash' ? 'en espèces : prévoyez la monnaie' : 'par mobile money' }}</span>
+      </p>
+      <p v-else-if="mission.type === 'delivery' && order.amounts.cod_amount > 0 && order.payment_choice?.usual" class="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">
+        Pas de réponse du client aujourd'hui. D'habitude, il paie {{ order.payment_choice.usual === 'cash' ? 'en espèces' : 'par mobile money' }}.
+      </p>
       <p v-if="order.from_warehouse && mission.type === 'delivery' && ['delivery_assigned', 'at_hub'].includes(order.status)" class="flex items-start gap-2 rounded-xl bg-sky-50 p-3 text-sky-900">
         <Icone nom="depot" /><span>À récupérer à l'entrepôt <strong>{{ order.pickup.hub_name }}</strong><span v-if="order.pickup.address"> · {{ order.pickup.address }}</span></span>
       </p>
@@ -144,11 +161,23 @@
           <!-- Moins que prévu : l'agence est prévenue, une explication est obligatoire -->
           <textarea v-if="delivery.collected_amount < order.amounts.cod_amount" v-model="delivery.note" rows="2" class="m-input mt-2" placeholder="Pourquoi le client a payé moins ? (obligatoire)" />
         </div>
-        <div v-if="delivery.collected_amount > 0">
+        <!-- Paiement Wave à la porte : QR code du compte de l'agence, confirmé tout seul -->
+        <p v-if="wavePaid" class="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 font-semibold text-emerald-900">
+          <span>✅</span><span>Paiement {{ wavePaid.method === 'orange_money' ? 'Orange Money' : 'Wave' }} reçu : {{ money(wavePaid.amount_to_send ?? wavePaid.amount) }}<template v-if="wavePaid.payer_name"> de {{ wavePaid.payer_name }}</template>. Rien à verser à la caisse pour cette course.</span>
+        </p>
+        <template v-else-if="doorPayment && !shipping && order.amounts.cod_amount > 0">
+          <button v-if="doorMethods.includes('wave')" type="button" class="m-btn-secondary" @click="openWave('wave')">
+            <span class="inline-flex items-center justify-center gap-2">📱 Faire payer par Wave (QR code)</span>
+          </button>
+          <button v-if="doorMethods.includes('orange_money')" type="button" class="m-btn-secondary" @click="openWave('orange_money')">
+            <span class="inline-flex items-center justify-center gap-2">🟠 Faire payer par Orange Money</span>
+          </button>
+        </template>
+        <div v-if="delivery.collected_amount > 0 && !wavePaid">
           <p class="m-label">Le client a payé en</p>
           <ChoiceChips v-model="delivery.payment_method" :options="paymentOptions" :columns="2" label="Mode de paiement" />
         </div>
-        <template v-if="delivery.collected_amount > 0 && delivery.payment_method !== 'cash'">
+        <template v-if="delivery.collected_amount > 0 && delivery.payment_method !== 'cash' && !wavePaid">
           <ChoiceChips
             v-model="delivery.received_by_company"
             :options="[
@@ -180,9 +209,46 @@
           <input v-if="incident.when === 'other'" v-model="incident.date" type="date" :min="today()" class="m-input mt-2" aria-label="Date">
         </div>
         <textarea v-model="incident.note" rows="2" class="m-input" placeholder="Précisez (facultatif) : ex. téléphone éteint, 3 appels" />
+        <p v-if="noCallWarning" class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          <strong>Aucun appel au client noté pour cette course.</strong> Appelez-le d'abord avec le bouton « Appeler » : l'agence voit vos appels.
+        </p>
         <p class="text-xs text-slate-600">L'agence et le marchand sont prévenus immédiatement.</p>
         <p v-if="sheetError" class="text-red-600 text-sm">{{ sheetError }}</p>
-        <button class="m-btn-danger" :disabled="busy || !incident.reason" @click="confirmIncident">Envoyer</button>
+        <button class="m-btn-danger" :disabled="busy || !incident.reason" @click="confirmIncident">{{ noCallWarning ? 'Envoyer quand même' : 'Envoyer' }}</button>
+      </div>
+    </BottomSheet>
+
+    <!-- Paiement Wave à la porte -->
+    <BottomSheet :open="sheet === 'wave'" :title="doorMethod === 'orange_money' ? 'Paiement par Orange Money' : 'Paiement par Wave'" @close="closeWave(false)">
+      <div class="space-y-3 text-center">
+        <p v-if="sheetError" class="text-red-600 text-sm">{{ sheetError }}</p>
+        <!-- Orange Money : le client envoie le montant au numéro de l'agence -->
+        <template v-else-if="wave && wave.method === 'orange_money'">
+          <p class="text-slate-700">Le client envoie par Orange Money (transfert d'argent)</p>
+          <p class="text-4xl font-bold">{{ money(wave.amount_to_send) }}</p>
+          <p v-if="wave.fee" class="text-sm text-slate-600">{{ money(wave.amount) }} pour la course + {{ money(wave.fee) }} de frais</p>
+          <p class="text-slate-700">au numéro de l'agence</p>
+          <p class="select-all text-3xl font-bold tracking-wide text-orange-600">{{ wave.number }}</p>
+          <p class="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">Le montant doit être exact, envoyé de préférence depuis le numéro du client.</p>
+          <p v-if="wave.automatic" class="flex items-center justify-center gap-2 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
+            <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-sky-600" />En attente du paiement… L'écran passe au vert tout seul.
+          </p>
+          <p v-else class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Le téléphone de l'agence n'est pas relié : demandez au client la référence du transfert et saisissez-la.</p>
+          <button type="button" class="m-btn-secondary" @click="closeWave(true)">{{ wave.automatic ? 'Le client a payé mais rien ne s\'affiche' : 'Le client a payé : saisir la référence' }}</button>
+          <button type="button" class="text-sm font-medium text-slate-600" @click="closeWave(false)">Il paie autrement (espèces…)</button>
+        </template>
+        <template v-else-if="wave">
+          <p class="text-slate-700">Le client scanne ce code avec Wave et paie</p>
+          <p class="text-4xl font-bold">{{ money(wave.amount) }}</p>
+          <img v-if="waveQr" :src="waveQr" alt="QR code de paiement Wave" class="mx-auto w-64 max-w-full rounded-xl border border-slate-200">
+          <p v-if="wave.automatic" class="flex items-center justify-center gap-2 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
+            <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-sky-600" />En attente du paiement… L'écran passe au vert tout seul.
+          </p>
+          <p v-else class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Le téléphone de l'agence n'est pas relié : demandez au client la référence du paiement et saisissez-la.</p>
+          <button type="button" class="m-btn-secondary" @click="closeWave(true)">{{ wave.automatic ? 'Le client a payé mais rien ne s\'affiche' : 'Le client a payé : saisir la référence' }}</button>
+          <button type="button" class="text-sm font-medium text-slate-600" @click="closeWave(false)">Il paie autrement (espèces…)</button>
+        </template>
+        <p v-else class="text-slate-600">Préparation du paiement…</p>
       </div>
     </BottomSheet>
 
@@ -246,6 +312,8 @@ import { useToastStore } from '../../stores/toasts'
 import { currentPosition } from '../../composables/useGeolocation'
 import { enqueue, isNetworkError, sendStatus, withPending } from '../../composables/useOfflineQueue'
 import { pwa } from '../../composables/usePwa'
+import QRCode from 'qrcode'
+import { callsStatus, noteCallTap, requestCallLog, syncCalls } from '../../native/calls'
 import { dateTime, date, DELIVERY_PAYMENT_METHODS, mapsLink, money, PAYMENT_METHODS, telLink, today } from '../../utils/format'
 
 const route = useRoute()
@@ -337,6 +405,76 @@ const primary = computed(() => {
   return null
 })
 
+// Paiement Wave à la porte : QR code du lien marchand de l'agence, confirmation par le téléphone de l'agence
+const doorPayment = computed(() => !!auth.user?.company?.door_payment)
+// Moyens proposés à la porte : Wave (QR code), Orange Money (numéro de l'agence)
+const doorMethods = computed(() => auth.user?.company?.door_payment_methods ?? (doorPayment.value ? ['wave'] : []))
+const doorMethod = ref('wave')
+const wave = ref(null)
+const waveQr = ref('')
+const wavePaid = ref(null)
+let waveTimer = null
+function stopWaveTimer() {
+  clearInterval(waveTimer)
+  waveTimer = null
+}
+function waveReceived(payment) {
+  stopWaveTimer()
+  wavePaid.value = payment
+  Object.assign(delivery, { collected_amount: payment.amount, payment_method: payment.method === 'orange_money' ? 'orange_money' : 'wave', received_by_company: true, transaction_ref: payment.reference, note: '' })
+  sheet.value = 'delivered'
+}
+async function openWave(method = 'wave') {
+  doorMethod.value = method
+  sheetError.value = ''
+  wave.value = null
+  waveQr.value = ''
+  sheet.value = 'wave'
+  try {
+    const payment = (await http.post(`/orders/${order.value.id}/door-payment`, { method })).data.data
+    if (payment.status === 'received') return waveReceived(payment)
+    wave.value = payment
+    if (payment.link) waveQr.value = await QRCode.toDataURL(payment.link, { width: 480, margin: 1, errorCorrectionLevel: 'M' })
+    stopWaveTimer()
+    waveTimer = setInterval(async () => {
+      const latest = (await http.get(`/orders/${order.value.id}/door-payment`).catch(() => null))?.data?.data
+      if (latest?.status === 'received' && sheet.value === 'wave') waveReceived(latest)
+    }, 4000)
+  } catch (e) {
+    sheetError.value = apiErrorMessage(e)
+  }
+}
+// Retour à « Colis livré » : payé sans confirmation (référence à saisir, la caisse vérifiera) ou autre moyen
+function closeWave(paid) {
+  stopWaveTimer()
+  if (paid) Object.assign(delivery, { payment_method: doorMethod.value === 'orange_money' ? 'orange_money' : 'wave', received_by_company: true })
+  sheet.value = 'delivered'
+}
+
+// Preuve d'appel (module de l'entreprise) : appui sur « Appeler » noté, journal du téléphone relu au retour
+const callProof = computed(() => auth.hasFeature('call_proof') && Array.isArray(order.value?.calls))
+const callLog = ref(null)
+const time = (v) => new Date(v).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+const duration = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`)
+const orderNumbers = () => [order.value.recipient?.phone, order.value.recipient?.phone2, order.value.pickup?.phone, order.value.merchant?.phone].filter(Boolean)
+async function noteCall(phone) {
+  if (!callProof.value || !phone) return
+  const calls = await noteCallTap(order.value.id, phone)
+  if (calls) order.value.calls = calls
+}
+async function refreshCalls() {
+  if (!callProof.value || document.visibilityState !== 'visible') return
+  const calls = await syncCalls(order.value.id, orderNumbers())
+  if (calls) order.value.calls = calls
+}
+async function allowCallLog() {
+  callLog.value = await requestCallLog()
+  refreshCalls()
+}
+// Aucun appel noté alors que le livreur dit le client injoignable ou absent : on le lui signale avant d'envoyer
+const noCallWarning = computed(() => callProof.value && stage.value === 'delivery' && ['unreachable', 'absent'].includes(selectedReason.value?.code)
+  && !order.value.calls.some((c) => c.party === 'recipient'))
+
 const stage = computed(() => (mission.value?.type === 'pickup' ? 'pickup' : 'delivery'))
 const reasonOptions = computed(() => reasons.value
   .filter((r) => r.applies_to === 'both' || r.applies_to === stage.value)
@@ -402,9 +540,10 @@ async function move(status) {
 
 function openDelivered() {
   Object.assign(delivery, {
-    collected_amount: order.value.amounts.cod_amount, payment_method: 'cash', received_by_company: false, transaction_ref: '', note: '', delivery_code: '',
+    collected_amount: order.value.amounts.cod_amount, payment_method: order.value.payment_choice?.choice === 'mobile_money' ? 'wave' : 'cash', received_by_company: false, transaction_ref: '', note: '', delivery_code: '',
     shipping_carrier: recentCarriers.value[0] || '', shipping_fee: order.value.shipping?.fee_estimate ?? 0, shipping_reference: '',
   })
+  wavePaid.value = null
   sheetError.value = ''
   sheet.value = 'delivered'
 }
@@ -566,10 +705,19 @@ async function uploadPhoto(e) {
 // Actions hors connexion envoyées : état du serveur rechargé
 const reloadAfterSync = () => load()
 window.addEventListener('offline-synced', reloadAfterSync)
-onBeforeUnmount(() => window.removeEventListener('offline-synced', reloadAfterSync))
+document.addEventListener('visibilitychange', refreshCalls)
+onBeforeUnmount(() => {
+  window.removeEventListener('offline-synced', reloadAfterSync)
+  document.removeEventListener('visibilitychange', refreshCalls)
+  stopWaveTimer()
+})
 
 onMounted(async () => {
   await load()
+  if (callProof.value) {
+    callLog.value = await callsStatus()
+    refreshCalls()
+  }
   reasons.value = (await cachedGet('/incident-reasons').catch(() => ({ data: { data: [] } }))).data.data
 })
 </script>

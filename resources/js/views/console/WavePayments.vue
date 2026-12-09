@@ -26,6 +26,22 @@
       </ul>
     </div>
 
+    <div v-if="notifications.length" class="card p-4 text-sm">
+      <h2 class="mb-1 font-semibold">Notifications de Wave Business</h2>
+      <p class="mb-3 text-slate-600">Ce que le téléphone du compte marchand a transmis, et ce que Jibiat en a fait.</p>
+      <ul class="divide-y">
+        <li v-for="n in notifications" :key="n.id" class="py-2">
+          <p>
+            <span class="mr-1 rounded px-1.5 py-0.5 text-xs" :class="OUTCOMES[n.outcome]?.tone">{{ OUTCOMES[n.outcome]?.label ?? n.outcome }}</span>
+            <template v-if="n.amount">{{ money(n.amount) }} · {{ n.payer_name }} · {{ n.payer_phone }}</template>
+            <template v-else>{{ n.text }}</template>
+            <template v-if="n.invoice"> · <RouterLink :to="`/console/factures/${n.invoice.id}`" class="text-blue-600 hover:underline">{{ n.invoice.number }}</RouterLink> ({{ n.company }})</template>
+          </p>
+          <p class="text-xs text-slate-600"><template v-if="n.paid_at">Payé {{ dateTime(n.paid_at) }} · </template>Reçue {{ dateTime(n.received_at) }}</p>
+        </li>
+      </ul>
+    </div>
+
     <form v-if="settings" class="card space-y-3 p-4 text-sm" @submit.prevent="save">
       <h2 class="font-semibold">Lien marchand Wave</h2>
       <p class="text-slate-600">Avec un lien ou un QR code, les entreprises voient « Payer avec Wave » sur leurs factures (Mon abonnement).</p>
@@ -59,6 +75,34 @@
       </div>
       <button class="btn-primary">Enregistrer</button>
     </form>
+
+    <div v-if="settings" class="card space-y-3 p-4 text-sm">
+      <h2 class="font-semibold">Validation automatique</h2>
+      <p class="text-slate-600">
+        Sur le téléphone Android où <b>Wave Business</b> est installé, l'application <b>Passerelle Wave</b> lit la notification « Paiement réussi »
+        et la transmet à Jibiat. Un paiement annoncé du <b>même numéro</b> et du <b>même montant</b> est alors enregistré seul sur sa facture.
+        Dans le doute (autre numéro, autre montant, deux factures possibles), rien n'est validé : vous décidez comme avant.
+      </p>
+      <p v-if="settings.gateway.linked" :class="settings.gateway.seen_at ? 'text-emerald-700' : 'text-amber-700'">
+        {{ settings.gateway.seen_at ? `✓ Téléphone relié, vu ${dateTime(settings.gateway.seen_at)}.` : '✗ Code de liaison créé, mais le téléphone ne s\'est pas encore manifesté : collez le code dans l\'application, puis touchez « Essayer ».' }}
+      </p>
+      <p v-else class="text-slate-600">Aucun téléphone relié : les paiements sont validés à la main.</p>
+      <div v-if="gatewayCode" class="space-y-2 rounded-lg bg-emerald-50 p-3">
+        <p class="font-medium">Code de liaison (montré une seule fois)</p>
+        <p class="break-all rounded bg-white p-2 font-mono text-xs">{{ gatewayCode }}</p>
+        <p class="text-xs text-slate-600">Ouvrez cette page sur le téléphone, copiez le code et collez-le dans Passerelle Wave. Ne le partagez pas : il valide des paiements.</p>
+        <button type="button" class="btn-secondary" @click="copyGatewayCode">Copier le code</button>
+      </div>
+      <form class="flex flex-wrap items-end gap-3" @submit.prevent="linkGateway">
+        <div class="max-w-xs">
+          <label class="label" for="g-current">Votre mot de passe</label>
+          <input id="g-current" ref="gatewayPasswordInput" v-model="gatewayPassword" type="password" autocomplete="current-password" class="input">
+          <p class="mt-1 text-xs text-slate-600">Saisissez-le, puis touchez le bouton : le code de liaison s'affiche juste au-dessus.</p>
+        </div>
+        <button class="btn-primary" :disabled="gatewayBusy">{{ settings.gateway.linked ? 'Relier un autre téléphone' : 'Relier le téléphone' }}</button>
+        <button v-if="settings.gateway.linked" type="button" class="text-red-600 underline" @click="unlinkGateway">Délier</button>
+      </form>
+    </div>
 
     <div v-if="settings" class="card space-y-3 p-4 text-sm">
       <h2 class="font-semibold">Envoi des alertes</h2>
@@ -170,6 +214,17 @@ const qrBusy = ref(false)
 const gmailBusy = ref(false)
 const gmailClient = reactive({ client_id: '', client_secret: '' })
 const testResult = ref(null)
+const notifications = ref([])
+const gatewayCode = ref('')
+const gatewayPassword = ref('')
+const gatewayPasswordInput = ref(null)
+const gatewayBusy = ref(false)
+const OUTCOMES = {
+  matched: { label: 'Validé seul', tone: 'bg-emerald-100 text-emerald-900' },
+  unmatched: { label: 'Aucun paiement annoncé', tone: 'bg-amber-100 text-amber-900' },
+  ambiguous: { label: 'Plusieurs factures possibles', tone: 'bg-amber-100 text-amber-900' },
+  ignored: { label: 'Autre notification', tone: 'bg-slate-100 text-slate-700' },
+}
 
 const dateTime = (iso) => new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
@@ -182,7 +237,49 @@ function fill(data) {
 
 async function loadPending() {
   pending.value = (await http.get('/console/wave/payments')).data.data
+  notifications.value = (await http.get('/console/wave/notifications')).data.data
   loaded.value = true
+}
+
+async function linkGateway() {
+  // Mot de passe oublié : le dire clairement (la bulle du navigateur passe inaperçue sur téléphone)
+  if (!gatewayPassword.value) {
+    toasts.error('Saisissez d\'abord votre mot de passe de la console, puis touchez de nouveau le bouton.')
+    gatewayPasswordInput.value?.focus()
+    return
+  }
+  if (settings.value.gateway.linked && !await confirmDialog('Relier un autre téléphone ? Le téléphone déjà relié ne transmettra plus rien.')) return
+  gatewayBusy.value = true
+  try {
+    const data = (await http.post('/console/wave/gateway', { current_password: gatewayPassword.value })).data.data
+    fill(data)
+    gatewayCode.value = data.gateway_code
+    gatewayPassword.value = ''
+    toasts.success('Code de liaison créé : copiez-le dans Passerelle Wave.')
+  } catch (e) {
+    toasts.error(apiErrorMessage(e))
+  } finally {
+    gatewayBusy.value = false
+  }
+}
+
+async function unlinkGateway() {
+  if (!await confirmDialog('Délier le téléphone ? Les paiements Wave seront de nouveau validés à la main.')) return
+  try {
+    fill((await http.delete('/console/wave/gateway')).data.data)
+    gatewayCode.value = ''
+  } catch (e) {
+    toasts.error(apiErrorMessage(e))
+  }
+}
+
+async function copyGatewayCode() {
+  try {
+    await navigator.clipboard.writeText(gatewayCode.value)
+    toasts.success('Code copié.')
+  } catch {
+    toasts.error('Copie impossible : sélectionnez le code à la main.')
+  }
 }
 
 async function decide(p, decision) {

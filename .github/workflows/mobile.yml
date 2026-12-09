@@ -8,6 +8,7 @@ on:
     branches: [main, master]
     paths:
       - 'mobile/**'
+      - '!mobile/passerelle-wave/**'
       - 'resources/js/**'
       - 'resources/css/app.css'
       - 'vite.mobile.config.js'
@@ -17,6 +18,7 @@ on:
   pull_request:
     paths:
       - 'mobile/**'
+      - '!mobile/passerelle-wave/**'
       - 'resources/js/**'
       - 'vite.mobile.config.js'
       - 'package.json'

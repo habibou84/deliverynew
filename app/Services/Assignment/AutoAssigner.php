@@ -6,6 +6,7 @@ use App\Enums\AssignmentStatus;
 use App\Enums\AssignmentType;
 use App\Enums\OrderEventType;
 use App\Enums\OrderStatus;
+use App\Enums\PlatformFeature;
 use App\Enums\Role;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Company;
@@ -28,6 +29,8 @@ use Throwable;
  * Un livreur qui refuse, rend la mission ou reste injoignable est écarté pour cette course : son remplaçant la reçoit.
  * Automatisation suspendue (bouton du planning) : plus rien n'est confié.
  * Livraison du jour même (réglage à part) : le colis prêt va au livreur choisi par DeliveryChooser.
+ * Chemin retour (réglage à part, voir ReturnTrips) : il passe avant le planning pour les colis qu'un livreur en fin
+ * de tournée peut livrer en rentrant.
  * Ne fait jamais échouer la création ou la validation d'une course.
  */
 class AutoAssigner
@@ -42,6 +45,7 @@ class AutoAssigner
         private readonly DeliveryChooser $chooser,
         private readonly OrderDispatcher $dispatcher,
         private readonly OrderJournal $journal,
+        private readonly ReturnTrips $returns,
     ) {}
 
     /**
@@ -82,6 +86,17 @@ class AutoAssigner
     public function run(): int
     {
         $assigned = 0;
+
+        // Chemin retour d'abord : il passe avant le planning
+        Company::query()->where('status', 'active')->whereIn('return_trips', [Company::AUTO_TRIAL, Company::AUTO_ON])
+            ->whereNull('automation_paused_at')
+            ->each(function (Company $company) use (&$assigned) {
+                try {
+                    $assigned += count($this->returns->run($company));
+                } catch (Throwable $e) {
+                    report($e);
+                }
+            });
 
         Company::query()->where('status', 'active')->whereIn('auto_delivery', [Company::AUTO_TRIAL, Company::AUTO_ON])
             ->whereNull('automation_paused_at')
@@ -144,8 +159,15 @@ class AutoAssigner
     private function tryDelivery(Order $order, ?string $after): ?OrderAssignment
     {
         $company = Company::query()->find($order->company_id);
+        // Colis récupéré sur le chemin retour : il reste au livreur qui l'a en main
+        if ($company !== null && $this->returns->mode($company) === Company::AUTO_ON) {
+            $returned = $this->returns->delivery($order->fresh(), $company, CarbonImmutable::now($company->timezone ?: config('app.timezone')));
+            if ($returned !== null) {
+                return $returned;
+            }
+        }
         $mode = $company?->auto_delivery ?? Company::AUTO_OFF;
-        if ($company === null || $mode === Company::AUTO_OFF || $company->automationPaused()) {
+        if ($company === null || $mode === Company::AUTO_OFF || $company->automationPaused() || ! $company->hasFeature(PlatformFeature::Automation)) {
             return null;
         }
 
@@ -197,8 +219,15 @@ class AutoAssigner
     private function tryPickup(Order $order, ?string $after = null): ?OrderAssignment
     {
         $company = Company::query()->find($order->company_id);
+        // Un livreur en fin de tournée sur place, qui livrera en rentrant, passe avant le planning
+        if ($company !== null && $this->returns->mode($company) === Company::AUTO_ON) {
+            $mine = collect($this->returns->run($company))->firstWhere('order_id', $order->id);
+            if ($mine !== null) {
+                return $mine;
+            }
+        }
         $mode = $company?->auto_pickup ?? Company::AUTO_OFF;
-        if ($company === null || $mode === Company::AUTO_OFF || $company->automationPaused()) {
+        if ($company === null || $mode === Company::AUTO_OFF || $company->automationPaused() || ! $company->hasFeature(PlatformFeature::Automation)) {
             return null;
         }
 

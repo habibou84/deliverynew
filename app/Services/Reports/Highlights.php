@@ -25,6 +25,7 @@ class Highlights
             'zones' => $this->zones($data),
             'finances' => $this->finances($data),
             'live' => $this->live($data),
+            'watch' => $this->watch($data),
             default => [],
         };
 
@@ -109,6 +110,11 @@ class Highlights
         $weak = $rows->filter(fn ($r) => $r['success_rate'] !== null && $r['success_rate'] < 80)->pluck('name');
         if ($weak->isNotEmpty()) {
             $lines[] = ['text' => '**'.$weak->take(3)->join(', ', ' et ').'** '.($weak->count() > 1 ? 'sont' : 'est').' sous 80 % de réussite : à accompagner.', 'level' => 'bad'];
+        }
+        if (($back = (int) ($d['totals']['return_delivered'] ?? 0)) > 0) {
+            $top = collect($d['couriers'])->sortByDesc('return_delivered')->first();
+            $lines[] = ['text' => "**{$this->n($back)} colis** livré".($back > 1 ? 's' : '').' sur le chemin retour des livreurs'
+                .($top && $top['return_delivered'] > 0 ? ", dont {$this->n($top['return_delivered'])} par {$top['name']}" : '').'.', 'level' => 'good'];
         }
         if ($peak = $this->peak($d['workload'] ?? [])) {
             $lines[] = ['text' => "Moment le plus chargé : **{$peak}**."];
@@ -244,5 +250,22 @@ class Highlights
     private function duration(int $minutes): string
     {
         return $minutes < 60 ? "{$minutes} min" : intdiv($minutes, 60).' h '.str_pad((string) ($minutes % 60), 2, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return list<?string>
+     */
+    private function watch(array $data): array
+    {
+        $t = $data['totals'];
+        $first = collect($data['couriers'])->first(fn (array $r) => $r['signal_score'] > 0);
+
+        return [
+            $t['flagged'] > 0 ? "{$t['flagged']} livreur(s) avec au moins un signal à regarder." : 'Aucun signal sur la période. 👏',
+            $first ? "À voir en premier : {$first['name']} ({$first['signals'][0]['text']})." : null,
+            ($t['unreachable_no_call'] ?? 0) > 0 ? "{$t['unreachable_no_call']} clients déclarés injoignables ou absents sans aucun appel noté, sur {$t['unreachable']}." : null,
+            $t['mobile_own_phone'] > 0 ? "{$t['mobile_own_phone']} paiements mobile money reçus sur le téléphone d'un livreur, {$t['mobile_company']} sur le compte de l'agence." : null,
+        ];
     }
 }
