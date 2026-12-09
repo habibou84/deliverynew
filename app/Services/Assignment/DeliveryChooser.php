@@ -42,13 +42,24 @@ class DeliveryChooser
      */
     public function blocker(Order $order, Company $company, CarbonImmutable $now): ?string
     {
+        return match (true) {
+            ! in_array($order->status, self::READY, true) => 'colis pas encore prêt',
+            $order->assignments()->active()->whereIn('type', [AssignmentType::Delivery->value, AssignmentType::Return->value])->exists() => 'déjà confiée',
+            default => $this->dayBlocker($order, $company, $now),
+        };
+    }
+
+    /**
+     * Pourquoi la course ne peut pas être livrée aujourd'hui par l'automatisme, où que soit le colis
+     * (null : elle peut l'être). Sert aussi au chemin retour, avant même le ramassage.
+     */
+    public function dayBlocker(Order $order, Company $company, CarbonImmutable $now): ?string
+    {
         $today = $now->toDateString();
         $cutoff = $company->cutoffFor($today);
         $zone = $order->delivery_zone_id ? Zone::withoutGlobalScopes()->find($order->delivery_zone_id) : null;
 
         return match (true) {
-            ! in_array($order->status, self::READY, true) => 'colis pas encore prêt',
-            $order->assignments()->active()->whereIn('type', [AssignmentType::Delivery->value, AssignmentType::Return->value])->exists() => 'déjà confiée',
             (bool) $order->return_requested => 'retour demandé',
             $order->attempts_count >= $order->max_attempts => 'tentatives épuisées',
             ($order->delivery_scheduled_date?->toDateString() ?? $today) > $today => 'prévue un autre jour',
@@ -151,7 +162,7 @@ class DeliveryChooser
     }
 
     /** Véhicule adapté : pas de grand colis à pied, pas de très grand colis à vélo */
-    private function fits(Courier $courier, Order $order): bool
+    public function fits(Courier $courier, Order $order): bool
     {
         $weight = (float) ($order->weight_kg ?? 0);
         $huge = $order->package_size === 'XL' || $weight > 20;

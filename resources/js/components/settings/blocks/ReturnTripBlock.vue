@@ -36,8 +36,10 @@
         <p class="text-xs text-slate-600 mt-1">Par jour. Vide = sans limite.</p>
       </div>
     </div>
-    <p v-if="form.return_trips !== 'off'" class="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-      En préparation : pour l'instant ce réglage est seulement enregistré, les colis ne sont pas encore confiés sur le chemin retour.
+    <p v-if="form.return_trips !== 'off'" class="text-xs text-slate-600">
+      Il prend les ramassages sans livreur et ceux du planning pas encore commencés ; ceux que l'équipe a confiés à la
+      main ne bougent pas. Seuls partent les colis livrables aujourd'hui : avant l'heure limite, téléphone valable,
+      montant sous le plafond de la livraison automatique.
     </p>
   </SettingsBlock>
 </template>
