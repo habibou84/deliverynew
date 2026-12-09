@@ -51,6 +51,14 @@
         <span class="text-slate-600">À encaisser</span>
         <span class="text-3xl font-bold">{{ money(order.amounts.cod_amount) }}</span>
       </div>
+      <!-- Réponse du client au message du matin : comment il compte payer -->
+      <p v-if="mission.type === 'delivery' && order.amounts.cod_amount > 0 && order.payment_choice?.choice" :class="['flex items-start gap-2 rounded-xl p-3 font-semibold', order.payment_choice.choice === 'cash' ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-900']">
+        <span>{{ order.payment_choice.choice === 'cash' ? '💵' : '📱' }}</span>
+        <span>Le client a prévu de payer {{ order.payment_choice.choice === 'cash' ? 'en espèces : prévoyez la monnaie' : 'par mobile money' }}</span>
+      </p>
+      <p v-else-if="mission.type === 'delivery' && order.amounts.cod_amount > 0 && order.payment_choice?.usual" class="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">
+        Pas de réponse du client aujourd'hui. D'habitude, il paie {{ order.payment_choice.usual === 'cash' ? 'en espèces' : 'par mobile money' }}.
+      </p>
       <p v-if="order.from_warehouse && mission.type === 'delivery' && ['delivery_assigned', 'at_hub'].includes(order.status)" class="flex items-start gap-2 rounded-xl bg-sky-50 p-3 text-sky-900">
         <Icone nom="depot" /><span>À récupérer à l'entrepôt <strong>{{ order.pickup.hub_name }}</strong><span v-if="order.pickup.address"> · {{ order.pickup.address }}</span></span>
       </p>
@@ -402,7 +410,7 @@ async function move(status) {
 
 function openDelivered() {
   Object.assign(delivery, {
-    collected_amount: order.value.amounts.cod_amount, payment_method: 'cash', received_by_company: false, transaction_ref: '', note: '', delivery_code: '',
+    collected_amount: order.value.amounts.cod_amount, payment_method: order.value.payment_choice?.choice === 'mobile_money' ? 'wave' : 'cash', received_by_company: false, transaction_ref: '', note: '', delivery_code: '',
     shipping_carrier: recentCarriers.value[0] || '', shipping_fee: order.value.shipping?.fee_estimate ?? 0, shipping_reference: '',
   })
   sheetError.value = ''

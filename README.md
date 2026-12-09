@@ -395,6 +395,17 @@ inchangé) et **à la course livrée** (`App\Services\Platform\DeliveryBilling`)
   sens, à partir du jour même (l'abonnement ne facture jamais les jours passés à la course livrée ; le solde Pro est
   gardé), et courses Pro offertes à la main.
 
+
+#### Confirmation du client le matin (module « Confirmation du client », compris dans le Pro)
+
+À partir de l'heure choisie (Règles des livreurs, 08:00 par défaut) et jusqu'à 19 h, `orders:payment-choice` (toutes les
+5 minutes) envoie à chaque client qui a un colis à payer aujourd'hui le modèle WhatsApp `livraison_du_jour` : montant,
+« vous payez seulement après avoir vu le colis », boutons **Mobile money** / **Espèces** (un message par client, ses colis
+réunis). Sa réponse (bouton, mots, ou « 1 » / « 2 ») est notée sur la course (`orders.payment_choice`), reçoit une
+réponse de suite (avoir le montant sur son compte, ou préparer le montant exact) et s'affiche chez le livreur et sur la
+fiche de la course ; sans réponse, le livreur voit le choix habituel du client. Interrupteur : WhatsApp › Messages
+automatiques (`companies.payment_ask`, éteint par défaut). Code : `App\Services\Orders\PaymentChoices`.
+
 ### Abonnements des entreprises : factures et paiements
 
 - **Facture mensuelle** (`billing:invoice`, le 1er à 01:30 pour le mois écoulé ; ou « Générer » dans la console,

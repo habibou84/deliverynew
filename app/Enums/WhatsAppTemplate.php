@@ -32,6 +32,7 @@ enum WhatsAppTemplate: string
     case RescheduleReminder = 'rappel_colis_a_reporter';
     case RescheduleDone = 'colis_reportes';
     case ConnectConfirm = 'connexion_boutique_a_confirmer';
+    case DeliveryToday = 'livraison_du_jour';
 
     public const LANGUAGE = 'fr';
 
@@ -42,6 +43,7 @@ enum WhatsAppTemplate: string
             self::OrderConfirmedForDate => 'Bonjour {{1}}, votre course {{2}} pour {{3}} est validée pour une livraison le {{4}} ({{5}}). Frais de livraison : {{6}}. Notre livreur passe bientôt récupérer le colis.',
             self::OrderPickedUp => 'Bonjour {{1}}, le colis {{2}} pour {{3}} a été récupéré par notre livreur. Il sera livré prochainement.',
             self::OutForDelivery => 'Bonjour {{1}}, votre colis de {{2}} est en route. Montant à payer au livreur : {{3}}. Code de livraison à lui donner : {{4}}. Suivi du colis : {{5}} . Merci de votre confiance.',
+            self::DeliveryToday => 'Bonjour {{1}}, votre colis de {{2}} vous sera livré aujourd\'hui par {{3}}. Montant à payer au livreur : {{4}}. Vous payez seulement après avoir vu le colis. Comment souhaitez-vous payer ? Répondez « Mobile money » ou « Espèces ». Merci.',
             self::OrderDelivered => 'Bonjour {{1}}, le colis {{2}} pour {{3}} a été livré. Montant encaissé : {{4}}. Merci de votre confiance.',
             self::DeliveryIncident => 'Bonjour {{1}}, incident sur le colis {{2}} pour {{3}} : {{4}}. Choisissez la suite depuis votre espace : {{5}} . Merci.',
             self::PayoutPaid => 'Bonjour {{1}}, votre reversement {{2}} de {{3}} a été effectué par {{4}}. Le détail est dans votre espace marchand. Merci.',
@@ -74,6 +76,7 @@ enum WhatsAppTemplate: string
             self::OrderConfirmedForDate => '📅 Course validée pour une date',
             self::OrderPickedUp => '📦 Colis récupéré',
             self::OutForDelivery => '🛵 Colis en route',
+            self::DeliveryToday => '📦 Livraison aujourd\'hui',
             self::OrderDelivered => '✅ Colis livré',
             self::DeliveryIncident => '⚠️ Incident de livraison',
             self::PayoutPaid => '💰 Reversement effectué',
@@ -99,7 +102,7 @@ enum WhatsAppTemplate: string
     public function audience(): string
     {
         return match ($this) {
-            self::OutForDelivery, self::ShippedRecipient, self::RatingRequest => 'client',
+            self::OutForDelivery, self::ShippedRecipient, self::RatingRequest, self::DeliveryToday => 'client',
             self::CashReceipt, self::CashReminder => 'courier',
             self::CashClosing, self::ManagerReport => 'team',
             default => 'merchant',
@@ -120,6 +123,7 @@ enum WhatsAppTemplate: string
             self::OrderPickedUp => 'Au marchand, quand le colis est récupéré',
             self::OutForDelivery => 'Au destinataire, quand le livreur part livrer (avec le code de livraison)',
             self::OrderDelivered => 'Au marchand, quand le colis est livré',
+            self::DeliveryToday => 'Au destinataire, le matin de la livraison : montant à payer et choix du paiement (boutons Mobile money ou Espèces)',
             self::DeliveryIncident => 'Au marchand, en cas d\'échec de livraison, de ramassage ou de report',
             self::PayoutPaid => 'Au marchand, quand son reversement est payé',
             self::ActivityReport => 'Au marchand, point quotidien ou hebdomadaire',
@@ -154,6 +158,7 @@ enum WhatsAppTemplate: string
             self::OrderPickedUp => ['Boutique Chic', 'LV-7K2M-9PQX', 'Awa Koné (Yopougon)'],
             self::OutForDelivery => ['Awa', 'Boutique Chic', '13 500 F', '4821', 'https://exemple.ci/suivi/LV-7K2M-9PQX'],
             self::OrderDelivered => ['Boutique Chic', 'LV-7K2M-9PQX', 'Awa Koné (Yopougon)', '13 500 F'],
+            self::DeliveryToday => ['Awa', 'Boutique Chic', 'Abidjan Express', '13 500 F'],
             self::DeliveryIncident => ['Boutique Chic', 'LV-7K2M-9PQX', 'Awa Koné (Yopougon)', 'Client injoignable', 'https://exemple.ci/marchand/courses/12'],
             self::PayoutPaid => ['Boutique Chic', 'RV-2610-0004', '154 000 F', 'Wave'],
             self::ActivityReport => ['Boutique Chic', 'du 08/10/2026', '24', '20', '3', '1', '310 000 F', '36 000 F', '6 000 F', '268 000 F'],
@@ -178,6 +183,20 @@ enum WhatsAppTemplate: string
     public function parameterCount(): int
     {
         return count($this->example());
+    }
+
+    /**
+     * Boutons de réponse rapide du modèle (WhatsApp officiel) : la réponse arrive comme un message portant ce texte.
+     * Par QR code, le message part en texte : la personne répond par les mêmes mots.
+     *
+     * @return list<string>
+     */
+    public function buttons(): array
+    {
+        return match ($this) {
+            self::DeliveryToday => ['Mobile money', 'Espèces'],
+            default => [],
+        };
     }
 
     /**

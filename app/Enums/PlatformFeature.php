@@ -14,6 +14,7 @@ enum PlatformFeature: string
     case AdvancedStats = 'advanced_stats';
     case CustomDomain = 'custom_domain';
     case Automation = 'automation';
+    case ClientConfirmation = 'client_confirmation';
 
     public function label(): string
     {
@@ -25,6 +26,7 @@ enum PlatformFeature: string
             self::AdvancedStats => 'Statistiques avancées',
             self::CustomDomain => 'Domaine personnalisé',
             self::Automation => 'Assignation automatique',
+            self::ClientConfirmation => 'Confirmation du client',
         };
     }
 
@@ -38,6 +40,7 @@ enum PlatformFeature: string
             self::AdvancedStats => 'Statistiques par zone et finances (revenus, dépenses, marge), export des tableaux vers Excel.',
             self::CustomDomain => 'L\'entreprise utilise sa propre adresse (ex. livraison.son-entreprise.ci) pour son espace, ses marchands, ses livreurs et ses liens de suivi.',
             self::Automation => 'Les ramassages et les livraisons sont confiés seuls au bon livreur (planning, zones, charge), avec passage au remplaçant quand il ne répond pas.',
+            self::ClientConfirmation => 'Le matin, chaque client reçoit un WhatsApp qui annonce sa livraison et lui demande comment il paiera (mobile money ou espèces) ; sa réponse s\'affiche chez le livreur.',
         };
     }
 

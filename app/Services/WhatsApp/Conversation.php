@@ -17,6 +17,7 @@ use App\Services\Accounts\PhoneVerifier;
 use App\Services\Couriers\CourierRatings;
 use App\Services\Messaging\Messenger;
 use App\Services\Orders\OrderService;
+use App\Services\Orders\PaymentChoices;
 use App\Services\Pricing\PricingService;
 use App\Services\Reports\OrderSummary;
 use App\Support\Money;
@@ -65,6 +66,7 @@ class Conversation
         private readonly CourierRatings $ratings,
         private readonly RescheduleConversation $reschedules,
         private readonly ReturnConversation $returns,
+        private readonly PaymentChoices $paymentChoices,
     ) {}
 
     /**
@@ -93,6 +95,13 @@ class Conversation
 
         // Message de vérification d'un numéro (inscription, mot de passe oublié)
         if (! $simulated && $type === 'text' && ($answer = $this->verifier->handleWhatsApp($company, $this->phone, $text)) !== null) {
+            $this->reply($answer);
+
+            return $this->done();
+        }
+
+        // Client prévenu de sa livraison du jour : il dit comment il paiera (« Mobile money » ou « Espèces »)
+        if (! $simulated && $type === 'text' && ($answer = $this->paymentChoices->handleWhatsApp($company, $this->phone, $text)) !== false) {
             $this->reply($answer);
 
             return $this->done();

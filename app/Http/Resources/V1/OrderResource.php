@@ -10,6 +10,7 @@ use App\Services\Couriers\ParcelRelays;
 use App\Services\Orders\AwaitingCourier;
 use App\Services\Orders\Cancellations;
 use App\Services\Orders\OrderService;
+use App\Services\Orders\PaymentChoices;
 use App\Services\Orders\Reschedules;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -108,6 +109,15 @@ class OrderResource extends JsonResource
                 'cod_amount' => $this->cod_amount,
                 'collected_amount' => $this->collected_amount,
             ],
+            // Réponse du client au message du matin (mobile_money ou cash) ; « usual » : son choix habituel, sans réponse
+            'payment_choice' => $this->when($this->payment_choice !== null || $this->payment_choice_asked_at !== null, fn () => [
+                'choice' => $this->payment_choice,
+                'label' => PaymentChoices::LABELS[$this->payment_choice] ?? null,
+                'asked_at' => $this->payment_choice_asked_at,
+                'answered_at' => $this->payment_choice_at,
+                // Sur la fiche seulement (pas dans les listes)
+                'usual' => $this->payment_choice === null && ! $request->routeIs('*.index') ? app(PaymentChoices::class)->usual($this->resource) : null,
+            ]),
             // Le code de livraison est communiqué au destinataire par le marchand
             // (puis par WhatsApp en phase 3) ; jamais au livreur.
             'delivery_code' => $this->when(! $isCourier, fn () => $this->delivery_code),
