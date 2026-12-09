@@ -684,6 +684,9 @@ sur les missions concernées ; dans la liste des courses de l'agence, la pastill
 sur **Livreurs libres** (`GET /couriers/availability`), la pastille « ↩ Sur le retour », la commune où il termine, ses
 communes retour, et pour une mission ramassage confiée à la main les colis « ↩ sur son retour » (`on_return_path`),
 même quand le chemin retour automatique est à l'arrêt.
+**Suivi** : l'onglet Livreurs des statistiques compte les colis livrés sur le chemin retour (`return_delivered`,
+colonne « Dont chemin retour » dès qu'il y en a, et une ligne dans « À retenir ») ; le message du matin rappelle à
+chaque livreur ses communes retour quand le chemin retour est actif.
 
 ### Courses sans livreur
 

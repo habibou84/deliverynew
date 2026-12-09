@@ -111,6 +111,11 @@ class Highlights
         if ($weak->isNotEmpty()) {
             $lines[] = ['text' => '**'.$weak->take(3)->join(', ', ' et ').'** '.($weak->count() > 1 ? 'sont' : 'est').' sous 80 % de réussite : à accompagner.', 'level' => 'bad'];
         }
+        if (($back = (int) ($d['totals']['return_delivered'] ?? 0)) > 0) {
+            $top = collect($d['couriers'])->sortByDesc('return_delivered')->first();
+            $lines[] = ['text' => "**{$this->n($back)} colis** livré".($back > 1 ? 's' : '').' sur le chemin retour des livreurs'
+                .($top && $top['return_delivered'] > 0 ? ", dont {$this->n($top['return_delivered'])} par {$top['name']}" : '').'.', 'level' => 'good'];
+        }
         if ($peak = $this->peak($d['workload'] ?? [])) {
             $lines[] = ['text' => "Moment le plus chargé : **{$peak}**."];
         }

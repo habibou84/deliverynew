@@ -222,6 +222,12 @@ class Statistics
             ->get(['order_events.id', 'order_assignments.courier_id'])
             ->groupBy('courier_id');
 
+        // Chemin retour : livraisons faites en rentrant (mission de livraison de source « retour »)
+        $returnTrip = DB::table('order_assignments')
+            ->whereIn('order_id', $delivered->flatten(1)->pluck('id'))
+            ->where('type', 'delivery')->where('status', 'completed')->where('source', 'return')
+            ->pluck('order_id')->flip();
+
         [$start, $end] = $this->utcRange($from, $to);
         $earnings = $withAmounts ? CourierEarning::forCompany($this->company->id)->whereBetween('created_at', [$start, $end])
             ->groupBy('courier_id')->selectRaw('courier_id, SUM(amount) AS total')->pluck('total', 'courier_id') : collect();
@@ -237,7 +243,7 @@ class Statistics
 
         $rows = Courier::forCompany($this->company->id)->with('user:id,name,status')
             ->when($this->courierId !== null, fn ($q) => $q->whereKey($this->courierId))->get()
-            ->map(function (Courier $courier) use ($delivered, $pickups, $returned, $failures, $earnings, $gaps, $withAmounts, $prevDelivered, $prevFailed) {
+            ->map(function (Courier $courier) use ($delivered, $pickups, $returned, $failures, $earnings, $gaps, $withAmounts, $prevDelivered, $prevFailed, $returnTrip) {
                 $own = $delivered->get($courier->id, collect());
                 $picked = $pickups->get($courier->id, collect());
                 $failed = $failures->get($courier->id, collect())->count();
@@ -251,6 +257,8 @@ class Statistics
                     'name' => $courier->user?->name ?? "Livreur n° {$courier->id}",
                     'active' => $courier->user?->status?->value === 'active',
                     'delivered' => $own->count(),
+                    // Dont livrées sur son chemin retour
+                    'return_delivered' => $own->filter(fn (Order $o) => $returnTrip->has($o->id))->count(),
                     'pickups' => $picked->count(),
                     'failed' => $failed,
                     'returned' => $returned->get($courier->id, collect())->count(),
@@ -286,6 +294,7 @@ class Statistics
             'workload' => array_values(array_map('array_values', $workload)),
             'totals' => [
                 'delivered' => $rows->sum('delivered'),
+                'return_delivered' => $rows->sum('return_delivered'),
                 'failed' => $rows->sum('failed'),
                 'success_rate' => $this->rate($rows->sum('delivered'), $rows->sum('delivered') + $rows->sum('failed')),
                 'active_couriers' => $rows->filter(fn (array $r) => $r['days_worked'] > 0)->count(),

@@ -194,6 +194,7 @@
             <tr v-for="r in sortedCouriers" :key="r.id" :class="r.active ? '' : 'text-slate-600'">
               <td class="p-2 font-medium">{{ r.name }}<span v-if="!r.active" class="ml-1 text-xs">(inactif)</span></td>
               <td class="p-2 text-right font-semibold">{{ r.delivered }}</td>
+              <td v-if="hasReturnTrips" class="p-2 text-right">{{ r.return_delivered || '—' }}</td>
               <td class="p-2 text-right">{{ r.pickups }}</td>
               <td class="p-2 text-right">{{ r.failed }}</td>
               <td class="p-2 text-right">
@@ -361,6 +362,8 @@ const showTable = ref(false)
 const ov = computed(() => data.overview)
 const dl = computed(() => data.deliveries)
 const cr = computed(() => data.couriers)
+// Colonne « Dont chemin retour » : seulement quand des colis ont été livrés ainsi sur la période
+const hasReturnTrips = computed(() => (cr.value?.totals?.return_delivered ?? 0) > 0)
 const withAmounts = computed(() => auth.can('finance.view'))
 
 async function load() {
@@ -432,6 +435,7 @@ const outcomes = [
 const courierColumns = computed(() => [
   { key: 'name', label: 'Livreur' },
   { key: 'delivered', label: 'Livrées', align: 'right' },
+  ...(hasReturnTrips.value ? [{ key: 'return_delivered', label: 'Dont chemin retour', align: 'right' }] : []),
   { key: 'pickups', label: 'Ramassages', align: 'right' },
   { key: 'failed', label: 'Échecs', align: 'right' },
   { key: 'success_rate', label: 'Réussite', align: 'right' },
