@@ -936,6 +936,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
             // Statistiques avancées : selon la formule de l'entreprise
             Route::get('zones', 'zones')->middleware('feature:advanced_stats')->name('zones');
             Route::get('finances', 'finances')->middleware('feature:advanced_stats')->name('finances');
+            Route::get('watch', 'watch')->middleware('feature:courier_watch')->name('watch');
         });
 
         // Caisse et finances (droits vérifiés dans le contrôleur : finance.view / finance.manage)

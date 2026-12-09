@@ -17,6 +17,7 @@ enum PlatformFeature: string
     case ClientConfirmation = 'client_confirmation';
     case CallProof = 'call_proof';
     case DoorPayment = 'door_payment';
+    case CourierWatch = 'courier_watch';
 
     public function label(): string
     {
@@ -31,6 +32,7 @@ enum PlatformFeature: string
             self::ClientConfirmation => 'Confirmation du client',
             self::CallProof => 'Preuve d\'appel',
             self::DoorPayment => 'Paiement Wave à la porte',
+            self::CourierWatch => 'Surveillance des livreurs',
         };
     }
 
@@ -47,6 +49,7 @@ enum PlatformFeature: string
             self::ClientConfirmation => 'Le matin, chaque client reçoit un WhatsApp qui annonce sa livraison et lui demande comment il paiera (mobile money ou espèces) ; sa réponse s\'affiche chez le livreur.',
             self::CallProof => 'Les appels du livreur au client sont notés sur la course ; l\'application Android relit le journal du téléphone (heure et durée réelles) : un client « injoignable » a-t-il vraiment été appelé ?',
             self::DoorPayment => 'Le livreur montre le QR code du compte Wave de l\'agence ; le paiement du client est confirmé tout seul par la notification de Wave Business, et validé d\'office à la caisse.',
+            self::CourierWatch => 'Statistiques › Surveillance : pour chaque livreur, les clients dits injoignables sans appel, les paiements mobile money reçus sur son téléphone, les écarts de caisse et les avis, avec des signaux à traiter.',
         };
     }
 

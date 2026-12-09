@@ -6,9 +6,13 @@ use App\Enums\LedgerEntryType;
 use App\Enums\MerchantStatus;
 use App\Enums\OrderEventType;
 use App\Enums\OrderStatus;
+use App\Enums\PaymentMethod;
+use App\Enums\PlatformFeature;
+use App\Models\CashCollection;
 use App\Models\Company;
 use App\Models\Courier;
 use App\Models\CourierEarning;
+use App\Models\CourierRating;
 use App\Models\CourierRemittance;
 use App\Models\Live;
 use App\Models\LiveCharge;
@@ -16,11 +20,13 @@ use App\Models\LiveOrder;
 use App\Models\Merchant;
 use App\Models\MerchantLedgerEntry;
 use App\Models\Order;
+use App\Models\OrderCall;
 use App\Models\OrderEvent;
 use App\Models\OrderExpense;
 use App\Models\Zone;
 use App\Services\Finance\CourierCash;
 use App\Services\Finance\MerchantPayouts;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -283,6 +289,93 @@ class Statistics
                 'failed' => $rows->sum('failed'),
                 'success_rate' => $this->rate($rows->sum('delivered'), $rows->sum('delivered') + $rows->sum('failed')),
                 'active_couriers' => $rows->filter(fn (array $r) => $r['days_worked'] > 0)->count(),
+            ],
+        ];
+    }
+
+    /**
+     * Surveillance des livreurs : ce que chacun déclare, comparé à ce que l'application a constaté. Clients dits
+     * injoignables ou absents sans aucun appel noté (preuve d'appel), appels décrochés, paiements mobile money reçus
+     * sur son propre téléphone plutôt que sur le compte de l'agence, écarts de caisse, avis des clients. Chaque
+     * livreur reçoit ses signaux, les plus sérieux d'abord.
+     *
+     * @return array<string, mixed>
+     */
+    public function watch(CarbonInterface $from, CarbonInterface $to): array
+    {
+        [$start, $end] = $this->utcRange($from, $to);
+        $base = collect($this->couriers($from, $to, true)['couriers'])->keyBy('id');
+        $users = Courier::forCompany($this->company->id)->whereKey($base->keys())->pluck('user_id', 'id');
+
+        // Échecs « injoignable » ou « absent », avec ou sans appel du livreur au client avant de les déclarer
+        $unreachable = $this->failureEvents($from, $to)
+            ->join('order_assignments', 'order_assignments.id', '=', 'order_events.assignment_id')
+            ->join('incident_reasons', 'incident_reasons.id', '=', 'order_events.incident_reason_id')
+            ->whereIn('incident_reasons.code', ['unreachable', 'absent'])
+            ->get(['order_events.id', 'order_events.order_id', 'order_events.created_at', 'order_assignments.courier_id']);
+        $calls = OrderCall::withoutGlobalScopes()->where('company_id', $this->company->id)
+            ->whereBetween('started_at', [$start->copy()->subDay(), $end])->get(['order_id', 'user_id', 'party', 'started_at', 'verified', 'duration_seconds']);
+        $callsByOrder = $calls->where('party', 'recipient')->groupBy(fn (OrderCall $c) => $c->order_id.':'.$c->user_id);
+        $callsByUser = $calls->filter(fn (OrderCall $c) => $c->started_at->between($start, $end))->groupBy('user_id');
+
+        $collections = CashCollection::query()->where('company_id', $this->company->id)->whereBetween('collected_at', [$start, $end])
+            ->get(['courier_id', 'method', 'received_by_company', 'company_confirmed_at', 'amount_collected'])->groupBy('courier_id');
+        $ratings = CourierRating::forCompany($this->company->id)->whereNull('cancelled_at')->whereBetween('created_at', [$start, $end])
+            ->groupBy('courier_id')->selectRaw('courier_id, AVG(score) AS average, COUNT(*) AS total')->get()->keyBy('courier_id');
+        $threshold = (float) ($this->company->rating_alert_threshold ?: 3.5);
+        $teamRate = $this->rate($base->sum('delivered'), $base->sum('delivered') + $base->sum('failed'));
+        $proof = $this->company->hasFeature(PlatformFeature::CallProof);
+
+        $rows = $base->map(function (array $r) use ($users, $unreachable, $callsByOrder, $callsByUser, $collections, $ratings, $threshold, $teamRate, $proof) {
+            $userId = $users[$r['id']] ?? null;
+            $own = $unreachable->where('courier_id', $r['id']);
+            $noCall = $own->filter(fn ($e) => $callsByOrder->get($e->order_id.':'.$userId, collect())
+                ->filter(fn (OrderCall $c) => $c->started_at->lte($e->created_at))->isEmpty())->count();
+            $made = $callsByUser->get($userId, collect());
+            $verified = $made->where('verified', true);
+            $paid = $collections->get($r['id'], collect());
+            $mobile = $paid->filter(fn (CashCollection $c) => $c->method !== PaymentMethod::Cash);
+            $ownPhone = $mobile->where('received_by_company', false);
+            $rating = $ratings->get($r['id']);
+            $average = $rating ? round((float) $rating->average, 1) : null;
+
+            $signals = array_values(array_filter([
+                $proof && $noCall >= 2 ? ['level' => $noCall >= 5 ? 'high' : 'medium', 'text' => "{$noCall} clients déclarés injoignables ou absents sans aucun appel noté"] : null,
+                $ownPhone->count() >= 3 ? ['level' => 'medium', 'text' => $ownPhone->count().' paiements mobile money reçus sur son téléphone ('.Money::format((int) $ownPhone->sum('amount_collected')).')'] : null,
+                $r['cash_gap'] < 0 ? ['level' => 'high', 'text' => 'Écart de caisse : '.Money::format((int) $r['cash_gap'])] : null,
+                $teamRate !== null && $r['success_rate'] !== null && $r['delivered'] + $r['failed'] >= 10 && $r['success_rate'] <= $teamRate - 15
+                    ? ['level' => 'medium', 'text' => "Réussite de {$r['success_rate']} %, loin de l'équipe ({$teamRate} %)"] : null,
+                $average !== null && $rating->total >= 3 && $average < $threshold ? ['level' => 'medium', 'text' => "Avis des clients : {$average} / 5 sur {$rating->total} avis"] : null,
+            ]));
+
+            return [
+                'id' => $r['id'], 'name' => $r['name'], 'active' => $r['active'],
+                'delivered' => $r['delivered'], 'failed' => $r['failed'], 'success_rate' => $r['success_rate'],
+                'unreachable' => $own->count(),
+                'unreachable_no_call' => $proof ? $noCall : null,
+                'calls' => $proof ? $made->count() : null,
+                // Parmi les appels lus dans le journal du téléphone : part de ceux où le client a décroché
+                'answered_rate' => $proof ? $this->rate($verified->where('duration_seconds', '>', 0)->count(), $verified->count()) : null,
+                'cash_count' => $paid->count() - $mobile->count(),
+                'mobile_company' => $mobile->count() - $ownPhone->count(),
+                'mobile_own_phone' => $ownPhone->count(),
+                'cash_gap' => $r['cash_gap'],
+                'rating' => $average,
+                'signals' => $signals,
+                'signal_score' => collect($signals)->sum(fn (array $s) => $s['level'] === 'high' ? 2 : 1),
+            ];
+        })->sortBy([['signal_score', 'desc'], ['name', 'asc']])->values();
+
+        return [
+            'period' => $this->period($from, $to),
+            'call_proof' => $proof,
+            'couriers' => $rows,
+            'totals' => [
+                'flagged' => $rows->where('signal_score', '>', 0)->count(),
+                'unreachable' => $rows->sum('unreachable'),
+                'unreachable_no_call' => $proof ? $rows->sum('unreachable_no_call') : null,
+                'mobile_own_phone' => $rows->sum('mobile_own_phone'),
+                'mobile_company' => $rows->sum('mobile_company'),
             ],
         ];
     }

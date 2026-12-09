@@ -429,6 +429,15 @@ confirmé). L'écran du livreur passe au vert et l'encaissement, livré avec la 
 à la caisse (`company_confirmed_at`). Sans téléphone relié ou sans notification : référence saisie à la main et
 vérification par la caisse, comme avant. Code : `App\Services\Payments\DoorPayments`.
 
+
+#### Surveillance des livreurs (module « Surveillance des livreurs », compris dans le Pro)
+
+Statistiques › Surveillance (`GET stats/watch`, `Statistics::watch`) : pour chaque livreur sur la période, les clients
+déclarés injoignables ou absents sans aucun appel noté avant (preuve d'appel), les appels et la part décrochée, les
+paiements en espèces, mobile money sur le compte de l'agence ou sur son propre téléphone, l'écart de caisse et les avis.
+Des signaux (« important », « à surveiller ») classent les livreurs à voir en premier. Réservé aux comptes qui voient
+les finances.
+
 ### Abonnements des entreprises : factures et paiements
 
 - **Facture mensuelle** (`billing:invoice`, le 1er à 01:30 pour le mois écoulé ; ou « Générer » dans la console,
