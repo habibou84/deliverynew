@@ -8,6 +8,7 @@ use App\Models\Plan;
 use App\Models\User;
 use App\Services\Platform\AppOptions;
 use App\Services\Platform\Billing;
+use App\Services\Platform\Features;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -63,7 +64,10 @@ class AppOptionsTest extends TestCase
         Sanctum::actingAs($this->courierA->user);
         $this->postJson('/api/v1/subscription/apps/android')->assertForbidden();
 
-        // Console : pas de nouvelle version tant que l'option n'est pas acceptée
+        // Console : pas de nouvelle version tant que l'option n'est pas acceptée (espace e-commerçant coupé, comme en
+        // production : seule l'application livreur est en jeu)
+        config(['platform.features_granted' => []]);
+        app(Features::class)->forget();
         Sanctum::actingAs($this->root);
         $this->postJson("/api/v1/console/branded-apps/{$this->company->id}")->assertCreated()
             ->assertJsonPath('data.access.allowed', false)->assertJsonPath('data.access.status', 'pending');

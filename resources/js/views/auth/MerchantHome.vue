@@ -11,7 +11,10 @@
     <!-- La connexion d'abord ; la présentation à côté (ordinateur) ou en dessous (téléphone) -->
     <section :class="['grid md:grid-cols-2', nativeApp ? 'min-h-screen' : 'md:min-h-[calc(100vh-4rem)]']" :style="{ paddingTop: nativeApp ? 'env(safe-area-inset-top)' : null }">
       <div class="flex flex-col justify-center px-5 py-8 md:px-16 md:py-12">
-        <div class="w-full max-w-sm mx-auto md:mx-0 space-y-5">
+        <div v-if="branding.loaded && branding.merchant_space === false" class="w-full max-w-sm mx-auto md:mx-0">
+          <UseJibiatMarchand :url="branding.jibiat_marchand_url" :company="branding.name" />
+        </div>
+        <div v-else class="w-full max-w-sm mx-auto md:mx-0 space-y-5">
           <BrandLogo v-if="nativeApp" size="lg" :with-name="false" />
           <div>
             <h1 class="text-[28px] md:text-3xl font-extrabold tracking-tight">Bienvenue 👋</h1>
@@ -102,6 +105,7 @@
 </template>
 
 <script setup>
+import UseJibiatMarchand from '../../components/merchant/UseJibiatMarchand.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '../../components/mobile/AppIcon.vue'

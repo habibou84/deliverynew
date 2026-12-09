@@ -6,6 +6,10 @@
  * l'installation sert une seule entreprise (BRANDING_COMPANY, sinon la première).
  */
 return [
+
+    // Fonctionnalités « sur autorisation » accordées d'office à toutes les entreprises de cette installation
+    // (clés séparées par des virgules ; vide en production : Jibiat les accorde une par une dans la console)
+    'features_granted' => array_values(array_filter(array_map('trim', explode(',', (string) env('FEATURES_GRANTED', ''))))),
     // Éditeur de la plateforme (politique de confidentialité, demandes de suppression)
     'operator' => env('PLATFORM_OPERATOR', env('APP_NAME', 'Jibiat')),
     'contact_email' => env('PLATFORM_CONTACT_EMAIL'),

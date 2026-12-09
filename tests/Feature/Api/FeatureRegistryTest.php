@@ -42,7 +42,9 @@ class FeatureRegistryTest extends TestCase
     {
         // Sans formule : tout, sauf ce qui demande une autorisation de Jibiat
         foreach (PlatformFeature::cases() as $feature) {
-            $this->assertSame($feature->tier() !== PlatformFeature::GRANT, $this->company->hasFeature($feature));
+            // (l'espace e-commerçant est accordé d'office dans les tests : FEATURES_GRANTED de phpunit.xml)
+            $granted = in_array($feature->value, config('platform.features_granted'), true);
+            $this->assertSame($feature->tier() !== PlatformFeature::GRANT || $granted, $this->company->hasFeature($feature));
         }
         $this->assertSame(Features::BY_NO_PLAN, app(Features::class)->state($this->company, PlatformFeature::Stock)['source']);
 

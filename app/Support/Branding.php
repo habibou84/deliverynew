@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\CompanyStatus;
+use App\Enums\PlatformFeature;
 use App\Models\Company;
 
 /**
@@ -58,6 +59,9 @@ class Branding
             'logo_url' => self::logoUrl($company),
             // Inscription en ligne des e-commerçants ouverte
             'signup_open' => (bool) $company?->merchantSignupOpen(),
+            // Espace e-commerçant de l'entreprise coupé : ses e-commerçants passent par Jibiat Marchand
+            'merchant_space' => $company === null || $company->hasFeature(PlatformFeature::MerchantSpace),
+            'jibiat_marchand_url' => $company?->jibiatMarchandInviteUrl(),
             // Couleurs des espaces, noms et icônes des applications
             'appearance' => Appearance::for($company),
         ];

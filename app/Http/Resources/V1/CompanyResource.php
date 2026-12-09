@@ -37,6 +37,9 @@ class CompanyResource extends JsonResource
             'merchant_edit_approval' => $this->merchant_edit_approval ?? 'price',
             'relay_required' => (bool) ($this->relay_required ?? true),
             // Relais entre livreurs coupés : pas d'écran Relais, le livreur qui livre part sans relais
+            // Espace e-commerçant de l'entreprise ouvert ; sinon ses e-commerçants passent par Jibiat Marchand
+            'merchant_space' => $this->resource->hasFeature(PlatformFeature::MerchantSpace),
+            'jibiat_marchand_url' => $this->resource->jibiatMarchandInviteUrl(),
             'relays_enabled' => (bool) ($this->relays_enabled ?? true) && $this->resource->hasFeature(PlatformFeature::Relays),
             'default_max_attempts' => $this->default_max_attempts,
             'require_delivery_code' => $this->require_delivery_code,
