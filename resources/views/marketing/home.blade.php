@@ -1,6 +1,6 @@
 @extends('marketing.layout')
 
-@section('description', 'Trouvez de nouveaux clients : les marchands de Jibiat Marchand cherchent un livreur, et ils vous trouvent. Jibiat envoie aussi vos courses au bon livreur, vous alerte et fait le point de caisse. '.($delivery ? 'Fonctions de base gratuites, sans limite de durée.' : 'Essai gratuit de '.$trialDays.' jours.'))
+@section('description', 'Trouvez de nouveaux clients : les marchands de Jibiat Marchand cherchent un livreur, et ils vous trouvent. Jibiat envoie aussi vos courses au bon livreur, vous alerte et fait le point de caisse. '.($delivery ? 'Gestion des courses, des livreurs et de la caisse gratuite, sans limite de durée.' : 'Essai gratuit de '.$trialDays.' jours.'))
 
 @push('head')
     <script type="application/ld+json">
@@ -38,7 +38,7 @@
                 <div class="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
                     @if ($signupUrl)
                         <a href="{{ $signupUrl }}" class="btn-brand w-full px-7 py-3.5 text-base sm:w-auto">
-                            {{ $delivery ? 'Commencer gratuitement' : 'Essayer gratuitement'.($trialDays > 0 ? ' '.$trialDays.' jours' : '') }}
+                            {{ $delivery ? 'Créer mon espace gratuit' : 'Essayer gratuitement'.($trialDays > 0 ? ' '.$trialDays.' jours' : '') }}
                             <x-marketing.icon name="arrow" class="size-5" />
                         </a>
                     @endif
@@ -308,7 +308,7 @@
             <div class="mx-auto mb-12 max-w-2xl text-center">
                 <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">Des tarifs simples</h2>
                 @if ($delivery)
-                    <p class="mt-4 text-lg text-slate-600">Les fonctions de base sont gratuites, sans limite de durée. Vous payez seulement pour aller plus loin, à la course livrée.</p>
+                    <p class="mt-4 text-lg text-slate-600">Enregistrer vos courses, les suivre, gérer vos livreurs et votre caisse vous-même : c'est gratuit, sans limite de durée. Vous voulez aller plus loin ? Passez à l'offre Pro : Jibiat travaille à votre place.</p>
                 @else
                     <p class="mt-4 text-lg text-slate-600">Un abonnement mensuel selon votre activité.{{ $trialDays > 0 ? ' '.$trialDays.' jours d\'essai gratuit pour commencer.' : '' }}</p>
                 @endif
@@ -356,7 +356,7 @@
             <p class="relative mx-auto mt-4 max-w-xl text-lg text-white/90">Créez votre espace en 2 minutes, ou parlons de votre entreprise sur WhatsApp.</p>
             <div class="relative mt-8 flex flex-col justify-center gap-3 sm:flex-row">
                 @if ($signupUrl)
-                    <a href="{{ $signupUrl }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-7 py-3.5 font-semibold text-brand-700 shadow-lg hover:bg-brand-50">{{ $delivery ? 'Commencer gratuitement' : 'Commencer l\'essai gratuit' }}</a>
+                    <a href="{{ $signupUrl }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-7 py-3.5 font-semibold text-brand-700 shadow-lg hover:bg-brand-50">{{ $delivery ? 'Créer mon espace gratuit' : 'Commencer l\'essai gratuit' }}</a>
                 @endif
                 @if ($demoUrl)
                     <a href="{{ $demoUrl }}" class="inline-flex items-center justify-center gap-2 rounded-xl px-7 py-3.5 font-semibold text-white ring-1 ring-white/50 hover:bg-white/10" rel="noopener" target="_blank">

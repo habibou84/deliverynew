@@ -41,8 +41,8 @@ class MarketingSiteTest extends TestCase
 
         $this->get('http://jibiat.test/')
             ->assertOk()
-            ->assertSee('Commencer gratuitement')
-            ->assertSee('Les fonctions de base sont gratuites, sans limite de durée')
+            ->assertSee('Créer mon espace gratuit')
+            ->assertSee('gratuit, sans limite de durée. Vous voulez aller plus loin ? Passez à l\'offre Pro', false)
             ->assertSee('F CFA, pour toujours')
             ->assertSee('100 courses Pro offertes')
             ->assertSee('300 courses pour 6 000 F')
@@ -51,10 +51,10 @@ class MarketingSiteTest extends TestCase
             ->assertDontSee('?formule=', false);
 
         $this->get('http://jibiat.test/tarifs')->assertOk()
-            ->assertSee('Gratuit pour commencer. Payant pour aller plus loin.')
+            ->assertSee('Gérer votre entreprise de livraison : gratuit.')
             ->assertSee('Comment se paie le Pro ?')
             ->assertDontSee('essai gratuit');
-        $this->get('http://jibiat.test/fonctionnalites')->assertOk()->assertSee('Commencer gratuitement')->assertDontSee('essai gratuit');
+        $this->get('http://jibiat.test/fonctionnalites')->assertOk()->assertSee('Créer mon espace gratuit')->assertDontSee('essai gratuit');
         $this->get('http://jibiat.test/annuaire')->assertOk()->assertDontSee('Essai gratuit');
     }
 

@@ -22,7 +22,7 @@
         @if ($signupUrl || $demoUrl)
             <div class="mt-auto pt-8">
                 <a href="{{ $signupUrl ?: $demoUrl }}" class="btn-ghost w-full ring-slate-300 hover:bg-slate-50" @unless ($signupUrl) rel="noopener" target="_blank" @endunless>
-                    {{ $signupUrl ? 'Commencer gratuitement' : 'Nous contacter' }}
+                    {{ $signupUrl ? 'Créer mon espace gratuit' : 'Nous contacter' }}
                 </a>
             </div>
         @endif
@@ -61,7 +61,7 @@
         @if ($signupUrl || $demoUrl)
             <div class="mt-auto pt-8">
                 <a href="{{ $signupUrl ?: $demoUrl }}" class="btn-brand w-full" @unless ($signupUrl) rel="noopener" target="_blank" @endunless>
-                    {{ $signupUrl ? 'Commencer gratuitement' : 'Nous contacter' }}
+                    {{ $signupUrl ? 'Créer mon espace gratuit' : 'Nous contacter' }}
                 </a>
             </div>
         @endif

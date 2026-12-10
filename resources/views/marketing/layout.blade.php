@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Jibiat · Le logiciel des entreprises de livraison')</title>
-    <meta name="description" content="@yield('description', 'Courses, livreurs, caisse, paie et e-commerçants : Jibiat gère toute votre entreprise de livraison, sur ordinateur et sur téléphone. '.($delivery ? 'Fonctions de base gratuites, sans limite de durée.' : 'Essai gratuit de '.$trialDays.' jours.'))">
+    <meta name="description" content="@yield('description', 'Courses, livreurs, caisse, paie et e-commerçants : Jibiat gère toute votre entreprise de livraison, sur ordinateur et sur téléphone. '.($delivery ? 'Gestion des courses, des livreurs et de la caisse gratuite, sans limite de durée.' : 'Essai gratuit de '.$trialDays.' jours.'))">
     <link rel="canonical" href="{{ url()->current() }}">
     <meta name="theme-color" content="#0b1120">
     <link rel="icon" type="image/png" href="/marketing/favicon.png">
@@ -50,7 +50,7 @@
                     <a href="{{ $demoUrl }}" class="hidden rounded-xl px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/25 hover:bg-white/10 sm:inline-flex" rel="noopener" target="_blank">Demander une démo</a>
                 @endif
                 @if ($signupUrl)
-                    <a href="{{ $signupUrl }}" class="btn-brand px-4 py-2 text-sm whitespace-nowrap">@if ($delivery)Commencer<span class="hidden sm:inline">&nbsp;gratuitement</span>@else Essai gratuit @endif</a>
+                    <a href="{{ $signupUrl }}" class="btn-brand px-4 py-2 text-sm whitespace-nowrap">@if ($delivery)Créer mon espace<span class="hidden sm:inline">gratuit</span>@else Essai gratuit @endif</a>
                 @endif
                 <details class="relative md:hidden">
                     <summary class="flex cursor-pointer list-none items-center rounded-lg p-2 text-white ring-1 ring-white/25" aria-label="Menu">
