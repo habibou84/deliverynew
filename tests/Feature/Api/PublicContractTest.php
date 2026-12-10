@@ -23,8 +23,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\Validator;
 use Jibiat\Socle\Contract\Contract;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\BuildsDeliveryWorld;
@@ -348,6 +350,75 @@ class PublicContractTest extends TestCase
             ->assertJsonPath('data.reports.daily.active', true)->assertJsonPath('data.reports.daily.send_time', '18:30')->assertJsonPath('data.reports.weekly.active', false);
         $this->assertContract('report-schedule', $schedule->json());
         $this->api('PUT', 'report-schedule', ['reports' => ['monthly' => ['active' => true, 'send_time' => '18:30']]])->assertJsonValidationErrors('reports');
+    }
+
+    /**
+     * Les schémas des envois (contrat 1.23) décrivent exactement ce que l'API valide : mêmes champs, mêmes champs
+     * obligatoires, pour chaque route d'écriture. Une règle ajoutée ou retirée ici sans le contrat casse ce test.
+     */
+    public function test_request_schemas_describe_what_the_api_validates(): void
+    {
+        $order = $this->createOrder();
+        $product = Product::create(['company_id' => $this->company->id, 'merchant_id' => $this->merchant->id, 'name' => 'Robe wax', 'sku' => 'ROBE-1']);
+        $method = MerchantPaymentMethod::create(['company_id' => $this->company->id, 'merchant_id' => $this->merchant->id, 'type' => 'wave', 'number' => '+2250709980885']);
+
+        // Règles vues par le validateur pendant l'appel
+        $rules = [];
+        $this->app['validator']->resolver(function ($translator, $data, $given, $messages, $attributes) use (&$rules) {
+            foreach ($given as $field => $rule) {
+                $rules[$field] = array_map(fn ($r) => is_object($r) ? class_basename($r) : (string) $r, is_string($rule) ? explode('|', $rule) : (array) $rule);
+            }
+
+            return new Validator($translator, $data, $given, $messages, $attributes);
+        });
+        // Champs de l'application de l'entreprise, jamais ouverts à une clé de marchand
+        $internal = ['merchant_id', 'reuse_order_id'];
+
+        $documented = collect(Route::getRoutes()->getRoutes())
+            ->filter(fn ($r) => str_starts_with($r->uri(), 'api/public/v1/'))
+            ->flatMap(fn ($r) => collect($r->methods())->intersect(['POST', 'PUT', 'PATCH'])
+                ->map(fn ($m) => $m.' /'.str_replace('{trackingCode}', '{tracking_code}', substr($r->uri(), strlen('api/public/v1/')))))
+            ->sort()->values()->all();
+        $this->assertSame($documented, collect(Contract::REQUESTS)->keys()->sort()->values()->all());
+
+        foreach (Contract::REQUESTS as $route => $name) {
+            [$verb, $path] = explode(' ', $route);
+            $uri = ltrim(str_replace(['{tracking_code}', '{method}', '{product}', '{reference}'], [$order->tracking_code, $method->id, $product->id, 'R-0000'], $path), '/');
+            $rules = [];
+            $this->api($verb, $uri, [], ['Idempotency-Key' => 'schema-'.md5($route)]);
+            if ($name === null) {
+                $this->assertSame([], $rules, $route);
+
+                continue;
+            }
+            // Champs refusés à une clé de marchand (montants calculés par l'entreprise, nouveau marchand) : hors contrat
+            $refused = collect($rules)->filter(fn (array $r) => in_array('ProhibitedIf', $r, true))->keys()->merge($internal)->all();
+            $validated = collect($rules)->reject(fn (array $r, string $field) => in_array(explode('.', $field)[0], $refused, true) || str_ends_with($field, '.*'));
+            $schema = Contract::requestSchema($name);
+            $this->assertEqualsCanonicalizing($validated->keys()->all(), $this->schemaFields($schema), $route);
+            $required = $validated->filter(fn (array $r, string $field) => ! str_contains($field, '.') && in_array('required', $r, true) && ! in_array('sometimes', $r, true))->keys()->all();
+            $this->assertEqualsCanonicalizing($required, $schema['required'] ?? [], "{$route} : champs obligatoires");
+        }
+    }
+
+    /**
+     * Champs d'un schéma d'envoi, écrits comme les règles de validation (« items.*.quantity », « reports.*.active »)
+     *
+     * @return list<string>
+     */
+    private function schemaFields(array $schema, string $prefix = ''): array
+    {
+        $fields = [];
+        foreach ($schema['properties'] ?? [] as $key => $sub) {
+            // Rythmes du point : « daily » et « weekly » sont validés ensemble (reports.*)
+            $name = $prefix === 'reports.' ? '*' : $key;
+            if ($name !== '*') {
+                $fields[] = $prefix.$name;
+            }
+            array_push($fields, ...$this->schemaFields($sub, $prefix.$name.'.'), ...$this->schemaFields($sub['items'] ?? [], $prefix.$name.'.*.'));
+        }
+
+        return array_values(array_unique($fields));
     }
 
     public function test_webhooks_sent_follow_the_contract(): void
