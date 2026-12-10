@@ -2,12 +2,23 @@
   <!-- Conseil du jour : rouvrir (livreurs libres) ou fermer (trop de courses sans livreur). Le dispatch décide. -->
   <section
     v-if="advice"
-    :class="['card flex flex-wrap items-start gap-4 px-5 py-4', advice.kind === 'reopen' ? 'border-emerald-300 bg-emerald-50' : 'border-amber-300 bg-amber-50']"
+    :class="['card flex flex-wrap gap-4 px-5', compact && !open ? 'items-center py-3' : 'items-start py-4', advice.kind === 'reopen' ? 'border-emerald-300 bg-emerald-50' : 'border-amber-300 bg-amber-50']"
     aria-live="polite"
     :aria-label="advice.kind === 'reopen' ? 'Conseil : rouvrir la journée' : 'Conseil : fermer la journée'"
   >
     <Icone :nom="advice.kind === 'reopen' ? 'jour-ouvert' : 'jour-ferme'" :class="advice.kind === 'reopen' ? 'text-emerald-700' : 'text-amber-800'" />
-    <div class="min-w-0 flex-1 space-y-1">
+    <!-- Version courte (poste de pilotage) : une ligne, le détail à la demande -->
+    <div v-if="compact && !open" class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <p>
+        <span class="font-semibold">{{ advice.kind === 'reopen' ? 'Vous pouvez rouvrir la journée' : 'Pensez à fermer la journée' }}</span>
+        <span class="text-sm text-slate-700">
+          · <template v-if="advice.kind === 'reopen'">{{ plural(advice.free_couriers, 'livreur libre', 'livreurs libres') }}</template>
+          <template v-else>{{ plural(advice.waiting, 'course attend', 'courses attendent') }} un livreur</template>
+        </span>
+      </p>
+      <button type="button" class="btn-secondary" @click="open = true">Voir le conseil</button>
+    </div>
+    <div v-else class="min-w-0 flex-1 space-y-1">
       <template v-if="advice.kind === 'reopen'">
         <p class="font-semibold">Vous pouvez rouvrir la journée</p>
         <p class="text-sm text-slate-700">
@@ -49,11 +60,12 @@ import http, { apiErrorMessage } from '../bootstrap/axios'
 import { useToastStore } from '../stores/toasts'
 import Icone from './ui/Icone.vue'
 
-const props = defineProps({ advice: { type: Object, default: null } })
+const props = defineProps({ advice: { type: Object, default: null }, compact: { type: Boolean, default: false } })
 const emit = defineEmits(['changed'])
 const toasts = useToastStore()
 const busy = ref(false)
 const until = ref('')
+const open = ref(false)
 
 watch(() => props.advice?.until, (value) => { if (value) until.value = value }, { immediate: true })
 
