@@ -394,6 +394,12 @@ inchangé) et **à la course livrée** (`App\Services\Platform\DeliveryBilling`)
   départ (100), seuil de solde bas, packs. **Fiche d'une entreprise** : bascule d'un mode à l'autre, dans les deux
   sens, à partir du jour même (l'abonnement ne facture jamais les jours passés à la course livrée ; le solde Pro est
   gardé), et courses Pro offertes à la main.
+- **Le Pro sous les yeux de l'entreprise** (`DeliveryBilling::glance`, `company.pro` de `/auth/me`) : solde en bas
+  du menu (« Pro · 87 courses », orange quand il est bas, rouge à l'arrêt), pastille **PRO** sur les menus, les
+  cartes et les réglages qui en dépendent (`components/pro/ProBadge.vue`), message de présentation de l'offre une
+  fois par personne qui gère l'abonnement après chaque passage à ce mode (`users.pro_intro_seen_at`), et page
+  « fait partie du Pro » (`/admin/pro`) à la place d'un module à l'arrêt, qui reste au menu. Rien de tout cela
+  pour une entreprise à l'abonnement.
 
 
 #### Confirmation du client le matin (module « Confirmation du client », compris dans le Pro)

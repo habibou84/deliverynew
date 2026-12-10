@@ -42,7 +42,7 @@
       >
         <span class="text-2xl leading-none" aria-hidden="true">{{ card.icon }}</span>
         <span class="min-w-0 flex-1 space-y-1">
-          <span class="block font-semibold">{{ card.title }}</span>
+          <span class="flex flex-wrap items-center gap-2 font-semibold">{{ card.title }}<ProBadge v-if="card.pro" :feature="card.pro" /></span>
           <span class="block text-sm text-slate-600">{{ card.description }}</span>
           <span v-if="card.summary" class="block text-xs font-medium text-slate-700">{{ card.summary }}</span>
           <!-- Aussi réglable depuis ces pages, par leur bouton ⚙️ -->
@@ -50,7 +50,7 @@
             <button v-for="a in card.also" :key="a.to" type="button" class="rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-800 hover:bg-sky-100" @click.prevent.stop="router.push(a.to)">aussi dans : {{ a.label }}</button>
           </span>
           <span v-if="card.links" class="flex flex-wrap gap-x-3 gap-y-1 pt-1">
-            <RouterLink v-for="l in card.links" :key="l.to" :to="l.to" class="text-sm font-medium text-blue-600">{{ l.label }} →</RouterLink>
+            <RouterLink v-for="l in card.links" :key="l.to" :to="l.to" class="inline-flex items-center gap-1.5 text-sm font-medium text-blue-600">{{ l.label }} →<ProBadge v-if="l.feature" :feature="l.feature" /></RouterLink>
           </span>
         </span>
       </component>
@@ -64,6 +64,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import http from '../../../bootstrap/axios'
 import GuideVideo from '../../../components/GuideVideo.vue'
+import ProBadge from '../../../components/pro/ProBadge.vue'
 import { useAuthStore } from '../../../stores/auth'
 import { ACCEPT_MODES, AUTO_MODES, DELIVERY_MODES, delay, VALIDATION_MODES } from './options'
 
@@ -77,7 +78,8 @@ const company = ref(null)
 const query = ref('')
 const setup = ref(null)
 
-const allowed = (item) => (!item.permission || auth.can(item.permission)) && (!item.feature || auth.hasFeature(item.feature))
+// Un module du Pro à l'arrêt reste visible : sa page dit comment le rallumer
+const allowed = (item) => (!item.permission || auth.can(item.permission)) && (!item.feature || auth.hasFeature(item.feature) || auth.isPro(item.feature))
 const onOff = (v) => (v ? 'oui' : 'non')
 
 const ALL = computed(() => {
@@ -91,7 +93,7 @@ const ALL = computed(() => {
       keywords: 'nom téléphone adresse accroche logo couleurs apparence icône application domaine',
     },
     {
-      key: 'automation', group: 'orders', icon: '⚡', title: 'Automatisation', to: '/admin/automatisation', permission: 'settings.manage',
+      key: 'automation', group: 'orders', icon: '⚡', title: 'Automatisation', to: '/admin/automatisation', permission: 'settings.manage', pro: 'automation',
       also: [{ to: '/admin/planning', label: 'Planning' }, { to: '/admin/courses', label: 'Courses' }],
       description: 'Validation des courses, heure limite et conseil de la journée, ramassage et livraison automatiques, chemin retour, acceptation des missions.',
       summary: c && `Validation ${mode?.short || '—'} · heure limite ${c.daily_cutoff_time?.slice(0, 5) || 'aucune'} · ramassage automatique ${AUTO_MODES.find((m) => m.value === c.auto_pickup)?.short || 'désactivé'} · livraison automatique ${DELIVERY_MODES.find((m) => m.value === c.auto_delivery)?.short || 'désactivée'} · missions ${ACCEPT_MODES.find((m) => m.value === c.mission_acceptance)?.short || 'au choix du livreur'}`,
@@ -164,6 +166,13 @@ const ALL = computed(() => {
       description: 'Votre formule et vos factures.',
       summary: `Formule ${auth.user.company.plan.name}`,
       keywords: 'abonnement formule facture paiement',
+    }] : []),
+    // À la course livrée : l'offre gratuite, le Pro et son solde
+    ...(auth.pro ? [{
+      key: 'billing', group: 'company', icon: '🧾', title: 'Mon abonnement', to: '/admin/abonnement', permission: 'settings.manage',
+      description: 'Votre offre gratuite, le Pro, votre solde de courses et vos factures.',
+      summary: auth.pro.active ? `Pro en marche · ${auth.pro.credits} course(s) au solde` : (auth.pro.enabled ? 'Pro à l\'arrêt : solde épuisé' : 'Pro éteint'),
+      keywords: 'abonnement offre gratuit pro solde pack courses recharger facture paiement',
     }] : []),
   ]
 })

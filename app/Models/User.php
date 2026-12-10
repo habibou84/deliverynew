@@ -54,6 +54,7 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'legacy_switched_at' => 'datetime',
             'setup_seen_at' => 'datetime',
+            'pro_intro_seen_at' => 'datetime',
             'password' => 'hashed',
             'status' => UserStatus::class,
             'two_factor_secret' => 'encrypted',
