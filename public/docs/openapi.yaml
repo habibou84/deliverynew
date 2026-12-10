@@ -255,6 +255,19 @@ paths:
       responses:
         '200': { description: Aperçu }
         '422': { description: 'Course qui ne peut plus être modifiée, ou champ refusé' }
+  /returning-parcels:
+    get:
+      tags: [Commandes]
+      summary: Colis en retour qui peuvent partir avec une autre commande
+      description: >-
+        Portée `orders:read`. Colis en retour du marchand, pas encore rendus. Pour en réutiliser un, créez la course
+        avec `reuse_tracking_code` : elle part sans ramassage et la course d'origine se termine `reassigned`, sans
+        frais de retour. Contrat `returning-parcel-list`.
+      parameters:
+        - { name: description, in: query, schema: { type: string }, description: 'Ne garder que les colis qui contiennent ces articles (séparés par des virgules)' }
+        - { name: 'items[][label]', in: query, schema: { type: string }, description: 'Ne garder que les colis qui contiennent cet article' }
+      responses:
+        '200': { description: Colis en retour réutilisables }
   /orders/{tracking_code}/decision:
     post:
       tags: [Courses]
@@ -820,6 +833,12 @@ components:
           description: >-
             Nom de la commune ou du quartier, tel que saisi par votre client (« Cocody », « yop siporex »).
             Zone inconnue ou ambiguë : erreur 422 sur ce champ, avec les zones possibles.
+        reuse_tracking_code:
+          type: string
+          example: LV-7Q2M9K
+          description: >-
+            Code de suivi d'un de vos colis en retour (voir `GET /returning-parcels`) : la course part avec ce colis,
+            sans ramassage, et la course d'origine se termine `reassigned`, sans frais de retour.
         shipping_city:
           type: string
           example: Bouaké

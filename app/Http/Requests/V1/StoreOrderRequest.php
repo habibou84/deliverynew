@@ -116,6 +116,8 @@ class StoreOrderRequest extends FormRequest
             'pickup_hub_id' => ['nullable', 'integer', Rule::exists('hubs', 'id')->where('company_id', $companyId)->where('is_active', true)],
             // Colis en retour du même e-commerçant qui part avec cette course (pas de ramassage)
             'reuse_order_id' => ['nullable', 'integer', Rule::exists('orders', 'id')->where('company_id', $companyId)],
+            // API publique (contrat 1.19) : le même colis, désigné par son code de suivi
+            'reuse_tracking_code' => ['nullable', 'string', 'max:40'],
             'pickup_zone_id' => ['nullable', 'integer', $zone],
             'pickup_zone' => ['nullable', 'string', 'max:150'],
             'pickup_place' => ['nullable', 'string', 'max:120'],
