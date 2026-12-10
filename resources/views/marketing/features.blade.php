@@ -222,11 +222,11 @@
         <div class="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 to-flame px-6 py-14 text-center text-white sm:px-12">
             <h2 class="relative text-3xl font-bold tracking-tight text-balance sm:text-4xl">Le mieux, c'est d'essayer</h2>
             <p class="relative mx-auto mt-4 max-w-xl text-lg text-white/90">
-                {{ $trialDays > 0 ? $trialDays.' jours gratuits, sans carte bancaire.' : 'Créez votre espace en 2 minutes.' }} Ou demandez-nous une démonstration sur WhatsApp.
+                {{ $delivery ? 'Enregistrer vos courses, les suivre, gérer vos livreurs et votre caisse vous-même : c\'est gratuit, sans limite de durée.' : ($trialDays > 0 ? $trialDays.' jours gratuits, sans carte bancaire.' : 'Créez votre espace en 2 minutes.') }} Ou demandez-nous une démonstration sur WhatsApp.
             </p>
             <div class="relative mt-8 flex flex-col justify-center gap-3 sm:flex-row">
                 @if ($signupUrl)
-                    <a href="{{ $signupUrl }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-7 py-3.5 font-semibold text-brand-700 shadow-lg hover:bg-brand-50">Commencer l'essai gratuit</a>
+                    <a href="{{ $signupUrl }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-7 py-3.5 font-semibold text-brand-700 shadow-lg hover:bg-brand-50">{{ $delivery ? 'Créer mon espace gratuit' : 'Commencer l\'essai gratuit' }}</a>
                 @endif
                 <a href="/tarifs" class="inline-flex items-center justify-center gap-2 rounded-xl px-7 py-3.5 font-semibold text-white ring-1 ring-white/50 hover:bg-white/10">Voir les tarifs</a>
             </div>

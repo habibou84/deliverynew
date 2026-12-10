@@ -1,6 +1,6 @@
 @extends('marketing.layout')
 
-@section('description', 'Trouvez de nouveaux clients : les marchands de Jibiat Marchand cherchent un livreur, et ils vous trouvent. Jibiat envoie aussi vos courses au bon livreur, vous alerte et fait le point de caisse. Essai gratuit de '.$trialDays.' jours.')
+@section('description', 'Trouvez de nouveaux clients : les marchands de Jibiat Marchand cherchent un livreur, et ils vous trouvent. Jibiat envoie aussi vos courses au bon livreur, vous alerte et fait le point de caisse. '.($delivery ? 'Gestion des courses, des livreurs et de la caisse gratuite, sans limite de durée.' : 'Essai gratuit de '.$trialDays.' jours.'))
 
 @push('head')
     <script type="application/ld+json">
@@ -38,7 +38,7 @@
                 <div class="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
                     @if ($signupUrl)
                         <a href="{{ $signupUrl }}" class="btn-brand w-full px-7 py-3.5 text-base sm:w-auto">
-                            Essayer gratuitement{{ $trialDays > 0 ? ' '.$trialDays.' jours' : '' }}
+                            {{ $delivery ? 'Créer mon espace gratuit' : 'Essayer gratuitement'.($trialDays > 0 ? ' '.$trialDays.' jours' : '') }}
                             <x-marketing.icon name="arrow" class="size-5" />
                         </a>
                     @endif
@@ -307,11 +307,15 @@
         <div class="mx-auto max-w-6xl px-4 sm:px-6">
             <div class="mx-auto mb-12 max-w-2xl text-center">
                 <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">Des tarifs simples</h2>
-                <p class="mt-4 text-lg text-slate-600">Un abonnement mensuel selon votre activité.{{ $trialDays > 0 ? ' '.$trialDays.' jours d\'essai gratuit pour commencer.' : '' }}</p>
+                @if ($delivery)
+                    <p class="mt-4 text-lg text-slate-600">Enregistrer vos courses, les suivre, gérer vos livreurs et votre caisse vous-même : c'est gratuit, sans limite de durée. Vous voulez aller plus loin ? Passez à l'offre Pro : Jibiat travaille à votre place.</p>
+                @else
+                    <p class="mt-4 text-lg text-slate-600">Un abonnement mensuel selon votre activité.{{ $trialDays > 0 ? ' '.$trialDays.' jours d\'essai gratuit pour commencer.' : '' }}</p>
+                @endif
             </div>
-            @include('marketing.partials.plans')
-            <p class="mt-8 text-center font-medium text-brand-800">Dans toutes les formules : les marchands de Jibiat Marchand vous trouvent dans l'annuaire.</p>
-            <p class="mt-3 text-center"><a href="/tarifs" class="font-semibold text-brand-700 hover:text-brand-600">Comparer les formules en détail →</a></p>
+            @include($delivery ? 'marketing.partials.offer' : 'marketing.partials.plans')
+            <p class="mt-8 text-center font-medium text-brand-800">{{ $delivery ? 'Même en gratuit' : 'Dans toutes les formules' }} : les marchands de Jibiat Marchand vous trouvent dans l'annuaire.</p>
+            <p class="mt-3 text-center"><a href="/tarifs" class="font-semibold text-brand-700 hover:text-brand-600">{{ $delivery ? 'Voir les tarifs en détail' : 'Comparer les formules en détail' }} →</a></p>
         </div>
     </section>
 
@@ -323,12 +327,14 @@
                 @foreach ([
                     ['Comment Jibiat m\'aide-t-il à trouver des clients ?', 'Les marchands qui vendent avec Jibiat Marchand, et les visiteurs de '.$domain.'/annuaire, cherchent une entreprise de livraison dans l\'annuaire. Ils voient vos villes, votre prix de départ et vos vrais résultats, puis vous demandent d\'ouvrir un compte ou se connectent à vous en un clic : leurs commandes arrivent chez vous en courses.'],
                     ['Faut-il installer quelque chose ?', 'Non. Jibiat fonctionne dans le navigateur. Vos livreurs et vos e-commerçants peuvent l\'ajouter à l\'écran d\'accueil de leur téléphone (Android ou iPhone) comme une application, sans passer par un magasin d\'applications.'],
-                    ['Que se passe-t-il à la fin de l\'essai ?', 'Vous choisissez de continuer avec la formule qui vous convient. Vos données, vos e-commerçants et vos livreurs restent en place.'],
+                    $delivery
+                        ? ['Qu\'est-ce qui est gratuit, qu\'est-ce qui est payant ?', 'Gérer vos courses, vos livreurs, votre caisse et vos e-commerçants est gratuit, sans limite de durée. Le Pro (assignation automatique, paiement à la porte vérifié, surveillance des livreurs, Jibiat IA…) se paie en packs de courses : une course est comptée seulement quand elle est livrée.']
+                        : ['Que se passe-t-il à la fin de l\'essai ?', 'Vous choisissez de continuer avec la formule qui vous convient. Vos données, vos e-commerçants et vos livreurs restent en place.'],
                     ['J\'utilise l\'ancienne version de notre logiciel : puis-je garder mes e-commerçants ?', 'Oui. Nous reprenons vos e-commerçants et vos livreurs : ils se connectent avec le même numéro et le même mot de passe.'],
                     ['Les messages aux clients coûtent-ils cher ?', 'Les e-commerçants et les livreurs reçoivent des notifications gratuites sur leur téléphone. Les messages WhatsApp aux destinataires des colis passent par votre propre numéro WhatsApp Business.'],
                     ['Mes données sont-elles protégées ?', 'Chaque entreprise a son espace séparé, avec une connexion chiffrée et des accès limités selon le rôle de chacun. Les données d\'une entreprise ne sont jamais visibles par une autre.'],
                     ['Je suis e-commerçant ou livreur : comment me connecter ?', 'Ouvrez l\'adresse que vous a donnée votre entreprise de livraison, par exemple votre-entreprise.'.$domain.'.'],
-                    ['L\'annuaire est-il payant ?', 'Non. Il est compris dans toutes les formules : il suffit de cocher « Figurer dans l\'annuaire » dans Réglages › E-commerçants.'],
+                    ['L\'annuaire est-il payant ?', 'Non. Il est compris '.($delivery ? 'dans le gratuit' : 'dans toutes les formules').' : il suffit de cocher « Figurer dans l\'annuaire » dans Réglages › E-commerçants.'],
                 ] as [$question, $answer])
                     <details class="group p-6">
                         <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
@@ -350,7 +356,7 @@
             <p class="relative mx-auto mt-4 max-w-xl text-lg text-white/90">Créez votre espace en 2 minutes, ou parlons de votre entreprise sur WhatsApp.</p>
             <div class="relative mt-8 flex flex-col justify-center gap-3 sm:flex-row">
                 @if ($signupUrl)
-                    <a href="{{ $signupUrl }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-7 py-3.5 font-semibold text-brand-700 shadow-lg hover:bg-brand-50">Commencer l'essai gratuit</a>
+                    <a href="{{ $signupUrl }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-7 py-3.5 font-semibold text-brand-700 shadow-lg hover:bg-brand-50">{{ $delivery ? 'Créer mon espace gratuit' : 'Commencer l\'essai gratuit' }}</a>
                 @endif
                 @if ($demoUrl)
                     <a href="{{ $demoUrl }}" class="inline-flex items-center justify-center gap-2 rounded-xl px-7 py-3.5 font-semibold text-white ring-1 ring-white/50 hover:bg-white/10" rel="noopener" target="_blank">

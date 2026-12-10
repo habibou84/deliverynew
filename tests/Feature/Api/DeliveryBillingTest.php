@@ -208,6 +208,56 @@ class DeliveryBillingTest extends TestCase
         $this->assertFalse($ai->isOn($company->fresh()));
     }
 
+    public function test_the_application_shows_the_pro_balance_its_modules_and_the_intro_once(): void
+    {
+        // À l'abonnement : rien sur le Pro
+        Sanctum::actingAs($this->admin);
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonMissingPath('data.company.pro');
+
+        $this->toDelivery();
+        $pro = $this->getJson('/api/v1/auth/me')->assertOk()
+            ->assertJsonPath('data.company.pro.active', true)
+            ->assertJsonPath('data.company.pro.credits', 100)
+            ->assertJsonPath('data.company.pro.welcome', 100)
+            ->assertJsonPath('data.company.pro.low', false)
+            // Entreprise passée de l'abonnement à cette offre : le message le dit
+            ->assertJsonPath('data.company.pro.intro', 'switch')
+            ->json('data.company.pro');
+        $this->assertContains(PlatformFeature::Automation->value, $pro['features']);
+        $this->assertContains(PlatformFeature::ReturnTrips->value, $pro['features']);
+        $this->assertContains(PlatformFeature::DoorPayment->value, $pro['features']);
+
+        // Vu : il ne revient plus, pour cette personne seulement
+        $this->postJson('/api/v1/subscription/pro/intro-seen')->assertOk();
+        $this->getJson('/api/v1/auth/me')->assertJsonPath('data.company.pro.intro', null);
+        // Le dispatch ne gère pas l'abonnement : pas de message pour lui, mais le solde et les pastilles
+        Sanctum::actingAs($this->dispatcher);
+        $this->getJson('/api/v1/auth/me')->assertJsonPath('data.company.pro.intro', null)->assertJsonPath('data.company.pro.credits', 100);
+
+        // Solde épuisé depuis hier : le Pro est à l'arrêt, ses modules restent connus (pastilles, écran « fait partie du Pro »)
+        $this->company->forceFill(['pro_credits' => 0, 'pro_exhausted_on' => '2026-11-19'])->save();
+        Sanctum::actingAs($this->admin->fresh());
+        $stopped = $this->getJson('/api/v1/auth/me')->assertJsonPath('data.company.pro.active', false)->json('data.company');
+        $this->assertContains(PlatformFeature::Stock->value, $stopped['pro']['features']);
+        $this->assertNotContains(PlatformFeature::Stock->value, $stopped['features']);
+
+        // Retour à l'abonnement puis de nouveau à la course livrée, plus tard : le message revient
+        $delivery = app(DeliveryBilling::class);
+        $delivery->switch($this->company->fresh(), DeliveryBilling::SUBSCRIPTION);
+        $this->travel(3)->days();
+        $delivery->switch($this->company->fresh(), DeliveryBilling::DELIVERY);
+        Sanctum::actingAs($this->admin->fresh());
+        $this->getJson('/api/v1/auth/me')->assertJsonPath('data.company.pro.intro', 'switch');
+    }
+
+    public function test_a_company_signed_up_on_the_free_offer_is_welcomed(): void
+    {
+        $this->company->forceFill(['plan_id' => null, 'created_at' => now()])->save();
+        $this->toDelivery();
+        Sanctum::actingAs($this->admin);
+        $this->getJson('/api/v1/auth/me')->assertJsonPath('data.company.pro.intro', 'signup');
+    }
+
     public function test_console_switches_a_company_both_ways_and_can_offer_deliveries(): void
     {
         Sanctum::actingAs($this->root);

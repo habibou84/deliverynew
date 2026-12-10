@@ -8,6 +8,7 @@ use App\Models\PlatformSetting;
 use App\Models\PricingGrid;
 use App\Models\Zone;
 use App\Services\Connect\Directory;
+use App\Services\Platform\DeliveryBilling;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -31,6 +32,30 @@ class MarketingSiteTest extends TestCase
             'name' => 'Essentiel', 'price_monthly' => 25000, 'included_orders' => 500, 'overage_per_order' => 30,
             'max_couriers' => 5, 'features' => ['shop'], 'is_active' => true, ...$attributes,
         ]);
+    }
+
+    public function test_the_site_presents_the_free_offer_when_companies_pay_per_delivery(): void
+    {
+        $this->plan();
+        DeliveryBilling::updateSettings(['default_mode' => 'delivery', 'welcome' => 100, 'packs' => [['deliveries' => 100, 'price' => 2500], ['deliveries' => 300, 'price' => 6000]]]);
+
+        $this->get('http://jibiat.test/')
+            ->assertOk()
+            ->assertSee('Créer mon espace gratuit')
+            ->assertSee('gratuit, sans limite de durée. Vous voulez aller plus loin ? Passez à l\'offre Pro', false)
+            ->assertSee('F CFA, pour toujours')
+            ->assertSee('100 courses Pro offertes')
+            ->assertSee('300 courses pour 6 000 F')
+            ->assertDontSee('essai gratuit')
+            ->assertDontSee('Essai gratuit')
+            ->assertDontSee('?formule=', false);
+
+        $this->get('http://jibiat.test/tarifs')->assertOk()
+            ->assertSee('Gérer votre entreprise de livraison : gratuit.')
+            ->assertSee('Comment se paie le Pro ?')
+            ->assertDontSee('essai gratuit');
+        $this->get('http://jibiat.test/fonctionnalites')->assertOk()->assertSee('Créer mon espace gratuit')->assertDontSee('essai gratuit');
+        $this->get('http://jibiat.test/annuaire')->assertOk()->assertDontSee('Essai gratuit');
     }
 
     public function test_home_presents_the_software_with_live_prices(): void

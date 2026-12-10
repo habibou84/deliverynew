@@ -2,6 +2,7 @@
 
 namespace App\Services\Platform;
 
+use App\Enums\PlatformFeature;
 use App\Enums\Role;
 use App\Enums\UserStatus;
 use App\Models\Company;
@@ -224,6 +225,42 @@ class DeliveryBilling
             // Au rythme des 30 derniers jours, jours de solde restants (null : pas encore de repère)
             'days_left' => $perDay > 0 && $company->pro_credits > 0 ? (int) floor($company->pro_credits / $perDay) : null,
             'packs' => $this->packs(),
+        ];
+    }
+
+    /**
+     * Le Pro dans l'application de l'entreprise (menu, pastilles « PRO », message d'accueil) : solde, modules qui en
+     * dépendent, et message de présentation de l'offre à montrer ou non à cette personne.
+     *
+     * @return array<string, mixed>
+     */
+    public function glance(Company $company, ?User $user = null): array
+    {
+        $tz = $company->timezone;
+        $perDay = Order::withoutGlobalScopes()->where('company_id', $company->id)
+            ->where('pro_billed_at', '>=', CarbonImmutable::now($tz)->subDays(30)->utc())->count() / 30;
+        $features = app(Features::class);
+        $since = $company->billing_mode_since;
+        $manages = $user !== null && ! $user->isSuperAdmin() && $user->can('settings.manage');
+
+        return [
+            'enabled' => (bool) $company->pro_enabled,
+            'active' => $this->proActive($company),
+            'credits' => (int) $company->pro_credits,
+            'low' => $company->pro_credits > 0 && $company->pro_credits <= self::settings()['low'],
+            'days_left' => $perDay > 0 && $company->pro_credits > 0 ? (int) floor($company->pro_credits / $perDay) : null,
+            // Modules qui marchent avec le Pro et s'arrêtent sans lui (les autres suivent la console ou sont gratuits)
+            'features' => array_values(array_map(
+                fn (PlatformFeature $f) => $f->value,
+                array_filter(PlatformFeature::modules(), fn (PlatformFeature $f) => $features->state($company, $f)['source'] === Features::BY_PRO),
+            )),
+            'welcome' => $company->pro_welcomed_at !== null ? self::settings()['welcome'] : 0,
+            // Message de présentation : une fois par personne qui gère l'abonnement, après chaque passage à cette offre
+            'intro' => $manages && ($user->pro_intro_seen_at === null
+                || ($since !== null && $user->pro_intro_seen_at->timezone($tz)->toDateString() < $since->toDateString()))
+                // Offre choisie à l'inscription, ou entreprise passée de l'abonnement à cette offre
+                ? ($since !== null && $company->created_at?->timezone($tz)->toDateString() === $since->toDateString() ? 'signup' : 'switch')
+                : null,
         ];
     }
 

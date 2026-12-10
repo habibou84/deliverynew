@@ -8,7 +8,7 @@
     </div>
 
     <p v-if="!data.call_proof" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-      La preuve d'appel n'est pas comprise dans votre formule : les appels des livreurs ne sont pas comptés ici.
+      {{ auth.pro ? 'La preuve d\'appel fait partie du Pro, à l\'arrêt pour le moment' : 'La preuve d\'appel n\'est pas comprise dans votre formule' }} : les appels des livreurs ne sont pas comptés ici.
     </p>
 
     <!-- Signaux : un livreur par carte, les plus sérieux d'abord -->
@@ -45,7 +45,10 @@
 import { computed } from 'vue'
 import KpiTile from './KpiTile.vue'
 import SortableTable from './SortableTable.vue'
+import { useAuthStore } from '../../stores/auth'
 import { money } from '../../utils/format'
+
+const auth = useAuthStore()
 
 /**
  * Statistiques › Surveillance : ce que chaque livreur déclare, comparé à ce que l'application a constaté.

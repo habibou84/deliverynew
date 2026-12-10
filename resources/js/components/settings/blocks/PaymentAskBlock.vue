@@ -1,5 +1,5 @@
 <template>
-  <SettingsBlock title="Confirmation du client le matin" :panel="panel">
+  <SettingsBlock title="Confirmation du client le matin" pro="client_confirmation" :panel="panel">
     <p class="text-xs text-slate-600">
       Le matin de la livraison, chaque client qui a un colis à payer reçoit un WhatsApp : le montant, « vous payez après avoir vu le colis », et deux boutons,
       Mobile money ou Espèces. Sa réponse s'affiche chez le livreur. Sans réponse, le colis est livré comme d'habitude.
