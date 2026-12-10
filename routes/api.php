@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\V1\ConsoleGmailController;
 use App\Http\Controllers\Api\V1\ConsoleHealthController;
 use App\Http\Controllers\Api\V1\ConsoleJibiatAiController;
 use App\Http\Controllers\Api\V1\ConsoleLiveController;
+use App\Http\Controllers\Api\V1\ConsoleMarchandLinkController;
 use App\Http\Controllers\Api\V1\ConsolePlanController;
 use App\Http\Controllers\Api\V1\ConsolePremiumController;
 use App\Http\Controllers\Api\V1\ConsoleSearchController;
@@ -137,6 +138,7 @@ use App\Http\Controllers\Webhooks\WaveNotificationController;
 use App\Http\Controllers\Webhooks\WhatsAppBridgeWebhookController;
 use App\Http\Controllers\Webhooks\WhatsAppWebhookController;
 use App\Http\Middleware\VerifyPartnerSignature;
+use App\Services\Platform\MarchandLink;
 use Illuminate\Support\Facades\Route;
 
 // Webhooks des fournisseurs (authentifiés par signature)
@@ -430,6 +432,12 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::get('/', 'show')->name('show');
             Route::put('/', 'update')->middleware($owner)->name('update');
             Route::put('companies/{company}', 'company')->middleware($owner)->name('company');
+        });
+        // Liaison avec Jibiat Marchand : secrets partagés et adresses, au Propriétaire seulement
+        Route::prefix('console/marchand-link')->name('console.marchand-link.')->middleware($owner)->controller(ConsoleMarchandLinkController::class)->group(function () {
+            Route::get('/', 'show')->name('show');
+            Route::put('/', 'update')->middleware('throttle:20,1')->name('update');
+            Route::delete('{field}', 'reset')->whereIn('field', [...MarchandLink::SECRETS, ...MarchandLink::ADDRESSES])->name('reset');
         });
         // Outil live des e-commerçants : prix, fiches IA, règles, suivi
         Route::prefix('console/live')->name('console.live.')->middleware($team)->controller(ConsoleLiveController::class)->group(function () use ($owner) {

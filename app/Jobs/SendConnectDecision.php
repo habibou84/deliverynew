@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\ConnectRequest;
 use App\Services\Connect\DirectConnect;
+use App\Services\Platform\MarchandLink;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -50,7 +51,7 @@ class SendConnectDecision implements ShouldQueue
         $request->forceFill(['decision_attempts' => $request->decision_attempts + 1])->save();
 
         try {
-            $response = Http::baseUrl((string) config('services.jibiat_marchand.api_url'))
+            $response = Http::baseUrl(app(MarchandLink::class)->apiUrl())
                 ->acceptJson()->timeout(15)->connectTimeout(5)->withoutRedirecting()
                 ->withHeaders([
                     Contract::PARTNER_TIMESTAMP_HEADER => (string) $timestamp,

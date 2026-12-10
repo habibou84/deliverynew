@@ -9,6 +9,7 @@ use App\Enums\WhatsAppTemplate;
 use App\Services\Connect\Directory;
 use App\Services\Platform\DeliveryBilling;
 use App\Services\Platform\Features;
+use App\Services\Platform\MarchandLink;
 use App\Support\Tenancy;
 use Carbon\CarbonImmutable;
 use Database\Factories\CompanyFactory;
@@ -371,7 +372,7 @@ class Company extends Model
      */
     public function jibiatMarchandInviteUrl(): string
     {
-        return config('services.jibiat_marchand.url').'/creer-ma-boutique?partenaire='.rawurlencode((string) $this->slug);
+        return app(MarchandLink::class)->url().'/creer-ma-boutique?partenaire='.rawurlencode((string) $this->slug);
     }
 
     /**

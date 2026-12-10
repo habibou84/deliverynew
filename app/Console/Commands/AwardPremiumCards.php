@@ -14,7 +14,7 @@ class AwardPremiumCards extends Command
     public function handle(PremiumCards $premium): int
     {
         if (! PremiumCards::configured()) {
-            $this->warn('JIBIAT_PREMIUM_SECRET n\'est pas réglé : rien à faire.');
+            $this->warn('Le secret des cartes Premium n\'est pas réglé (console ou JIBIAT_PREMIUM_SECRET) : rien à faire.');
 
             return self::SUCCESS;
         }
