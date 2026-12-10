@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette · Écran Courses aéré</title>
+<style>
+  :root {
+    --fond: #f1f5f9; --carte: #fff; --bordure: #e2e8f0; --texte: #0f172a; --second: #475569; --indice: #64748b;
+    --lien: #1d4ed8; --succes: #047857; --attention: #92400e; --attention-fond: #fffbeb; --attention-bordure: #fde68a;
+    --critique: #b91c1c; --critique-fond: #fef2f2; --critique-bordure: #fecaca; --admin: #0f172a;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--texte); background: #cbd5e1; font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; padding: 24px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .note { max-width: 1240px; margin: 0 auto 14px; color: #334155; font-size: 14px; }
+  .note b { color: var(--texte); }
+
+  /* Cadre « écran » */
+  .ecran { max-width: 1240px; margin: 0 auto 32px; display: flex; background: var(--fond); border-radius: 14px; overflow: hidden; box-shadow: 0 12px 28px -8px rgb(15 23 42 / .35); }
+  .menu { width: 208px; flex: none; background: var(--admin); color: #fff; padding: 16px 12px; }
+  .menu .marque { font-weight: 700; font-size: 16px; padding: 0 8px 14px; border-bottom: 1px solid rgb(255 255 255 / .15); margin-bottom: 12px; }
+  .menu .nouvelle { display: block; text-align: center; background: #047857; border-radius: 8px; padding: 9px; font-weight: 600; margin-bottom: 12px; }
+  .menu .item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 8px; color: #cbd5e1; }
+  .menu .item.actif { background: rgb(255 255 255 / .14); color: #fff; font-weight: 600; }
+  .menu .pastille { background: #dc2626; color: #fff; border-radius: 999px; font-size: 12px; font-weight: 700; padding: 0 7px; }
+  .menu .rubrique { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #94a3b8; padding: 14px 10px 4px; }
+
+
+  .page { flex: 1; min-width: 0; padding: 28px 36px 36px; display: flex; flex-direction: column; gap: 22px; }
+  .carte { background: var(--carte); border: 1px solid var(--bordure); border-radius: 16px; box-shadow: 0 1px 2px 0 rgb(15 23 42 / .06); }
+  .entete { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+  .entete h1 { font-size: 24px; font-weight: 700; margin-right: 4px; }
+  .pousse { margin-left: auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .btn { border: 1px solid #8792a2; border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 14px; background: #fff; white-space: nowrap; }
+  .btn.plein { background: var(--admin); color: #fff; border-color: var(--admin); }
+  .jours { display: inline-flex; border: 1px solid #8792a2; border-radius: 999px; overflow: hidden; background: #fff; font-size: 14px; }
+  .jours span { padding: 6px 14px; }
+  .jours span + span { border-left: 1px solid #cbd5e1; }
+  .jours .actif { background: var(--admin); color: #fff; font-weight: 600; }
+  .etat-jour { display: inline-flex; align-items: center; gap: 8px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 14px; }
+  .etat-jour i { width: 8px; height: 8px; border-radius: 50%; background: var(--succes); }
+
+  /* Sous-pages : de simples onglets de texte */
+  .souspages { display: flex; flex-wrap: wrap; gap: 4px 26px; border-bottom: 1px solid #cbd5e1; font-size: 15px; }
+  .souspages span { padding: 8px 0 10px; color: var(--second); font-weight: 500; }
+  .souspages .actif { color: var(--texte); font-weight: 700; box-shadow: inset 0 -3px 0 var(--admin); }
+  .rouge { background: #dc2626; color: #fff; border-radius: 999px; font-size: 12px; font-weight: 700; padding: 1px 7px; margin-left: 4px; }
+
+  /* Étapes : une seule rangée */
+  .etapes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  .etape { background: #fff; border: 1px solid var(--bordure); border-radius: 12px; padding: 12px 16px; }
+  .etape .nom { font-size: 14px; font-weight: 600; color: var(--second); }
+  .etape .nombre { font-size: 26px; font-weight: 800; line-height: 1.2; }
+  .etape .sous { font-size: 13px; color: var(--critique); font-weight: 600; min-height: 18px; }
+  .etape.actif { border-color: var(--admin); box-shadow: 0 0 0 2px var(--admin); }
+  .etape.fin .nombre { color: var(--succes); }
+  .souschoix { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; color: var(--second); }
+  .puce { border: 1px solid #8792a2; border-radius: 999px; padding: 5px 13px; background: #fff; color: var(--texte); }
+  .puce.actif { background: var(--admin); color: #fff; border-color: var(--admin); font-weight: 600; }
+  .puce.alerte { border-color: var(--critique-bordure); background: var(--critique-fond); color: var(--critique); font-weight: 600; }
+
+  .outils { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .champ { flex: 1 1 280px; max-width: 420px; border: 1px solid #8792a2; border-radius: 8px; padding: 9px 14px; background: #fff; color: var(--indice); }
+  .mention { font-size: 14px; color: var(--attention); background: var(--attention-fond); border: 1px solid var(--attention-bordure); border-radius: 10px; padding: 8px 14px; }
+  .mention b { font-weight: 600; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 13px; font-weight: 600; color: var(--second); padding: 12px 16px; border-bottom: 1px solid var(--bordure); }
+  td { padding: 14px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  td small, .ligne-tel small { display: block; color: var(--indice); font-size: 13px; }
+  .code { font-family: ui-monospace, monospace; font-size: 13px; }
+  .droite { text-align: right; white-space: nowrap; font-weight: 600; }
+  .statut { display: inline-block; border-radius: 999px; padding: 2px 11px; font-size: 13px; font-weight: 600; border: 1px solid #cbd5e1; background: #f1f5f9; color: #334155; white-space: nowrap; }
+  .statut.attente, .statut.echec { background: var(--critique-fond); border-color: var(--critique-bordure); color: var(--critique); }
+  .statut.valider { background: var(--attention-fond); border-color: var(--attention-bordure); color: var(--attention); }
+  .statut.livree { background: #ecfdf5; border-color: #a7f3d0; color: var(--succes); }
+  .statut.chemin, .statut.ramassage { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+  .assigner { border: 1px solid var(--admin); background: var(--admin); color: #fff; border-radius: 8px; padding: 5px 12px; font-size: 13px; font-weight: 600; }
+  .pied { color: var(--second); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 0 4px; }
+  .lien { color: var(--lien); font-weight: 600; }
+
+  .double { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+  .tel { width: 360px; background: var(--fond); border-radius: 28px; border: 8px solid #0f172a; padding: 18px 14px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 12px 28px -8px rgb(15 23 42 / .35); }
+  .tel h1 { font-size: 20px; }
+  .tel .defile { display: flex; gap: 8px; overflow: hidden; }
+  .tel .puce { white-space: nowrap; font-size: 14px; }
+  .ligne-tel { padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; border-radius: 12px; }
+  .ligne-tel .haut { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .gris { color: var(--second); font-size: 14px; }
+  .sortis { flex: 1 1 420px; background: #fff; border-radius: 16px; padding: 24px 28px; }
+  .sortis h3 { font-size: 17px; margin-bottom: 10px; }
+  .sortis table { font-size: 14px; }
+  .sortis td, .sortis th { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--bordure); vertical-align: top; }
+  @media (max-width: 900px) { .menu { display: none; } .etapes { grid-template-columns: repeat(3, 1fr); } .page { padding: 18px; } body { padding: 10px; } .ecran { overflow-x: auto; } }
+</style>
+</head>
+<body>
+
+<p class="note"><b>Maquette · Écran Courses aéré.</b> Chiffres d'exemple. La liste arrive tout de suite : une ligne d'en-tête, une rangée d'étapes, une recherche. Ici l'étape « Livraison » est choisie.</p>
+
+<div class="ecran">
+  <aside class="menu" aria-hidden="true">
+    <div class="marque">Mon entreprise</div>
+    <span class="nouvelle">+ Nouvelle course</span>
+    <div class="item">Statistiques</div>
+    <div class="rubrique">Opérations</div>
+    <div class="item">Poste de pilotage</div>
+    <div class="item actif">Courses <span class="pastille">5</span></div>
+    <div class="rubrique">Livraison</div>
+    <div class="rubrique">Finances</div>
+    <div class="rubrique">Clients</div>
+    <div class="rubrique">Messages</div>
+    <div class="rubrique">Équipe</div>
+  </aside>
+
+  <main class="page">
+    <div class="entete">
+      <h1>Courses</h1>
+      <span class="jours"><span class="actif">Aujourd'hui · 71</span><span>Demain · 12</span><span>Autre date…</span></span>
+      <span class="etat-jour"><i></i> Journée ouverte ▾</span>
+      <span class="pousse"><span class="btn">Importer</span><span class="btn plein">+ Nouvelle course</span></span>
+    </div>
+
+    <div class="souspages">
+      <span class="actif">Courses du jour</span>
+      <span>Activité des livreurs</span>
+      <span>Retours marchands <b class="rouge">4</b></span>
+      <span>En retard <b class="rouge">2</b></span>
+    </div>
+
+    <div class="etapes">
+      <div class="etape"><p class="nom">Toutes</p><p class="nombre num">71</p><p class="sous"></p></div>
+      <div class="etape"><p class="nom">À valider</p><p class="nombre num">6</p><p class="sous"></p></div>
+      <div class="etape"><p class="nom">Ramassage</p><p class="nombre num">8</p><p class="sous">3 à assigner</p></div>
+      <div class="etape actif"><p class="nom">Livraison</p><p class="nombre num">12</p><p class="sous">2 à assigner</p></div>
+      <div class="etape fin"><p class="nom">Livrées</p><p class="nombre num">42</p><p class="sous"></p></div>
+      <div class="etape"><p class="nom">Échecs</p><p class="nombre num">3</p><p class="sous"></p></div>
+    </div>
+
+    <div class="souschoix">
+      Dans « Livraison » :
+      <span class="puce actif">Tout · 12</span>
+      <span class="puce alerte">À assigner · 2</span>
+      <span class="puce">Assignées · 4</span>
+      <span class="puce">En chemin · 6</span>
+    </div>
+
+    <div class="outils">
+      <span class="champ">Code, téléphone, nom, référence…</span>
+      <span class="btn">Filtres</span>
+      <span class="mention"><b>2 modifications à valider</b> par les e-commerçants · <span class="lien">Voir</span></span>
+    </div>
+
+    <div class="carte" style="overflow:hidden">
+      <table>
+        <thead><tr><th style="width:36px"><input type="checkbox" aria-label="Tout sélectionner"></th><th>Course</th><th>Destinataire</th><th>Trajet</th><th>Statut</th><th>Livreur</th><th class="droite">À encaisser</th></tr></thead>
+        <tbody><tr><td><input type="checkbox" aria-label="Sélectionner"></td><td><b class="code">JB-48213</b><small>Boutique Awa</small></td><td>Fatou Diallo<small>07 58 12 34 01</small></td><td>Cocody → Yopougon</td><td><span class="statut attente">Sans livreur · 52 min</span></td><td><span class="assigner">Assigner</span></td><td class="droite num">15 000 F</td></tr><tr><td><input type="checkbox" aria-label="Sélectionner"></td><td><b class="code">JB-48214</b><small>Mode Chic</small></td><td>Koffi Yao<small>05 44 90 12 77</small></td><td>Plateau → Marcory</td><td><span class="statut chemin">En chemin</span></td><td>Moussa K.</td><td class="droite num">8 500 F</td></tr><tr><td><input type="checkbox" aria-label="Sélectionner"></td><td><b class="code">JB-48215</b><small>Boutique Awa</small></td><td>Aïcha Koné<small>01 02 33 45 10</small></td><td>Cocody → Abobo</td><td><span class="statut chemin">Assignée</span></td><td>Awa T.</td><td class="droite num">22 000 F</td></tr><tr><td><input type="checkbox" aria-label="Sélectionner"></td><td><b class="code">JB-48216</b><small>Tech Store</small></td><td>Jean Kouassi<small>07 07 61 20 09</small></td><td>Treichville → Cocody</td><td><span class="statut chemin">En chemin</span></td><td>Awa T.</td><td class="droite num">45 000 F</td></tr><tr><td><input type="checkbox" aria-label="Sélectionner"></td><td><b class="code">JB-48217</b><small>Mode Chic</small></td><td>Mariam Bamba<small>05 05 18 73 40</small></td><td>Plateau → Bingerville</td><td><span class="statut chemin">Assignée</span></td><td>Idrissa S.</td><td class="droite num">12 000 F</td></tr><tr><td><input type="checkbox" aria-label="Sélectionner"></td><td><b class="code">JB-48218</b><small>Tech Store</small></td><td>Serge N’Guessan<small>01 41 77 02 65</small></td><td>Treichville → Yopougon</td><td><span class="statut attente">Sans livreur · 18 min</span></td><td><span class="assigner">Assigner</span></td><td class="droite num">30 000 F</td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="pied"><span>1 à 6 sur 12 courses</span><span class="lien">Point du jour · Réglages des courses</span></div>
+  </main>
+</div>
+
+<div class="double">
+  <div class="tel">
+    <div class="entete"><h1>Courses</h1><span class="pousse"><span class="etat-jour"><i></i> Ouverte</span></span></div>
+    <span class="jours" style="align-self:flex-start"><span class="actif">Aujourd'hui · 71</span><span>Demain · 12</span><span>…</span></span>
+    <div class="defile"><span class="puce">Toutes 71</span><span class="puce">À valider 6</span><span class="puce">Ramassage 8</span><span class="puce actif">Livraison 12</span><span class="puce">Livrées 42</span></div>
+    <div class="defile"><span class="puce alerte">À assigner · 2</span><span class="puce">Assignées · 4</span><span class="puce">En chemin · 6</span></div>
+    <div class="outils"><span class="champ" style="flex:1">Code, téléphone, nom…</span><span class="btn">Filtres</span></div>
+    <div class="carte ligne-tel"><div class="haut"><b class="code">JB-48213</b><b class="num">15 000 F</b></div><p>Fatou Diallo <small style="display:inline">· 07 58 12 34 01</small></p><p class="gris">Cocody → Yopougon · Boutique Awa</p><div class="haut"><span class="statut attente">Sans livreur · 52 min</span><span><span class="assigner">Assigner</span></span></div></div><div class="carte ligne-tel"><div class="haut"><b class="code">JB-48214</b><b class="num">8 500 F</b></div><p>Koffi Yao <small style="display:inline">· 05 44 90 12 77</small></p><p class="gris">Plateau → Marcory · Mode Chic</p><div class="haut"><span class="statut chemin">En chemin</span><span>Moussa K.</span></div></div><div class="carte ligne-tel"><div class="haut"><b class="code">JB-48215</b><b class="num">22 000 F</b></div><p>Aïcha Koné <small style="display:inline">· 01 02 33 45 10</small></p><p class="gris">Cocody → Abobo · Boutique Awa</p><div class="haut"><span class="statut chemin">Assignée</span><span>Awa T.</span></div></div>
+  </div>
+
+  <div class="sortis">
+    <h3>Ce qui change par rapport à l'écran actuel</h3>
+    <table>
+      <tr><th>Aujourd'hui</th><th>Proposition</th></tr>
+      <tr><td>Quatre grandes cartes (Courses, Activité, Retours, En retard) avec chiffres, barres et alertes</td><td>Quatre onglets de texte, avec une pastille rouge quand il y a à faire</td></tr>
+      <tr><td>Bandeau « Livraisons du jour ouvertes » sur toute la largeur</td><td>Une pastille dans l'en-tête ; un clic propose de fermer ou rouvrir</td></tr>
+      <tr><td>« Point du jour » : quatre cases de chiffres et d'argent</td><td>Sort de l'écran : il est au poste de pilotage (lien en bas de liste)</td></tr>
+      <tr><td>Jusqu'à 9 cases de couleur (violet, orange, bleu, rouge) en trois blocs</td><td>Une rangée de 6 étapes, les mêmes mots qu'au poste de pilotage ; le détail d'une étape en pastilles dessous</td></tr>
+      <tr><td>Barre de 7 filtres toujours ouverte</td><td>La recherche et un bouton « Filtres » (statut, e-commerçant, dates)</td></tr>
+      <tr><td>Tableau de 10 colonnes</td><td>6 colonnes : l'e-commerçant passe sous le code, la date n'apparaît que si elle diffère du jour choisi, « Modifier » s'ouvre en cliquant la ligne</td></tr>
+      <tr><td>Cartes « modifications à valider », « codes à vérifier »</td><td>Une mention sur une ligne, seulement quand il y en a</td></tr>
+    </table>
+  </div>
+</div>
+
+</body>
+</html>
