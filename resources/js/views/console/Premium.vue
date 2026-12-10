@@ -7,7 +7,7 @@
 
     <p v-if="error" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
     <p v-if="loaded && !configured" class="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
-      Le secret partagé avec Jibiat Marchand n'est pas réglé sur le serveur (JIBIAT_PREMIUM_SECRET dans le fichier .env, le même des deux côtés) : aucune carte ne peut partir.
+      Le secret partagé avec Jibiat Marchand n'est pas réglé : aucune carte ne peut partir. Le Propriétaire le règle dans <RouterLink to="/console/reglages/jibiat-marchand" class="underline">Réglages › Liaison avec Jibiat Marchand</RouterLink>.
     </p>
 
     <form v-if="loaded" class="card p-4 space-y-4" @submit.prevent="save">
