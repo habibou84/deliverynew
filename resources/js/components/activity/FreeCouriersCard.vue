@@ -1,17 +1,20 @@
 <template>
   <!-- Livreurs libres (ou bientôt) et colis à ramasser près d'eux : de quoi leur confier une mission -->
-  <section v-if="loaded && rows.length" class="card overflow-hidden border-emerald-200" aria-labelledby="free-title">
-    <div class="flex items-center gap-2 border-b bg-emerald-50 p-4">
-      <h2 id="free-title" class="flex-1 font-bold text-emerald-900">Libres près de colis à ramasser</h2>
-      <span class="rounded-full bg-emerald-700 px-2.5 py-0.5 text-xs font-bold text-white">{{ rows.length }}</span>
+  <section v-if="loaded && rows.length" aria-labelledby="free-title">
+    <div class="flex items-center gap-2 px-5 pt-4">
+      <h3 id="free-title" class="flex-1 font-semibold">Libres près de colis à ramasser</h3>
+      <span class="rounded-full bg-neutre-fond px-2 py-0.5 text-xs font-semibold text-neutre tabular-nums">{{ rows.length }}</span>
     </div>
-    <ul class="divide-y">
-      <li v-for="c in rows.slice(0, 4)" :key="c.id" class="p-4 text-sm">
-        <p><b>{{ c.name }}</b> · {{ c.state === 'free' ? 'libre' : 'bientôt libre' }}</p>
-        <p class="text-emerald-900"><b>{{ c.nearby.count }} colis</b> à ramasser près de lui ({{ c.nearby.stops }} boutique{{ c.nearby.stops > 1 ? 's' : '' }})</p>
+    <ul class="divide-y divide-bordure">
+      <li v-for="c in rows.slice(0, 4)" :key="c.id" class="flex items-start gap-3 px-5 py-3.5">
+        <span class="mt-2 h-2 w-2 shrink-0 rounded-full bg-succes" aria-hidden="true" />
+        <div class="min-w-0 flex-1">
+          <p class="font-semibold">{{ c.name }} <span class="font-normal">· {{ c.state === 'free' ? 'libre' : 'bientôt libre' }}</span></p>
+          <p class="text-sm text-texte-secondaire">{{ c.nearby.count }} colis à ramasser près de lui ({{ c.nearby.stops }} boutique{{ c.nearby.stops > 1 ? 's' : '' }})</p>
+        </div>
+        <RouterLink to="/admin/activite/disponibles" class="btn-secondary !min-h-9 shrink-0 !px-3">Assigner</RouterLink>
       </li>
     </ul>
-    <RouterLink to="/admin/activite/disponibles" class="block border-t px-4 py-3 text-center text-sm font-semibold text-blue-700 hover:bg-slate-50">Lui confier une mission ramassage ›</RouterLink>
   </section>
 </template>
 

@@ -102,6 +102,8 @@ export const ICONES = {
   valider: Check,
   notifications: Bell,
   ouvrir: ChevronRight,
+  // Pastille ou bouton qui ouvre un détail en dessous
+  deplier: ChevronDown,
   fermer: X,
   precedent: ArrowLeft,
 
