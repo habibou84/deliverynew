@@ -1,36 +1,42 @@
 <template>
-  <div class="space-y-4">
-    <h1 class="text-xl font-bold">Courses</h1>
+  <div class="space-y-5">
+    <div class="flex flex-wrap items-center gap-3">
+      <h1 class="flex-1 text-xl font-bold">Courses</h1>
+      <RouterLink v-if="tab === 'pas-ramassees' && auth.can('settings.manage')" to="/admin/reglages/courses" class="inline-flex items-center gap-1 text-sm font-medium text-lien hover:underline"><Icone nom="reglages" taille="petite" /> Message du soir</RouterLink>
+    </div>
     <!-- Courses, Activité des livreurs, Retours marchands, Courses en retard -->
     <CoursesTabs />
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <p class="text-sm text-slate-600">Date de livraison dépassée, et pas encore livrées, retournées ni annulées.</p>
-      <RouterLink v-if="tab === 'pas-ramassees' && auth.can('settings.manage')" to="/admin/reglages/courses" class="inline-flex items-center gap-1 text-sm text-blue-700"><Icone nom="reglages" taille="petite" /> Message du soir</RouterLink>
-    </div>
 
     <!-- À décider (ramassés, date dépassée) d'abord ; jamais ramassés ensuite -->
-    <Onglets
-      label="Courses en retard" :model-value="tab"
-      :items="tabs.map((t) => ({ value: t.key, label: t.label, count: t.count, urgent: t.key === 'a-decider' && !!t.count }))"
-      @update:model-value="select"
-    />
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div class="inline-flex gap-0.5 rounded-[10px] bg-slate-200 p-[3px]" role="group" aria-label="Courses en retard">
+        <button
+          v-for="t in tabs" :key="t.key" type="button"
+          :class="['inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg px-4 text-sm md:min-h-10', tab === t.key ? 'bg-white font-semibold text-texte shadow-sm' : 'font-medium text-neutre hover:text-texte']"
+          :aria-pressed="tab === t.key" :title="t.hint" @click="select(t.key)"
+        >
+          {{ t.label }}
+          <span v-if="t.count" :class="['grid h-[22px] min-w-[22px] place-items-center rounded-full px-1.5 text-xs font-semibold tabular-nums text-white', t.key === 'a-decider' ? 'bg-critique-plein' : 'bg-slate-600']">{{ t.count > 99 ? '99+' : t.count }}</span>
+        </button>
+      </div>
+      <p class="text-sm text-texte-secondaire">Date de livraison dépassée, pas encore livrées, retournées ni annulées.</p>
+    </div>
 
     <PickedLateGroups v-if="tab === 'a-decider'" />
 
     <template v-else>
-      <!-- Âge du retard : hier et avant-hier (à reporter vite), plus de 2 jours -->
-      <div role="group" aria-label="Âge du retard" class="inline-flex flex-wrap overflow-hidden rounded-lg border border-slate-400">
-        <button
-          v-for="a in AGES" :key="a.value" type="button"
-          :class="['min-h-10 px-4 text-sm', age === a.value ? 'bg-[var(--admin-color,#0f172a)] font-semibold text-white' : 'bg-white text-slate-900 hover:bg-slate-50', a.value ? 'border-l border-slate-400' : '']"
-          :aria-pressed="age === a.value" @click="selectAge(a.value)"
-        >
-          {{ a.label }}<span v-if="ageCount(a.value) !== null" class="ml-1.5 tabular-nums opacity-80">{{ ageCount(a.value) }}</span>
-        </button>
-      </div>
-      <p class="text-sm text-slate-600">Colis jamais ramassés : ils sont cachés chez les livreurs tant que la date n'est pas actualisée. Demandez une nouvelle date ou choisissez-la.</p>
-      <!-- Jamais ramassées : nouvelle date à demander ou à choisir -->
-      <RescheduleOrders embedded :age="age" />
+      <RescheduleOrders embedded :age="age">
+        <!-- Âge du retard : hier et avant-hier (à reporter vite), plus de 2 jours -->
+        <div role="group" aria-label="Âge du retard" class="flex flex-wrap gap-2">
+          <button
+            v-for="a in AGES" :key="a.value" type="button"
+            :class="['min-h-9 rounded-full px-3.5 text-sm ring-1', age === a.value ? 'bg-[var(--admin-color,#0f172a)] font-semibold text-white ring-transparent' : 'bg-white font-medium text-texte ring-bordure-champ']"
+            :aria-pressed="age === a.value" @click="selectAge(a.value)"
+          >
+            {{ a.label }}<span v-if="ageCount(a.value) !== null" class="tabular-nums"> · {{ ageCount(a.value) }}</span>
+          </button>
+        </div>
+      </RescheduleOrders>
     </template>
   </div>
 </template>
@@ -38,7 +44,6 @@
 <script setup>
 import CoursesTabs from '../../components/CoursesTabs.vue'
 import PickedLateGroups from '../../components/PickedLateGroups.vue'
-import Onglets from '../../components/ui/Onglets.vue'
 import Icone from '../../components/ui/Icone.vue'
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -70,8 +75,8 @@ const tabs = computed(() => {
   const c = dispatchCounts.counts
   const o = c.overdue
   return [
-    { key: 'a-decider', label: 'À décider · ramassés, date dépassée', count: c.exceptions?.picked_late || 0 },
-    { key: 'pas-ramassees', label: 'Jamais ramassés', count: age.value && o ? o[age.value].to_reschedule : (c.to_reschedule || 0) },
+    { key: 'a-decider', label: 'À décider', hint: 'Colis ramassés, date de livraison dépassée', count: c.exceptions?.picked_late || 0 },
+    { key: 'pas-ramassees', label: 'Jamais ramassés', hint: 'Colis jamais ramassés : nouvelle date à demander ou à choisir', count: age.value && o ? o[age.value].to_reschedule : (c.to_reschedule || 0) },
   ]
 })
 // Anciens onglets « ramassées » et « toutes » : À décider

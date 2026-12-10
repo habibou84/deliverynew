@@ -13,83 +13,75 @@
     <p v-if="!data && !error" class="card p-6 text-center text-slate-600">Chargement…</p>
 
     <template v-if="data">
-      <!-- Point -->
-      <div class="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <div class="card px-3 py-2">
-          <p class="text-xs text-slate-600">À reporter</p>
-          <p class="text-lg font-bold">{{ data.summary.orders }} colis</p>
-          <p class="text-xs text-slate-600">{{ data.summary.merchants }} e-commerçant{{ data.summary.merchants > 1 ? 's' : '' }}</p>
+      <!-- Point et âge du retard : une seule carte -->
+      <section class="card overflow-hidden" aria-label="Colis jamais ramassés">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 sm:px-6">
+          <div class="min-w-[16rem] flex-1">
+            <h2 class="text-lg font-semibold">{{ data.summary.orders }} colis jamais ramassé{{ data.summary.orders > 1 ? 's' : '' }} <span class="font-normal text-texte-secondaire">· {{ data.summary.merchants }} e-commerçant{{ data.summary.merchants > 1 ? 's' : '' }}</span></h2>
+            <p class="text-sm text-texte-secondaire">Cachés chez les livreurs tant que la date n'est pas actualisée. Demandez une nouvelle date ou choisissez-la.</p>
+          </div>
+          <slot />
         </div>
-        <div class="card border-amber-300 bg-amber-50 px-3 py-2">
-          <p class="text-xs text-amber-800">Pas encore demandé</p>
-          <p class="text-lg font-bold text-amber-900">{{ data.summary.not_asked }}</p>
-          <p class="text-xs text-amber-800">e-commerçant{{ data.summary.not_asked > 1 ? 's' : '' }}</p>
-        </div>
-        <div class="card border-blue-300 bg-blue-50 px-3 py-2">
-          <p class="text-xs text-blue-800">En attente de réponse</p>
-          <p class="text-lg font-bold text-blue-900">{{ data.summary.waiting }}</p>
-          <p class="text-xs text-blue-800">{{ data.settings.no_answer === 'auto_next_day' ? 'report automatique' : 'rappel' }} à 08:00</p>
-        </div>
-        <div class="card border-emerald-300 bg-emerald-50 px-3 py-2">
-          <p class="text-xs text-emerald-800">Répondu aujourd'hui</p>
-          <p class="text-lg font-bold text-emerald-900">{{ data.summary.answered_today }}</p>
-          <p class="truncate text-xs text-emerald-800">{{ data.answered.slice(0, 2).map((a) => a.merchant_name).join(', ') || '—' }}</p>
-        </div>
-      </div>
+        <p class="flex flex-wrap gap-x-5 gap-y-1 border-t border-bordure bg-fond-discret px-4 py-2.5 text-sm text-texte-secondaire sm:px-6">
+          <span><b :class="['font-semibold tabular-nums', data.summary.not_asked ? 'text-attention' : 'text-texte']">{{ data.summary.not_asked }}</b> pas encore demandé{{ data.summary.not_asked > 1 ? 's' : '' }}</span>
+          <span><b class="font-semibold tabular-nums text-texte">{{ data.summary.waiting }}</b> en attente de réponse ({{ data.settings.no_answer === 'auto_next_day' ? 'report automatique' : 'rappel' }} à 08:00)</span>
+          <span :title="data.answered.map((a) => a.merchant_name).join(', ') || null"><b class="font-semibold tabular-nums text-texte">{{ data.summary.answered_today }}</b> répondu{{ data.summary.answered_today > 1 ? 's' : '' }} aujourd'hui</span>
+        </p>
 
-      <p v-if="!data.groups.length" class="card p-6 text-center text-slate-600">Aucun colis à reporter : toutes les dates sont à jour.</p>
+        <p v-if="!data.groups.length" class="border-t border-bordure p-8 text-center text-texte-secondaire">Aucun colis à reporter : toutes les dates sont à jour.</p>
 
-      <!-- Une ligne par e-commerçant -->
-      <div v-else class="card divide-y">
-        <div v-for="g in data.groups" :key="g.merchant?.id" class="px-3 py-2">
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <!-- Une ligne par e-commerçant -->
+        <div v-for="g in data.groups" :key="g.merchant?.id" class="border-t border-bordure">
+          <div :class="['flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-4 sm:px-6', open.includes(g.merchant?.id) ? 'bg-fond-discret' : '']">
             <input
-              v-model="checked" type="checkbox" :value="g.merchant?.id" class="h-4 w-4"
+              v-model="checked" type="checkbox" :value="g.merchant?.id" class="h-[18px] w-[18px]"
               :aria-label="`Choisir ${g.merchant?.business_name}`"
             >
-            <button type="button" class="min-w-[12rem] flex-1 text-left" :aria-expanded="open.includes(g.merchant?.id)" @click="toggle(g.merchant?.id)">
-              <span class="font-semibold">{{ open.includes(g.merchant?.id) ? '▾' : '▸' }} {{ g.merchant?.business_name }}</span>
-              <span class="block text-xs text-slate-600">
-                {{ g.merchant?.zone_name }}<template v-if="g.merchant?.address">, {{ g.merchant.address }}</template> ·
-                {{ g.merchant?.uses_app ? 'Jibiat Marchand' : 'WhatsApp' }}
+            <button type="button" class="flex min-w-[12rem] flex-1 items-center gap-3 text-left" :aria-expanded="open.includes(g.merchant?.id)" @click="toggle(g.merchant?.id)">
+              <span :class="['text-texte-secondaire transition-transform', open.includes(g.merchant?.id) ? 'rotate-90' : '']"><Icone nom="ouvrir" /></span>
+              <span>
+                <span class="block text-base font-semibold">{{ g.merchant?.business_name }} <span class="font-normal text-texte-secondaire">· {{ g.count }} colis · {{ money(g.cod_total) }}</span></span>
+                <span class="block text-sm text-texte-secondaire">
+                  {{ g.merchant?.zone_name }}<template v-if="g.merchant?.address">, {{ g.merchant.address }}</template> ·
+                  {{ g.merchant?.uses_app ? 'Jibiat Marchand' : 'WhatsApp' }} ·
+                  <span class="font-semibold text-critique">prévu le {{ shortDay(g.missed_day) }}</span> ({{ since(g.missed_day) }})
+                </span>
               </span>
             </button>
-            <span class="w-24 text-sm"><b>{{ g.count }}</b> colis<span class="block text-xs text-slate-600">{{ money(g.cod_total) }}</span></span>
-            <span class="w-28 text-sm">{{ shortDay(g.missed_day) }}<span class="block text-xs text-red-700">{{ since(g.missed_day) }}</span></span>
-            <span class="w-44 text-xs">
+            <span class="text-xs sm:w-56">
               <template v-if="g.request">
-                <span class="rounded-full bg-blue-100 px-2 py-0.5 font-semibold text-blue-900">Demandé {{ time(g.request.created_at) }}</span>
-                <span v-if="g.request.reminded_at" class="mt-0.5 block text-slate-600">relancé {{ time(g.request.reminded_at) }}</span>
-                <span v-else-if="!g.request.whatsapp_sent_at" class="mt-0.5 block text-slate-600">dans Jibiat Marchand, WhatsApp après 30 min</span>
+                <span class="inline-flex rounded-full border border-info-bordure bg-info-fond px-2.5 py-0.5 font-medium text-info">Demandé {{ time(g.request.created_at) }}</span>
+                <span v-if="g.request.reminded_at" class="mt-0.5 block text-texte-secondaire">relancé {{ time(g.request.reminded_at) }}</span>
+                <span v-else-if="!g.request.whatsapp_sent_at" class="mt-0.5 block text-texte-secondaire">dans Jibiat Marchand, WhatsApp après 30 min</span>
               </template>
-              <span v-else class="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-900">Pas encore demandé</span>
+              <span v-else class="inline-flex rounded-full border border-attention-bordure bg-attention-fond px-2.5 py-0.5 font-medium text-attention">Pas encore demandé</span>
             </span>
-            <span class="flex flex-wrap justify-end gap-1 sm:w-52">
+            <span class="flex flex-wrap justify-end gap-2">
               <template v-if="g.request">
-                <button type="button" class="btn-secondary !px-2 !py-1 text-xs" :disabled="busy" @click="remind(g)">Relancer</button>
-                <button type="button" class="btn-primary !px-2 !py-1 text-xs" @click="openDecide(g)">Trancher</button>
+                <button type="button" class="btn-secondary" :disabled="busy" @click="remind(g)">Relancer</button>
+                <button type="button" class="btn-primary" @click="openDecide(g)">Trancher</button>
               </template>
               <template v-else>
-                <button type="button" class="btn-primary !px-2 !py-1 text-xs" @click="openAsk([g])">Demander</button>
-                <button type="button" class="btn-secondary !px-2 !py-1 text-xs" @click="openDecide(g)">Choisir la date</button>
+                <button type="button" class="btn-secondary" @click="openDecide(g)">Choisir la date</button>
+                <button type="button" class="btn-primary" @click="openAsk([g])">Demander</button>
               </template>
             </span>
           </div>
 
-          <div v-if="open.includes(g.merchant?.id)" class="mt-2 divide-y rounded-lg bg-slate-50 text-sm">
+          <div v-if="open.includes(g.merchant?.id)" class="divide-y divide-bordure border-t border-bordure bg-fond-discret text-sm">
             <RouterLink
               v-for="o in g.orders" :key="o.id" :to="`/admin/courses/${o.id}`"
-              class="flex flex-wrap items-center gap-x-3 px-3 py-1.5 hover:bg-slate-100"
+              class="flex flex-wrap items-center gap-x-4 py-2.5 pl-6 pr-4 hover:bg-slate-100 sm:pl-[5.5rem] sm:pr-6"
             >
-              <span class="w-28 font-mono text-xs font-semibold">{{ o.tracking_code }}</span>
+              <span class="w-32 font-medium text-lien tabular-nums">{{ o.tracking_code }}</span>
               <span class="min-w-[10rem] flex-1">{{ o.recipient_name }} · {{ o.delivery_zone_name || '—' }}</span>
-              <span class="text-xs text-slate-600">{{ o.courier_name ? `chez ${o.courier_name} (pas commencé)` : 'sans livreur' }}</span>
-              <span class="w-20 text-xs text-red-700">{{ shortDay(o.delivery_day) }}</span>
-              <span class="w-20 text-right tabular-nums">{{ money(o.cod_amount) }}</span>
+              <span class="text-texte-secondaire">{{ o.courier_name ? `chez ${o.courier_name} (pas commencé)` : 'sans livreur' }}</span>
+              <span class="w-24 font-semibold text-critique">{{ shortDay(o.delivery_day) }}</span>
+              <span class="w-24 text-right font-semibold tabular-nums">{{ money(o.cod_amount) }}</span>
             </RouterLink>
           </div>
         </div>
-      </div>
+      </section>
 
       <!-- Actions groupées -->
       <div v-if="checked.length" class="sticky bottom-2 z-10 flex flex-wrap items-center gap-2 rounded-xl bg-slate-900 px-3 py-2 text-sm text-white shadow-lg">
