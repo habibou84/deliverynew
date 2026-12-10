@@ -1,7 +1,42 @@
 <template>
   <!-- Point du jour de la page Courses : livrées, recette de livraison, encaissé chez les clients, à reverser.
        Courses dont la date de livraison est le jour (ou la période) choisi : les mêmes que la liste. -->
-  <section v-if="report" class="card space-y-3 p-3 sm:p-4" aria-label="Point du jour">
+  <!-- Version aérée (page Courses) : une seule carte, quatre chiffres séparés par un filet -->
+  <section v-if="report && compact" class="card overflow-hidden" :aria-label="`Point ${dayLabel}`" :title="`Mis à jour à ${updatedAt}`">
+    <div :class="['-ml-px -mt-px grid', m ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1']">
+      <button type="button" class="border-l border-t border-bordure px-4 py-3 text-left hover:bg-fond-discret sm:px-6 sm:py-4" @click="emit('delivered')">
+        <span class="block text-sm text-texte-secondaire">Livrées</span>
+        <span class="block text-2xl font-bold tabular-nums sm:text-[28px] sm:leading-[34px]">{{ c.delivered }} <span v-if="c.planned" class="text-sm font-normal text-texte-secondaire">/ {{ c.planned }} course{{ c.planned > 1 ? 's' : '' }}</span></span>
+        <span v-if="c.planned" class="mt-2 block h-1.5 rounded-full bg-slate-200" role="progressbar" :aria-valuenow="rate" aria-valuemin="0" aria-valuemax="100" aria-label="Part des courses livrées">
+          <span class="block h-1.5 rounded-full bg-succes" :style="{ width: `${Math.min(rate, 100)}%` }" />
+        </span>
+        <span v-else class="block text-sm text-texte-secondaire">{{ detail }}</span>
+      </button>
+      <template v-if="m">
+        <button type="button" class="border-l border-t border-bordure px-4 py-3 text-left hover:bg-fond-discret sm:px-6 sm:py-4" @click="emit('delivered')">
+          <span class="block text-sm text-texte-secondaire">Recette livraison</span>
+          <span class="block text-2xl font-bold tabular-nums sm:text-[28px] sm:leading-[34px]">{{ money(m.fees) }}</span>
+          <span class="block text-sm text-texte-secondaire">frais des {{ c.delivered }} livrée{{ c.delivered > 1 ? 's' : '' }}</span>
+        </button>
+        <RouterLink to="/admin/caisse?tab=cash" class="block border-l border-t border-bordure px-4 py-3 hover:bg-fond-discret sm:px-6 sm:py-4">
+          <span class="block text-sm text-texte-secondaire">Encaissé chez les clients</span>
+          <span class="block text-2xl font-bold tabular-nums sm:text-[28px] sm:leading-[34px]">{{ money(m.collected) }}</span>
+          <span v-if="m.with_couriers" class="block text-sm font-medium text-attention">{{ money(m.with_couriers) }} encore chez {{ m.couriers_holding }} livreur{{ m.couriers_holding > 1 ? 's' : '' }}</span>
+          <span v-else class="block text-sm text-texte-secondaire">tout est à la caisse</span>
+        </RouterLink>
+        <div class="border-l border-t border-bordure px-4 py-3 sm:px-6 sm:py-4">
+          <RouterLink to="/admin/caisse?tab=merchants" class="block hover:underline">
+            <span class="block text-sm text-texte-secondaire">À reverser aux e-commerçants</span>
+            <span class="block text-2xl font-bold tabular-nums sm:text-[28px] sm:leading-[34px]">{{ money(m.net_to_merchants) }}</span>
+          </RouterLink>
+          <button type="button" class="text-sm font-medium text-lien hover:underline" @click="share">Envoyer le point sur WhatsApp</button>
+        </div>
+      </template>
+    </div>
+    <p v-if="!m" class="border-t border-bordure px-4 py-2 sm:px-6"><button type="button" class="text-sm font-medium text-lien hover:underline" @click="share">Envoyer le point sur WhatsApp</button></p>
+  </section>
+
+  <section v-else-if="report" class="card space-y-3 p-3 sm:p-4" aria-label="Point du jour">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="text-lg font-semibold">Point {{ dayLabel }}</h2>
       <div class="flex flex-wrap items-center gap-3 text-sm text-slate-600">
@@ -63,6 +98,8 @@ const props = defineProps({
   // Détail complet : retournées, annulées, nouvelles courses
   detailed: { type: Boolean, default: false },
   refresh: { type: Number, default: 0 },
+  // Page Courses : une seule carte, quatre chiffres, sans titre ni cases
+  compact: { type: Boolean, default: false },
 })
 const emit = defineEmits(['delivered', 'loaded'])
 

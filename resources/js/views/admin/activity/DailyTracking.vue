@@ -1,99 +1,88 @@
 <template>
   <div class="space-y-4">
-    <!-- Jour suivi, direct, export, écran mural -->
-    <div class="flex flex-wrap items-center gap-3">
-      <span v-if="isToday" class="flex items-center gap-1.5 text-sm font-semibold text-emerald-700"><span class="h-2 w-2 rounded-full bg-emerald-700 animate-pulse" aria-hidden="true" /> En direct</span>
-      <span v-else class="text-sm font-semibold text-slate-700">{{ isFuture ? 'Prévu le' : 'Journée du' }} {{ dayLabel }}</span>
-      <span class="text-sm text-slate-600">Colis dont la livraison est prévue ce jour-là</span>
+    <!-- Jour suivi, direct, export, écran mural : une ligne -->
+    <div class="flex flex-wrap items-center gap-2">
+      <span v-if="isToday" class="flex items-center gap-1.5 text-sm font-semibold text-succes"><span class="h-2 w-2 animate-pulse rounded-full bg-succes" aria-hidden="true" /> En direct</span>
+      <span v-else class="text-sm font-semibold text-neutre">{{ isFuture ? 'Prévu le' : 'Journée du' }} {{ dayLabel }}</span>
       <span class="flex-1" />
-      <label class="flex items-center gap-2 text-sm font-medium">Jour
-        <input v-model="day" type="date" class="input w-auto" :max="maxIso" @change="changeDay">
-      </label>
+      <input v-model="day" type="date" class="input w-auto" :max="maxIso" aria-label="Jour suivi" title="Jour suivi : colis dont la livraison est prévue ce jour-là" @change="changeDay">
       <button v-if="!isToday" type="button" class="btn-secondary" @click="day = todayIso; changeDay()">Aujourd'hui</button>
-      <button type="button" class="btn-secondary" :disabled="!couriers.length" @click="exportCsv">Exporter</button>
-      <RouterLink to="/admin/activite/mural" class="btn-secondary">Écran mural</RouterLink>
+      <button type="button" class="btn-secondary" :disabled="!couriers.length" @click="exportCsv"><Icone nom="exporter" /> Exporter</button>
+      <RouterLink to="/admin/activite/mural" class="btn-secondary"><Icone nom="ecran" /> Écran mural</RouterLink>
     </div>
 
-    <!-- Chiffres de l'équipe : aujourd'hui en mission, libres, livrées, échecs, fin estimée, argent en main -->
-    <div :class="['grid grid-cols-2 gap-3 sm:grid-cols-3', stacked ? '' : '2xl:grid-cols-6']">
-      <template v-if="isToday">
-        <button type="button" :class="['card p-3 text-left', f.state === 'mission' ? 'ring-2 ring-blue-500' : '']" @click="toggleState('mission')">
-          <p class="text-sm text-slate-600">En mission</p>
-          <p class="text-2xl font-bold text-blue-700">{{ byState.mission }} <span class="text-sm font-normal text-slate-600">sur {{ totals.couriers ?? '—' }}</span></p>
-        </button>
-        <button type="button" :class="['card p-3 text-left border-emerald-200', f.state === 'available' ? 'ring-2 ring-emerald-500' : '']" @click="toggleState('available')">
-          <p class="text-sm text-emerald-800">Libres maintenant</p>
-          <p class="text-2xl font-bold text-emerald-700">{{ byState.available }}</p>
-        </button>
-      </template>
-      <div v-else class="card p-3">
-        <p class="text-sm text-slate-600">{{ isFuture ? 'Livreurs prévus' : 'Livreurs au travail' }}</p>
-        <p class="text-2xl font-bold">{{ totals.active ?? '—' }} <span class="text-sm font-normal text-slate-600">sur {{ totals.couriers ?? '—' }}</span></p>
-      </div>
-      <div class="card p-3">
-        <p class="text-sm text-slate-600">{{ isFuture ? 'Livraisons prévues' : 'Livrées' }}</p>
-        <p v-if="isFuture" class="text-2xl font-bold">{{ totals.deliveries ?? '—' }}</p>
-        <template v-else>
-          <p class="text-2xl font-bold">{{ totals.delivered ?? '—' }} <span class="text-sm font-normal text-slate-600">/ {{ totals.deliveries ?? '—' }}</span></p>
-          <div class="mt-1 h-2 rounded-full bg-slate-200" role="progressbar" :aria-valuenow="totals.progress || 0" aria-valuemin="0" aria-valuemax="100" aria-label="Avancement de la journée">
-            <div class="h-2 rounded-full bg-emerald-700" :style="{ width: `${totals.progress || 0}%` }" />
-          </div>
-        </template>
-      </div>
-      <div v-if="!isFuture" class="card p-3">
-        <p class="text-sm text-slate-600">Échecs</p>
-        <p :class="['text-2xl font-bold', totals.failed ? 'text-red-700' : '']">{{ totals.failed ?? '—' }}</p>
-        <p v-if="totals.success_rate !== null && totals.success_rate !== undefined" class="text-xs text-slate-600">réussite {{ pct(totals.success_rate) }}<template v-if="totals.habit_success_rate !== null && totals.habit_success_rate !== undefined"> · habituel {{ totals.habit_success_rate }} %</template></p>
-      </div>
-      <div v-if="isToday" :class="['card p-3', totals.late_end ? 'bg-amber-50 border-amber-200' : '']">
-        <p class="text-sm text-slate-600">Fin estimée</p>
-        <p class="text-2xl font-bold">{{ totals.estimated_end ? time(totals.estimated_end) : '—' }}</p>
-        <p v-if="totals.late_end && closesAt" class="text-xs font-semibold text-amber-800">{{ totals.late_end }} après {{ closesAt }}</p>
-      </div>
-      <div v-if="isToday" :class="['card p-3', cashInHand ? 'bg-amber-50 border-amber-200' : '']">
-        <p class="text-sm text-slate-600">Argent chez les livreurs</p>
-        <p class="text-2xl font-bold">{{ money(cashInHand) }}</p>
-        <p class="text-xs text-slate-600">{{ totals.in_hand ?? 0 }} colis en main</p>
+    <!-- Chiffres de l'équipe, dans une seule carte : en mission et libres, livrées et échecs, fin estimée, argent en main -->
+    <div class="card overflow-hidden">
+      <div :class="['-ml-px -mt-px grid grid-cols-2', isToday ? 'lg:grid-cols-4' : '']">
+        <div v-if="isToday" :class="['border-l border-t border-bordure px-4 py-3 sm:px-5 sm:py-4', f.state === 'mission' || f.state === 'available' ? 'bg-fond-discret shadow-[inset_0_-3px_0_var(--admin-color,#0f172a)]' : '']">
+          <button type="button" class="block w-full text-left" :aria-pressed="f.state === 'mission'" title="Voir les livreurs en mission" @click="toggleState('mission')">
+            <span class="block text-sm text-texte-secondaire">En mission</span>
+            <span class="block text-2xl font-bold tabular-nums">{{ byState.mission }} <span class="text-sm font-normal text-texte-secondaire">sur {{ totals.couriers ?? '—' }}</span></span>
+          </button>
+          <button type="button" class="text-sm font-medium text-lien hover:underline" :aria-pressed="f.state === 'available'" @click="toggleState('available')">{{ byState.available }} libre{{ byState.available > 1 ? 's' : '' }} maintenant</button>
+        </div>
+        <div v-else class="border-l border-t border-bordure px-4 py-3 sm:px-5 sm:py-4">
+          <p class="text-sm text-texte-secondaire">{{ isFuture ? 'Livreurs prévus' : 'Livreurs au travail' }}</p>
+          <p class="text-2xl font-bold tabular-nums">{{ totals.active ?? '—' }} <span class="text-sm font-normal text-texte-secondaire">sur {{ totals.couriers ?? '—' }}</span></p>
+        </div>
+        <div class="border-l border-t border-bordure px-4 py-3 sm:px-5 sm:py-4">
+          <p class="text-sm text-texte-secondaire">{{ isFuture ? 'Livraisons prévues' : 'Livrées' }}</p>
+          <p v-if="isFuture" class="text-2xl font-bold tabular-nums">{{ totals.deliveries ?? '—' }}</p>
+          <template v-else>
+            <p class="text-2xl font-bold tabular-nums">{{ totals.delivered ?? '—' }} <span class="text-sm font-normal text-texte-secondaire">/ {{ totals.deliveries ?? '—' }}</span></p>
+            <div class="mt-1 h-1.5 rounded-full bg-slate-200" role="progressbar" :aria-valuenow="totals.progress || 0" aria-valuemin="0" aria-valuemax="100" aria-label="Avancement de la journée">
+              <div class="h-1.5 rounded-full bg-succes" :style="{ width: `${totals.progress || 0}%` }" />
+            </div>
+            <p class="mt-1 text-sm text-texte-secondaire">
+              <span :class="totals.failed ? 'font-semibold text-critique' : ''">{{ totals.failed ?? 0 }} échec{{ totals.failed > 1 ? 's' : '' }}</span><template v-if="totals.success_rate !== null && totals.success_rate !== undefined"> · réussite {{ pct(totals.success_rate) }}<template v-if="totals.habit_success_rate !== null && totals.habit_success_rate !== undefined"> (habituel {{ totals.habit_success_rate }} %)</template></template>
+            </p>
+          </template>
+        </div>
+        <div v-if="isToday" class="border-l border-t border-bordure px-4 py-3 sm:px-5 sm:py-4">
+          <p class="text-sm text-texte-secondaire">Fin estimée</p>
+          <p class="text-2xl font-bold tabular-nums">{{ totals.estimated_end ? time(totals.estimated_end) : '—' }}</p>
+          <p v-if="totals.late_end && closesAt" class="text-sm font-semibold text-attention">{{ totals.late_end }} après {{ closesAt }}</p>
+        </div>
+        <div v-if="isToday" class="border-l border-t border-bordure px-4 py-3 sm:px-5 sm:py-4">
+          <p class="text-sm text-texte-secondaire">Argent chez les livreurs</p>
+          <p class="text-2xl font-bold tabular-nums">{{ money(cashInHand) }}</p>
+          <p class="text-sm text-texte-secondaire">{{ totals.in_hand ?? 0 }} colis en main</p>
+        </div>
       </div>
     </div>
     <!-- Colis des jours précédents encore à faire : à part, hors avancement du jour -->
-    <div v-if="isToday && totals.late_before" class="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
-      <span class="flex-1"><b>{{ totals.late_before }} colis en retard d'avant</b> : prévus les jours précédents, encore chez les livreurs. Ils ne comptent pas dans l'avancement du jour.</span>
+    <div v-if="isToday && totals.late_before" class="flex flex-wrap items-center gap-3 rounded-xl border border-attention-bordure bg-attention-fond px-4 py-2.5 text-sm text-attention" role="status">
+      <span class="flex-1"><b>{{ totals.late_before }} colis en retard d'avant</b>, encore chez les livreurs : hors avancement du jour.</span>
       <button type="button" class="btn-secondary" @click="f.state = f.state === 'late' ? '' : 'late'">{{ f.state === 'late' ? 'Voir tous les livreurs' : 'Voir les livreurs concernés' }}</button>
     </div>
 
-    <!-- Filtres -->
-    <div class="flex flex-wrap items-end gap-3">
-      <div class="flex-1 min-w-[12rem]">
-        <label class="label" for="act-search">Chercher un livreur</label>
-        <input id="act-search" v-model="f.search" type="search" class="input" placeholder="Nom ou téléphone">
-      </div>
-      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="État des livreurs">
-        <button
-          v-for="o in stateChips" :key="o.value" type="button"
-          :class="['rounded-full px-3 py-1.5 text-sm ring-1', f.state === o.value ? 'bg-[var(--admin-color,#0f172a)] font-semibold text-white ring-transparent' : (o.cls || 'bg-white ring-slate-300')]"
-          :aria-pressed="f.state === o.value" @click="f.state = o.value"
-        >
-          {{ o.label }}<template v-if="o.count !== undefined"> · {{ o.count }}</template>
-        </button>
-      </div>
-      <div v-if="zones.length">
-        <label class="label" for="act-zone">Zone</label>
-        <SearchSelect
-          id="act-zone" v-model="f.zone" input-class="input w-auto min-w-[12rem]" placeholder="Toutes" search-placeholder="Commune, quartier…"
-          :options="zones.map((z) => ({ value: z, label: z }))"
-        />
-      </div>
-      <div>
-        <label class="label" for="act-sort">Trier</label>
-        <select id="act-sort" v-model="f.sort" class="input w-auto">
-          <option value="watch">À surveiller d'abord</option>
-          <option value="end">Fin la plus tardive</option>
-          <option value="remaining">Le plus à faire</option>
-          <option value="progress">Les moins avancés</option>
-          <option value="name">Nom</option>
-        </select>
-      </div>
+    <!-- Recherche, état, zone, tri : une ligne, sans intitulés au-dessus -->
+    <div class="flex flex-wrap items-center gap-2">
+      <label class="flex min-h-10 min-w-[12rem] flex-1 items-center gap-2 rounded-lg border border-bordure-champ bg-white px-3 text-texte-secondaire focus-within:border-focus focus-within:ring-2 focus-within:ring-focus/30">
+        <Icone nom="chercher" />
+        <span class="sr-only">Chercher un livreur</span>
+        <input id="act-search" v-model="f.search" type="search" class="min-w-0 flex-1 bg-transparent text-sm text-texte placeholder:text-texte-indice focus:outline-none" placeholder="Chercher un livreur">
+      </label>
+      <SearchSelect
+        v-if="zones.length" id="act-zone" v-model="f.zone" input-class="input w-auto min-w-[10rem]" placeholder="Toutes les zones" search-placeholder="Commune, quartier…" aria-label="Zone"
+        :options="zones.map((z) => ({ value: z, label: z }))"
+      />
+      <select id="act-sort" v-model="f.sort" class="input w-auto" aria-label="Trier">
+        <option value="watch">À surveiller d'abord</option>
+        <option value="end">Fin la plus tardive</option>
+        <option value="remaining">Le plus à faire</option>
+        <option value="progress">Les moins avancés</option>
+        <option value="name">Nom</option>
+      </select>
+    </div>
+    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="État des livreurs">
+      <button
+        v-for="o in stateChips" :key="o.value" type="button"
+        :class="['min-h-9 rounded-full px-3 text-sm ring-1', f.state === o.value ? 'bg-[var(--admin-color,#0f172a)] font-semibold text-white ring-transparent' : (o.value === 'watch' && o.count ? 'bg-attention-fond font-semibold text-attention ring-attention-bordure' : 'bg-white text-texte ring-bordure-champ')]"
+        :aria-pressed="f.state === o.value" @click="f.state = o.value"
+      >
+        {{ o.label }}<template v-if="o.count !== undefined"> · {{ o.count }}</template>
+      </button>
     </div>
 
     <div :class="['grid gap-4', selected && !stacked ? 'xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]' : '']">
@@ -102,54 +91,51 @@
         <p v-if="!loaded" class="p-4 text-slate-600">Chargement…</p>
         <p v-else-if="!visible.length" class="p-4 text-center text-slate-600">Aucun livreur.</p>
         <table v-else class="w-full text-sm stack-table">
-          <thead class="bg-slate-50 text-left text-xs uppercase text-slate-600">
+          <thead class="bg-fond-discret text-left text-xs text-texte-secondaire">
             <tr>
-              <th class="p-2 min-w-[14rem]">Livreur</th>
-              <th class="p-2 min-w-[9rem]">Livraisons</th>
-              <th class="p-2">Ramassages</th>
-              <th v-if="!isFuture" class="p-2 text-right">Échecs</th>
-              <th v-if="isToday" class="p-2 text-right">En main</th>
-              <th v-if="!isFuture" class="p-2">Fin</th>
-              <th class="p-2"><span class="sr-only">Actions</span></th>
+              <th class="min-w-[14rem] py-2.5 pl-5 pr-3 font-medium">Livreur</th>
+              <th class="min-w-[9rem] px-3 py-2.5 font-medium">Livraisons</th>
+              <th class="px-3 py-2.5 font-medium">Ramassages</th>
+              <th v-if="isToday" class="px-3 py-2.5 text-right font-medium">En main</th>
+              <th v-if="!isFuture" class="px-3 py-2.5 font-medium">Fin</th>
+              <th class="py-2.5 pl-3 pr-5"><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody class="divide-y">
             <tr
               v-for="c in visible" :key="c.id"
-              :class="['cursor-pointer hover:bg-slate-50', c.flags.length ? 'bg-amber-50/70' : '', selected?.id === c.id ? '!bg-emerald-50 shadow-[inset_4px_0_0_#047857]' : '']"
+              :class="['cursor-pointer hover:bg-fond-discret', selected?.id === c.id ? '!bg-succes-fond shadow-[inset_4px_0_0_#047857]' : '']"
               :aria-selected="selected?.id === c.id" @click="select(c)"
             >
-              <td data-label="Livreur" class="p-2">
+              <td data-label="Livreur" class="py-3 pl-5 pr-3">
                 <div class="flex items-center gap-2">
                   <span :class="['h-2.5 w-2.5 shrink-0 rounded-full', STATE[c.state].dot]" aria-hidden="true" />
                   <span class="font-semibold">{{ c.name }}</span>
                 </div>
-                <div class="mt-0.5 text-xs text-slate-600">
-                  <span :class="['rounded-full px-1.5 py-0.5', STATE[c.state].chip]">{{ STATE[c.state].label }}</span>
-                  <template v-if="c.last_location_at"> · vu {{ ago(c.last_location_at) }}</template>
-                  <template v-if="c.zones.length"> · {{ c.zones.slice(0, 2).join(', ') }}</template>
+                <div class="mt-0.5 text-xs text-texte-secondaire">
+                  {{ STATE[c.state].label }}<template v-if="c.last_location_at"> · vu {{ ago(c.last_location_at) }}</template><template v-if="c.zones.length"> · {{ c.zones.slice(0, 2).join(', ') }}</template>
                 </div>
                 <p v-if="c.flags.length" class="mt-0.5 text-xs font-semibold text-amber-800"><Icone nom="urgent" taille="petite" class="inline align-[-3px]" /> {{ c.flags.join(' · ') }}</p>
               </td>
-              <td data-label="Livraisons" class="p-2">
+              <td data-label="Livraisons" class="px-3 py-3">
                 <template v-if="c.deliveries.total">
                   <div class="flex items-baseline justify-between gap-2 text-xs"><b class="text-sm">{{ c.deliveries.done }} / {{ c.deliveries.total }}</b><span v-if="c.late_before" class="text-amber-700">+{{ c.late_before }} d'avant</span></div>
                   <div class="mt-1 h-1.5 rounded-full bg-slate-200"><div :class="['h-1.5 rounded-full', barColor(c)]" :style="{ width: `${share(c.deliveries)}%` }" /></div>
+                  <p v-if="!isFuture && c.failed" class="mt-1 text-xs font-semibold text-critique">{{ c.failed }} échec{{ c.failed > 1 ? 's' : '' }}</p>
                 </template>
                 <span v-else class="text-xs text-slate-600">—</span>
               </td>
-              <td data-label="Ramassages" class="p-2 whitespace-nowrap">{{ c.pickups.total ? `${c.pickups.done} / ${c.pickups.total}` : '—' }}</td>
-              <td v-if="!isFuture" data-label="Échecs" :class="['p-2 text-right', c.failed ? 'font-semibold text-red-700' : 'text-slate-600']">{{ c.failed || '—' }}</td>
-              <td v-if="isToday" data-label="En main" class="p-2 text-right whitespace-nowrap">
+              <td data-label="Ramassages" class="whitespace-nowrap px-3 py-3">{{ c.pickups.total ? `${c.pickups.done} / ${c.pickups.total}` : '—' }}</td>
+              <td v-if="isToday" data-label="En main" class="whitespace-nowrap px-3 py-3 text-right">
                 <span v-if="c.parcels_in_hand || c.cash_in_hand">{{ c.parcels_in_hand }} colis<span class="block text-xs text-slate-600">{{ money(c.cash_in_hand) }}</span></span>
                 <span v-else class="text-slate-600">—</span>
               </td>
-              <td v-if="!isFuture" data-label="Fin" class="p-2 whitespace-nowrap text-xs">
+              <td v-if="!isFuture" data-label="Fin" class="whitespace-nowrap px-3 py-3 text-xs">
                 <template v-if="c.remaining && c.estimated_end"><b :class="c.late_end ? 'text-amber-800' : ''">{{ time(c.estimated_end) }}</b><span v-if="c.late_end" class="block text-amber-800">après {{ closesAt }}</span></template>
                 <template v-else-if="!c.remaining && c.estimated_end"><span class="inline-flex items-center gap-1 text-emerald-700"><Icone nom="livre" taille="petite" /> {{ time(c.estimated_end) }}</span></template>
                 <template v-else>—</template>
               </td>
-              <td class="p-2 whitespace-nowrap text-right" @click.stop>
+              <td class="whitespace-nowrap py-3 pl-3 pr-5 text-right" @click.stop>
                 <a v-if="c.phone" :href="telLink(c.phone)" class="inline-grid h-8 w-8 place-items-center rounded-lg border border-slate-300 hover:bg-slate-100" :title="`Appeler ${c.name}`" :aria-label="`Appeler ${c.name}`"><Icone nom="appeler" taille="petite" /></a>
                 <RouterLink :to="{ path: '/admin/activite/carte', query: { livreur: c.id, date: day } }" class="ml-1 inline-grid h-8 w-8 place-items-center rounded-lg border border-slate-300 hover:bg-slate-100" :title="`${c.name} sur la carte`" :aria-label="`${c.name} sur la carte`"><Icone nom="carte" taille="petite" /></RouterLink>
                 <RouterLink v-if="isToday && !c.remaining && (c.cash_in_hand > 0 || c.parcels_in_hand > 0) && auth.can('finance.manage')" :to="{ path: '/admin/caisse', query: { verser: c.id } }" class="ml-1 text-xs font-semibold text-emerald-700 hover:underline">Faire le point</RouterLink>
@@ -157,7 +143,7 @@
             </tr>
           </tbody>
         </table>
-        <p v-if="loaded && visible.length && !selected" class="border-t px-3 py-2 text-xs text-slate-600">Touchez un livreur pour voir ses missions, réassigner une course ou lui envoyer une consigne.</p>
+        <p v-if="loaded && visible.length && !selected" class="border-t border-bordure px-5 py-2.5 text-sm text-texte-secondaire">Un clic sur un livreur ouvre ses missions, la consigne et la réassignation.</p>
       </div>
 
       <!-- Détail du livreur choisi -->
