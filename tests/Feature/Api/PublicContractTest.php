@@ -17,6 +17,7 @@ use App\Models\OrderAttachment;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\WebhookSubscription;
+use App\Services\Merchants\PlaceName;
 use App\Services\Stock\StockKeeper;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -307,6 +308,46 @@ class PublicContractTest extends TestCase
         $this->assertContract('report-deliveries', $quality->json());
 
         $this->api('GET', 'reports/deliveries?from=2020-01-01&to=2022-01-01')->assertJsonValidationErrors('from');
+    }
+
+    public function test_merchant_settings_follow_the_contract(): void
+    {
+        // Lieu de ramassage : adresse et repère changés seuls ; la position cherche la zone, sans la changer d'office
+        $this->assertContract('pickup-location', $this->api('GET', 'pickup-location')->assertOk()->json());
+        $updated = $this->api('PUT', 'pickup-location', ['address' => 'Rue des jardins', 'landmark' => 'Face pharmacie'])->assertOk()
+            ->assertJsonPath('data.address', 'Rue des jardins')->assertJsonPath('data.zone.id', $this->merchant->pickup_zone_id);
+        $this->assertContract('pickup-location', $updated->json());
+        $this->mock(PlaceName::class)->shouldReceive('at')->andReturn(['name' => $this->yopougon->name]);
+        $moved = $this->api('PUT', 'pickup-location', ['lat' => 5.34, 'lng' => -4.08])->assertOk()->assertJsonPath('data.lat', 5.34)->assertJsonPath('data.detected_zone.id', $this->yopougon->id);
+        $this->assertContract('pickup-location', $moved->json());
+        $this->assertNotSame($this->yopougon->id, $this->merchant->fresh()->pickup_zone_id);
+        $this->api('PUT', 'pickup-location', ['lat' => 5.34, 'lng' => -4.08, 'zone_id' => $this->cocody->id])->assertJsonValidationErrors('zone_id');
+        $this->api('PUT', 'pickup-location', ['lat' => 5.34, 'lng' => -4.08, 'zone_id' => $this->yopougon->id])->assertOk()->assertJsonPath('data.zone.id', $this->yopougon->id)->assertJsonPath('data.detected_zone', null);
+        $this->assertSame('Rue des jardins', $this->merchant->fresh()->pickup_address);
+
+        // Étiquettes groupées : un lien signé, dans l'ordre demandé ; l'annulée et l'inconnue sont signalées
+        $first = $this->createOrder();
+        $second = $this->createOrder();
+        $cancelled = $this->createOrder();
+        $cancelled->forceFill(['status' => OrderStatus::Cancelled])->save();
+        $batch = $this->api('POST', 'labels', ['tracking_codes' => [strtolower($second->tracking_code), $first->tracking_code, $cancelled->tracking_code, 'LV-INCONNU']])
+            ->assertOk()->assertJsonPath('data.count', 2)->assertJsonPath('data.missing', [$cancelled->tracking_code, 'LV-INCONNU']);
+        $this->assertContract('label-batch', $batch->json());
+        $this->assertMatchesRegularExpression('#/etiquettes-partagees/([0-9.]+)/(\d+)/([0-9a-f]+)$#', $batch->json('data.url'), 'lien');
+        preg_match('#/etiquettes-partagees/([0-9.]+)/(\d+)/([0-9a-f]+)$#', $batch->json('data.url'), $m);
+        $this->assertSame("{$second->id}.{$first->id}", $m[1]);
+        $this->getJson("/api/public/v1/labels-batch/{$m[1]}?expires={$m[2]}&signature={$m[3]}")->assertOk()
+            ->assertJsonCount(2, 'data.orders')->assertJsonPath('data.orders.0.tracking_code', $second->tracking_code)->assertJsonPath('data.company.name', $this->company->name);
+        // Une course ajoutée au lien : la signature ne tient plus
+        $this->getJson("/api/public/v1/labels-batch/{$m[1]}.{$cancelled->id}?expires={$m[2]}&signature={$m[3]}")->assertForbidden();
+        $this->assertContract('label-batch', $this->api('POST', 'labels', ['tracking_codes' => ['LV-INCONNU']])->assertOk()->assertJsonPath('data.url', null)->json());
+
+        // Rythme du point : rien d'actif au départ, puis le point du soir
+        $this->assertContract('report-schedule', $this->api('GET', 'report-schedule')->assertOk()->assertJsonPath('data.reports.daily.active', false)->json());
+        $schedule = $this->api('PUT', 'report-schedule', ['reports' => ['daily' => ['active' => true, 'send_time' => '18:30']]])->assertOk()
+            ->assertJsonPath('data.reports.daily.active', true)->assertJsonPath('data.reports.daily.send_time', '18:30')->assertJsonPath('data.reports.weekly.active', false);
+        $this->assertContract('report-schedule', $schedule->json());
+        $this->api('PUT', 'report-schedule', ['reports' => ['monthly' => ['active' => true, 'send_time' => '18:30']]])->assertJsonValidationErrors('reports');
     }
 
     public function test_webhooks_sent_follow_the_contract(): void
