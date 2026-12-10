@@ -65,6 +65,7 @@ const LINKS = [
   { to: '/console/jibiat-ia', roles: CONSOLE_ROLES.team, title: 'Jibiat IA', text: 'Interrupteur, prix des actions en points, plafonds.' },
   { to: '/console/live', roles: CONSOLE_ROLES.team, title: 'Outil live', text: 'Offre, packs et réglages des ventes en direct.' },
   { to: '/console/premium', roles: CONSOLE_ROLES.team, title: 'Cartes Premium', text: 'Quotas, niveaux et prix des cartes Membre Premium.' },
+  { to: '/console/reglages/jibiat-marchand', roles: CONSOLE_ROLES.owner, title: 'Liaison avec Jibiat Marchand', text: 'Secrets partagés (cartes Premium, connexion directe) et adresses de Jibiat Marchand.' },
   { to: '/console/equipe', roles: CONSOLE_ROLES.owner, title: 'Équipe de la console', text: 'Invitations, rôles (Propriétaire, Support, Comptable), suspension.' },
 ]
 const links = computed(() => LINKS.filter((l) => l.roles.includes(auth.role)))
