@@ -42,6 +42,10 @@ public class WaveListener extends NotificationListenerService {
         if (text == null || text.length() == 0) {
             return;
         }
+        // Seuls les paiements reçus partent chez Jibiat
+        if (!Outbox.isPaymentReceived(text.toString())) {
+            return;
+        }
         Outbox.add(this, sbn.getKey(), title == null ? "" : title.toString(), text.toString(), sbn.getPostTime());
         Outbox.flush(this);
     }
