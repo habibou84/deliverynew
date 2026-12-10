@@ -13,7 +13,7 @@
 
     <template v-if="open">
       <button type="button" class="fixed inset-0 z-30 cursor-default" aria-label="Fermer le détail de la journée" tabindex="-1" @click="open = false" />
-      <div role="dialog" aria-label="Journée de livraison" class="absolute left-0 top-full z-40 mt-2 w-[min(24rem,calc(100vw-2rem))] space-y-3 rounded-xl border border-bordure bg-white p-4 text-sm shadow-flottante" @keydown.esc="open = false">
+      <div role="dialog" aria-label="Journée de livraison" class="fixed inset-x-4 top-28 z-40 space-y-3 rounded-xl border border-bordure bg-white p-4 text-sm shadow-flottante md:absolute md:inset-x-auto md:left-0 md:top-full md:mt-2 md:w-96" @keydown.esc="open = false">
         <template v-if="day.closed">
           <p class="font-semibold">Livraisons du jour fermées <span class="font-normal">({{ reasonLabel }})</span></p>
           <p class="text-texte-secondaire">Les nouvelles courses sont validées pour le {{ longDay(day.next_day) }} ; le ramassage reste le jour même.</p>

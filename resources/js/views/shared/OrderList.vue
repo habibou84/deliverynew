@@ -5,11 +5,11 @@
       <h1 class="text-xl font-bold">Courses</h1>
 
       <!-- Jour affiché : aujourd'hui par défaut (retards à part), gardé d'un onglet à l'autre -->
-      <div v-if="isStaff" class="flex flex-wrap items-center gap-2" role="group" aria-label="Jour affiché">
-        <div class="inline-flex gap-0.5 rounded-[10px] bg-slate-200 p-[3px]">
+      <div v-if="isStaff" class="flex w-full flex-wrap items-center gap-2 md:w-auto" role="group" aria-label="Jour affiché">
+        <div class="flex w-full max-w-full gap-0.5 overflow-x-auto rounded-[10px] bg-slate-200 p-[3px] no-scrollbar md:inline-flex md:w-auto">
           <button
             v-for="d in DAY_CHOICES" :key="d.label" type="button"
-            :class="['min-h-11 whitespace-nowrap rounded-lg px-3 text-sm md:min-h-9', filters.day === d.value ? 'bg-white font-semibold text-texte shadow-sm' : 'font-medium text-neutre hover:text-texte']"
+            :class="['min-h-11 flex-1 whitespace-nowrap rounded-lg px-2 text-sm md:min-h-9 md:flex-none md:px-3', filters.day === d.value ? 'bg-white font-semibold text-texte shadow-sm' : 'font-medium text-neutre hover:text-texte']"
             :aria-pressed="filters.day === d.value" :title="d.value ? 'Courses prévues ce jour' : null"
             @click="setDay(d.value)"
           >
@@ -28,7 +28,7 @@
       <div class="ml-auto flex items-center gap-2">
         <SettingsShortcut v-if="isStaff" compact :blocks="['validation', 'editApproval', 'day', 'autoPickup', 'autoDelivery']" title="Courses" intro="S'applique à toutes les nouvelles courses de l'entreprise." more="/admin/automatisation" />
         <RouterLink v-if="auth.can('orders.create')" :to="`${auth.homeRoute}/courses/import`" class="btn-secondary"><Icone nom="importer" /> Importer</RouterLink>
-        <RouterLink v-if="auth.can('orders.create')" :to="`${auth.homeRoute}/courses/nouvelle`" :class="['btn-primary', isStaff ? 'hidden md:inline-flex' : '']"><Icone nom="ajouter" /> Nouvelle course</RouterLink>
+        <RouterLink v-if="auth.can('orders.create')" :to="`${auth.homeRoute}/courses/nouvelle`" :class="['btn-primary', isStaff ? 'hidden 2xl:inline-flex' : '']"><Icone nom="ajouter" /> Nouvelle course</RouterLink>
       </div>
     </div>
 
@@ -53,20 +53,20 @@
           >
             <span class="block truncate text-sm font-semibold text-texte-secondaire">{{ st.label }}</span>
             <span class="flex flex-wrap items-baseline gap-x-2.5">
-              <span v-if="isDispatch" class="text-2xl font-bold tabular-nums">{{ st.count }}</span>
+              <span v-if="isDispatch" class="text-2xl font-bold tabular-nums">{{ st.count ?? '—' }}</span>
               <span v-if="st.action" class="inline-flex items-center gap-1.5 text-xs font-semibold text-critique"><span class="h-2 w-2 rounded-full bg-critique-plein" aria-hidden="true" />{{ st.action }}</span>
             </span>
           </button>
         </div>
         <!-- Téléphone : les mêmes étapes en pastilles qui défilent -->
-        <div class="-mx-4 flex gap-2 overflow-x-auto px-4 no-scrollbar md:hidden" role="group" aria-label="Étapes des courses">
+        <div class="relative -mx-4 flex gap-2 overflow-x-auto px-4 no-scrollbar md:hidden" role="group" aria-label="Étapes des courses">
           <button
             v-for="st in stageTabs" :key="st.key" type="button"
             :class="['inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-base font-semibold', st.active ? 'bg-[var(--admin-color,#0f172a)] text-white' : 'border border-bordure-champ bg-white text-texte']"
             :aria-pressed="st.active" @click="selectStage(st)"
           >
             <span v-if="st.action && !st.active" class="h-2 w-2 rounded-full bg-critique-plein" aria-hidden="true" /><span v-if="st.action" class="sr-only">{{ st.action }} : </span>
-            {{ st.shortLabel }}<span v-if="isDispatch" class="tabular-nums">{{ st.count }}</span>
+            {{ st.shortLabel }}<span v-if="isDispatch && st.count !== null" class="tabular-nums">{{ st.count }}</span>
           </button>
         </div>
 
@@ -294,7 +294,7 @@
         </div>
 
         <!-- Ordinateur : le tableau, l'e-commerçant sous le code, la date seulement hors d'un jour choisi -->
-        <div class="hidden overflow-x-auto border-t border-bordure md:block">
+        <div class="relative hidden overflow-x-auto border-t border-bordure md:block">
           <table class="w-full text-sm">
             <thead class="bg-fond-discret text-left text-xs font-medium text-texte-secondaire">
               <tr>
@@ -305,7 +305,7 @@
                 <th class="px-3 py-2.5 font-medium">État</th>
                 <th class="px-3 py-2.5 font-medium">Livreur</th>
                 <th class="px-3 py-2.5 text-right font-medium">À encaisser</th>
-                <th v-if="showDate" class="px-3 py-2.5 font-medium">Livraison · création</th>
+                <th v-if="showDate && !isStaff" class="px-3 py-2.5 font-medium">Livraison · création</th>
                 <th class="w-12 py-2.5 pl-0 pr-6"><span class="sr-only">Modifier</span></th>
               </tr>
             </thead>
@@ -323,6 +323,7 @@
                 <td :class="['px-3 py-3', isStaff ? '' : 'pl-6']" :title="`Créée le ${dateTime(o.created_at)}`">
                   <div class="whitespace-nowrap font-medium tabular-nums">{{ o.tracking_code }}<span v-if="o.legacy_id" class="ml-1 rounded-full bg-info-fond px-1.5 py-0.5 text-xs font-semibold text-info" :title="`Reprise de l'ancienne application, n° ${o.legacy_id}`">anc. {{ o.legacy_id }}</span></div>
                   <div v-if="isStaff" class="text-texte-secondaire">{{ o.merchant?.business_name }}</div>
+                  <div v-if="isStaff && showDate" :class="['whitespace-nowrap text-texte-secondaire', canEdit(o) && 'editable-cell']" :title="canEdit(o) ? 'Modifier le jour de livraison' : `Créée le ${dateTime(o.created_at)}`" @click="canEdit(o) && editField(o, 'date', $event)">Livraison {{ date(o.delivery.scheduled_date || o.created_at) }}</div>
                 </td>
                 <td :class="['px-3 py-3', canEdit(o) && 'editable-cell']" :title="canEdit(o) ? 'Modifier le client' : null" @click="editField(o, 'recipient', $event)">
                   <div>{{ o.recipient.name || '—' }}</div>
@@ -336,7 +337,7 @@
                   <CourierCell :order="o" :couriers="couriers" :can-dispatch="isDispatch" @updated="replaceOrder" />
                 </td>
                 <td :class="['whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums', canEdit(o) && o.edit_scope === 'all' && 'editable-cell']" :title="canEdit(o) && o.edit_scope === 'all' ? 'Modifier le montant' : null" @click="o.edit_scope === 'all' ? editField(o, 'amount', $event) : null">{{ money(o.amounts.cod_amount) }}</td>
-                <td v-if="showDate" :class="['whitespace-nowrap px-3 py-3', canEdit(o) && 'editable-cell']" :title="canEdit(o) ? 'Modifier le jour de livraison' : null" @click="editField(o, 'date', $event)">
+                <td v-if="showDate && !isStaff" :class="['whitespace-nowrap px-3 py-3', canEdit(o) && 'editable-cell']" :title="canEdit(o) ? 'Modifier le jour de livraison' : null" @click="editField(o, 'date', $event)">
                   <!-- Jour de livraison : la date prévue, sinon le jour de création -->
                   <div class="font-medium">{{ date(o.delivery.scheduled_date || o.created_at) }}</div>
                   <div class="text-xs text-texte-secondaire">créée {{ dateTime(o.created_at) }}</div>
@@ -472,7 +473,7 @@ const ACTION_WORDS = {
 const stages = computed(() => STAGES.map((st) => ({ ...st, items: st.items.filter((q) => mainQueues.value.some((m) => m.value === q.value)) })))
 // Rangée d'étapes : « Toutes », puis chaque étape avec son total et ce qui demande une action
 const stageTabs = computed(() => [
-  { key: '', label: 'Toutes les courses', shortLabel: 'Toutes', items: [], count: tabCount(''), action: '', active: filters.queue === '' },
+  { key: '', label: 'Toutes les courses', shortLabel: 'Toutes', items: [], count: filters.day ? tabCount('') : (filters.queue === '' ? meta.value?.total ?? null : null), action: '', active: filters.queue === '' },
   ...stages.value.filter((st) => st.items.length).map((st, i) => {
     const items = st.items.map((q) => ({ ...q, count: tabCount(q.value), late: tabLate(q.value) }))
     return {

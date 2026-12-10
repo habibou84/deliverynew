@@ -4,7 +4,7 @@
   <!-- Version aérée (page Courses) : une seule carte, quatre chiffres séparés par un filet -->
   <section v-if="report && compact" class="card overflow-hidden" :aria-label="`Point ${dayLabel}`" :title="`Mis à jour à ${updatedAt}`">
     <div :class="['-ml-px -mt-px grid', m ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1']">
-      <button type="button" class="border-l border-t border-bordure px-4 py-3 text-left hover:bg-fond-discret sm:px-6 sm:py-4" @click="emit('delivered')">
+      <button type="button" class="flex flex-col justify-start border-l border-t border-bordure px-4 py-3 text-left hover:bg-fond-discret sm:px-6 sm:py-4" @click="emit('delivered')">
         <span class="block text-sm text-texte-secondaire">Livrées</span>
         <span class="block text-2xl font-bold tabular-nums sm:text-[28px] sm:leading-[34px]">{{ c.delivered }} <span v-if="c.planned" class="text-sm font-normal text-texte-secondaire">/ {{ c.planned }} course{{ c.planned > 1 ? 's' : '' }}</span></span>
         <span v-if="c.planned" class="mt-2 block h-1.5 rounded-full bg-slate-200" role="progressbar" :aria-valuenow="rate" aria-valuemin="0" aria-valuemax="100" aria-label="Part des courses livrées">
@@ -13,7 +13,7 @@
         <span v-else class="block text-sm text-texte-secondaire">{{ detail }}</span>
       </button>
       <template v-if="m">
-        <button type="button" class="border-l border-t border-bordure px-4 py-3 text-left hover:bg-fond-discret sm:px-6 sm:py-4" @click="emit('delivered')">
+        <button type="button" class="flex flex-col justify-start border-l border-t border-bordure px-4 py-3 text-left hover:bg-fond-discret sm:px-6 sm:py-4" @click="emit('delivered')">
           <span class="block text-sm text-texte-secondaire">Recette livraison</span>
           <span class="block text-2xl font-bold tabular-nums sm:text-[28px] sm:leading-[34px]">{{ money(m.fees) }}</span>
           <span class="block text-sm text-texte-secondaire">frais des {{ c.delivered }} livrée{{ c.delivered > 1 ? 's' : '' }}</span>
@@ -29,7 +29,7 @@
             <span class="block text-sm text-texte-secondaire">À reverser aux e-commerçants</span>
             <span class="block text-2xl font-bold tabular-nums sm:text-[28px] sm:leading-[34px]">{{ money(m.net_to_merchants) }}</span>
           </RouterLink>
-          <button type="button" class="text-sm font-medium text-lien hover:underline" @click="share">Envoyer le point sur WhatsApp</button>
+          <button type="button" class="text-left text-sm font-medium text-lien hover:underline" @click="share">Envoyer le point sur WhatsApp</button>
         </div>
       </template>
     </div>

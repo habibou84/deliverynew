@@ -19,7 +19,7 @@
             <span class="block text-sm text-texte-secondaire">En mission</span>
             <span class="block text-2xl font-bold tabular-nums">{{ byState.mission }} <span class="text-sm font-normal text-texte-secondaire">sur {{ totals.couriers ?? '—' }}</span></span>
           </button>
-          <button type="button" class="text-sm font-medium text-lien hover:underline" :aria-pressed="f.state === 'available'" @click="toggleState('available')">{{ byState.available }} libre{{ byState.available > 1 ? 's' : '' }} maintenant</button>
+          <button type="button" class="text-left text-sm font-medium text-lien hover:underline" :aria-pressed="f.state === 'available'" @click="toggleState('available')">{{ byState.available }} libre{{ byState.available > 1 ? 's' : '' }} maintenant</button>
         </div>
         <div v-else class="border-l border-t border-bordure px-4 py-3 sm:px-5 sm:py-4">
           <p class="text-sm text-texte-secondaire">{{ isFuture ? 'Livreurs prévus' : 'Livreurs au travail' }}</p>
@@ -93,7 +93,7 @@
         <table v-else class="w-full text-sm stack-table">
           <thead class="bg-fond-discret text-left text-xs text-texte-secondaire">
             <tr>
-              <th class="min-w-[14rem] py-2.5 pl-5 pr-3 font-medium">Livreur</th>
+              <th class="min-w-[11rem] py-2.5 pl-5 pr-3 font-medium">Livreur</th>
               <th class="min-w-[9rem] px-3 py-2.5 font-medium">Livraisons</th>
               <th class="px-3 py-2.5 font-medium">Ramassages</th>
               <th v-if="isToday" class="px-3 py-2.5 text-right font-medium">En main</th>
@@ -138,7 +138,7 @@
               <td class="whitespace-nowrap py-3 pl-3 pr-5 text-right" @click.stop>
                 <a v-if="c.phone" :href="telLink(c.phone)" class="inline-grid h-8 w-8 place-items-center rounded-lg border border-slate-300 hover:bg-slate-100" :title="`Appeler ${c.name}`" :aria-label="`Appeler ${c.name}`"><Icone nom="appeler" taille="petite" /></a>
                 <RouterLink :to="{ path: '/admin/activite/carte', query: { livreur: c.id, date: day } }" class="ml-1 inline-grid h-8 w-8 place-items-center rounded-lg border border-slate-300 hover:bg-slate-100" :title="`${c.name} sur la carte`" :aria-label="`${c.name} sur la carte`"><Icone nom="carte" taille="petite" /></RouterLink>
-                <RouterLink v-if="isToday && !c.remaining && (c.cash_in_hand > 0 || c.parcels_in_hand > 0) && auth.can('finance.manage')" :to="{ path: '/admin/caisse', query: { verser: c.id } }" class="ml-1 text-xs font-semibold text-emerald-700 hover:underline">Faire le point</RouterLink>
+                <RouterLink v-if="isToday && !c.remaining && (c.cash_in_hand > 0 || c.parcels_in_hand > 0) && auth.can('finance.manage')" :to="{ path: '/admin/caisse', query: { verser: c.id } }" class="mt-1 block text-xs font-semibold text-succes hover:underline">Faire le point</RouterLink>
               </td>
             </tr>
           </tbody>
