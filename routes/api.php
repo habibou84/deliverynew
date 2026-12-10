@@ -174,6 +174,8 @@ Route::prefix('public/v1')->name('public.')->middleware(['api.key', 'throttle:pu
     Route::patch('orders/{trackingCode}', 'update')->middleware($write)->name('orders.update');
     // Contrat 1.18 : aperçu d'une modification (prix, montant à encaisser, validation nécessaire), sans rien enregistrer
     Route::post('orders/{trackingCode}/edit-preview', 'editPreview')->middleware($write)->name('orders.edit-preview');
+    // Contrat 1.19 : colis en retour réutilisables pour une autre commande du même article
+    Route::get('returning-parcels', 'returningParcels')->middleware($read)->name('returning-parcels');
     Route::post('orders/{trackingCode}/decision', 'decision')->middleware($write)->name('orders.decision');
     Route::post('orders/{trackingCode}/return-request', 'returnRequest')->middleware($write)->name('orders.return-request');
     Route::post('orders/{trackingCode}/notes', 'note')->middleware($write)->name('orders.notes');

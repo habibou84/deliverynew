@@ -200,6 +200,46 @@ class PublicContractTest extends TestCase
         }
     }
 
+    public function test_a_returning_parcel_leaves_with_a_new_order(): void
+    {
+        $hooks = $this->captureWebhooks(Contract::ORDER_EVENTS);
+        $refused = $this->pickedUp();
+        $refused->forceFill(['description' => '1 × Robe wax M'])->save();
+        $this->move($refused, $this->courierB->user, 'out_for_delivery');
+        $this->move($refused, $this->courierB->user, 'delivery_failed', ['incident_reason_id' => IncidentReason::where('code', 'refused')->value('id')]);
+        $other = $this->pickedUp();
+
+        // La liste : le colis refusé, par son code de suivi ; filtrée par article
+        $list = $this->api('GET', 'returning-parcels')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.tracking_code', $refused->tracking_code);
+        $this->assertContract('returning-parcel-list', $list->json());
+        $this->assertArrayNotHasKey('id', $list->json('data.0'));
+        $this->api('GET', 'returning-parcels?description='.urlencode('robe wax m'))->assertOk()->assertJsonCount(1, 'data');
+        $this->api('GET', 'returning-parcels?'.http_build_query(['items' => [['label' => 'Sac']]]))->assertOk()->assertJsonCount(0, 'data');
+
+        $base = [
+            'recipient_name' => 'Mme Bamba', 'recipient_phone' => '0700000002', 'delivery_address' => 'Angré 8e tranche',
+            'delivery_zone_id' => $this->yopougon->id, 'pickup_zone_id' => $this->cocody->id, 'pickup_address' => 'Boutique', 'pickup_phone' => '0700000001',
+            'description' => '1 × Robe wax M', 'items_amount' => 15000,
+        ];
+        $count = Order::count();
+        // Un colis qui n'est pas en retour, ou un code inconnu : refusé, rien n'est créé
+        $this->api('POST', 'orders', [...$base, 'reuse_tracking_code' => $other->tracking_code], ['Idempotency-Key' => 'reuse-1'])->assertUnprocessable();
+        $this->api('POST', 'orders', [...$base, 'reuse_tracking_code' => 'LV-INCONNU'], ['Idempotency-Key' => 'reuse-2'])->assertJsonValidationErrors('reuse_tracking_code');
+        $this->assertSame($count, Order::count());
+
+        $created = $this->api('POST', 'orders', [...$base, 'reuse_tracking_code' => strtolower($refused->tracking_code)], ['Idempotency-Key' => 'reuse-3'])
+            ->assertCreated()->assertJsonPath('data.status', 'picked_up')->assertJsonPath('data.reassigned_from', $refused->tracking_code);
+        $this->assertContract('order-response', $created->json());
+        $this->assertSame($this->courierB->id, Order::firstWhere('tracking_code', $created->json('data.tracking_code'))->held_by_courier_id);
+
+        // La course d'origine se termine « Réaffecté », le marchand l'apprend par webhook
+        $this->api('GET', 'orders/'.$refused->tracking_code)->assertJsonPath('data.status', 'reassigned')->assertJsonPath('data.reassigned_to', $created->json('data.tracking_code'));
+        $this->api('GET', 'returning-parcels')->assertOk()->assertJsonCount(0, 'data');
+        $reassigned = collect($hooks())->first(fn ($h) => ($h['data']['order']['tracking_code'] ?? null) === $refused->tracking_code && ($h['data']['order']['status'] ?? null) === 'reassigned');
+        $this->assertNotNull($reassigned);
+        $this->assertContract('order-webhook', $reassigned);
+    }
+
     public function test_webhooks_sent_follow_the_contract(): void
     {
         $hooks = $this->captureWebhooks(Contract::ORDER_EVENTS);

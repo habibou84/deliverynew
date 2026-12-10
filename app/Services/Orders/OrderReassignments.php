@@ -85,6 +85,19 @@ class OrderReassignments
             ->filter(fn (Order $o) => $this->isReturning($o) && $this->keys($o)->intersect($keys)->isNotEmpty())->values();
     }
 
+    /**
+     * Tous les colis en retour de l'e-commerçant, pas encore rendus (API publique : liste sans filtre).
+     *
+     * @return Collection<int, Order>
+     */
+    public function returningOf(Merchant $merchant): Collection
+    {
+        return Order::query()->where('merchant_id', $merchant->id)
+            ->whereIn('status', OrderStatus::values(self::RETURNING))->whereNull('pickup_hub_id')
+            ->with(['items', 'deliveryZone.parent'])->orderBy('id')->limit(200)->get()
+            ->filter(fn (Order $o) => $this->isReturning($o))->values();
+    }
+
     /** Le colis de cette course en retour peut-il partir avec cette course ? */
     public function assertPossible(Order $returning, Order $target): void
     {
