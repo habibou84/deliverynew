@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette · Poste de pilotage aéré</title>
+<style>
+  :root {
+    --fond: #f1f5f9; --carte: #fff; --bordure: #e2e8f0; --texte: #0f172a; --second: #475569; --indice: #64748b;
+    --lien: #1d4ed8; --succes: #047857; --attention: #92400e; --attention-fond: #fffbeb; --attention-bordure: #fde68a;
+    --critique: #b91c1c; --critique-fond: #fef2f2; --critique-bordure: #fecaca; --admin: #0f172a;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--texte); background: #cbd5e1; font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; padding: 24px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .note { max-width: 1240px; margin: 0 auto 14px; color: #334155; font-size: 14px; }
+  .note b { color: var(--texte); }
+
+  /* Cadre « écran » */
+  .ecran { max-width: 1240px; margin: 0 auto 32px; display: flex; background: var(--fond); border-radius: 14px; overflow: hidden; box-shadow: 0 12px 28px -8px rgb(15 23 42 / .35); }
+  .menu { width: 208px; flex: none; background: var(--admin); color: #fff; padding: 16px 12px; }
+  .menu .marque { font-weight: 700; font-size: 16px; padding: 0 8px 14px; border-bottom: 1px solid rgb(255 255 255 / .15); margin-bottom: 12px; }
+  .menu .nouvelle { display: block; text-align: center; background: #047857; border-radius: 8px; padding: 9px; font-weight: 600; margin-bottom: 12px; }
+  .menu .item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 8px; color: #cbd5e1; }
+  .menu .item.actif { background: rgb(255 255 255 / .14); color: #fff; font-weight: 600; }
+  .menu .pastille { background: #dc2626; color: #fff; border-radius: 999px; font-size: 12px; font-weight: 700; padding: 0 7px; }
+  .menu .rubrique { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #94a3b8; padding: 14px 10px 4px; }
+
+  .page { flex: 1; min-width: 0; padding: 32px 36px 36px; display: flex; flex-direction: column; gap: 32px; }
+
+  /* En-tête */
+  .entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .entete h1 { font-size: 24px; font-weight: 700; }
+  .entete h1 span { color: var(--second); font-weight: 500; }
+  .etat-jour { display: inline-flex; align-items: center; gap: 8px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 14px; }
+  .etat-jour i { width: 8px; height: 8px; border-radius: 50%; background: var(--succes); }
+  .etat-jour small { font-weight: 500; font-size: 14px; color: #047857; }
+
+  .carte { background: var(--carte); border: 1px solid var(--bordure); border-radius: 16px; box-shadow: 0 1px 2px 0 rgb(15 23 42 / .06); }
+  h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--second); margin-bottom: 12px; }
+  h2 small { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 14px; color: var(--indice); margin-left: 6px; }
+
+  /* 1. La journée */
+  .journee { padding: 28px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 28px 48px; }
+  .journee .principal { flex: 1 1 320px; }
+  .journee .grand { font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+  .journee .grand span { font-size: 18px; font-weight: 500; color: var(--second); letter-spacing: 0; }
+  .barre { height: 10px; border-radius: 999px; background: #e2e8f0; margin-top: 16px; overflow: hidden; }
+  .barre div { height: 100%; border-radius: 999px; background: var(--succes); }
+  .journee .faits { display: flex; gap: 40px; }
+  .fait p:first-child { color: var(--second); font-size: 14px; }
+  .fait p:last-child { font-size: 24px; font-weight: 700; }
+
+  /* 2. À traiter */
+  .familles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .famille { padding: 22px 22px 20px; display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: inherit; position: relative; }
+  .famille .titre { font-weight: 600; font-size: 16px; }
+  .famille .nombre { font-size: 40px; font-weight: 800; line-height: 1.1; }
+  .famille .detail { color: var(--second); font-size: 14px; min-height: 40px; }
+  .famille .action { margin-top: 10px; align-self: flex-start; border: 1px solid #8792a2; border-radius: 8px; padding: 7px 14px; font-weight: 600; font-size: 14px; background: #fff; }
+  .famille.urgent { border-color: var(--critique-bordure); box-shadow: inset 4px 0 0 #dc2626, 0 1px 2px 0 rgb(15 23 42 / .06); }
+  .famille.urgent .nombre { color: var(--critique); }
+  .famille.urgent .action { background: var(--admin); color: #fff; border-color: var(--admin); }
+  .etiquette { position: absolute; top: 20px; right: 18px; font-size: 12px; font-weight: 700; color: var(--critique); background: var(--critique-fond); border: 1px solid var(--critique-bordure); border-radius: 999px; padding: 1px 9px; }
+  .famille.calme .nombre { color: var(--succes); font-size: 19px; line-height: 44px; white-space: nowrap; }
+
+  /* 3. Flux */
+  .flux { padding: 26px 28px; }
+  .etapes { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr; align-items: stretch; gap: 10px; }
+  .etape { border-radius: 12px; padding: 14px 16px; text-decoration: none; color: inherit; background: #f8fafc; }
+  .etape .nom { font-weight: 600; color: var(--second); font-size: 14px; }
+  .etape .nombre { font-size: 30px; font-weight: 800; line-height: 1.2; }
+  .etape .sous { font-size: 14px; color: var(--second); }
+  .etape .sous b { color: var(--critique); font-weight: 600; }
+  .etape.fin { background: #ecfdf5; }
+  .etape.fin .nombre { color: var(--succes); }
+  .fleche { align-self: center; color: #94a3b8; font-size: 22px; }
+  .flux .retours { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--bordure); color: var(--second); font-size: 14px; }
+  a.lien, .lien { color: var(--lien); font-weight: 600; text-decoration: none; }
+
+  /* Pied : le reste, en une ligne */
+  .pied { display: flex; flex-wrap: wrap; gap: 8px 32px; color: var(--second); font-size: 14px; padding: 0 4px; }
+  .pied b { color: var(--texte); }
+  .pied .droite { margin-left: auto; }
+
+  /* Téléphone */
+  .double { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+  .tel { width: 360px; background: var(--fond); border-radius: 28px; border: 8px solid #0f172a; padding: 20px 16px; display: flex; flex-direction: column; gap: 22px; box-shadow: 0 12px 28px -8px rgb(15 23 42 / .35); }
+  .tel .entete h1 { font-size: 20px; }
+  .tel .journee { padding: 20px; gap: 16px; }
+  .tel .journee .grand { font-size: 38px; }
+  .tel .journee .faits { gap: 24px; }
+  .tel .fait p:last-child { font-size: 20px; }
+  .tel .familles { grid-template-columns: 1fr; gap: 10px; }
+  .tel .famille { flex-direction: row; align-items: center; gap: 14px; padding: 14px 16px; }
+  .tel .famille .nombre { font-size: 30px; width: 44px; text-align: center; flex: none; }
+  .tel .famille .detail { min-height: 0; }
+  .tel .famille.calme .nombre { font-size: 22px; line-height: 1.2; }
+  .tel .etiquette { position: static; margin-left: auto; flex: none; }
+  .tel .etapes { grid-template-columns: 1fr 1fr; }
+  .tel .fleche { display: none; }
+  .tel .flux { padding: 18px 16px; }
+
+  .sortis { flex: 1 1 420px; background: #fff; border-radius: 16px; padding: 24px 28px; }
+  .sortis h3 { font-size: 17px; margin-bottom: 10px; }
+  .sortis table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  .sortis td, .sortis th { text-align: left; padding: 9px 10px 9px 0; border-bottom: 1px solid var(--bordure); vertical-align: top; }
+  .sortis th { color: var(--second); font-weight: 600; }
+
+  @media (max-width: 900px) { .menu { display: none; } .familles { grid-template-columns: 1fr 1fr; } .etapes { grid-template-columns: 1fr 1fr; } .fleche { display: none; } .page { padding: 20px; } body { padding: 10px; } }
+</style>
+</head>
+<body>
+
+<p class="note"><b>Maquette · Poste de pilotage aéré.</b> Chiffres d'exemple. Trois blocs seulement : la journée, ce qui attend une décision, où sont les colis.</p>
+
+<div class="ecran">
+  <aside class="menu" aria-hidden="true">
+    <div class="marque">Mon entreprise</div>
+    <span class="nouvelle">+ Nouvelle course</span>
+    <div class="item">Statistiques</div>
+    <div class="rubrique">Opérations</div>
+    <div class="item actif">Poste de pilotage</div>
+    <div class="item">Courses <span class="pastille">5</span></div>
+    <div class="rubrique">Livraison</div>
+    <div class="rubrique">Finances</div>
+    <div class="rubrique">Clients</div>
+    <div class="rubrique">Messages</div>
+    <div class="rubrique">Équipe</div>
+  </aside>
+
+  <main class="page">
+    <div class="entete">
+      <h1>Poste de pilotage <span>· jeudi 10 décembre</span></h1>
+      <span class="etat-jour"><i></i> Journée ouverte <small>· jusqu'à 16 h</small></span>
+    </div>
+
+    <!-- 1. La journée -->
+    <section>
+      <h2>La journée</h2>
+      <div class="carte journee">
+        <div class="principal">
+          <p class="grand num">42 <span>livrées sur 71 · 59 %</span></p>
+          <div class="barre" role="progressbar" aria-valuenow="59" aria-valuemin="0" aria-valuemax="100" aria-label="Courses livrées"><div style="width:59%"></div></div>
+        </div>
+        <div class="faits">
+          <div class="fait"><p>En cours</p><p class="num">20</p></div>
+          <div class="fait"><p>Échecs</p><p class="num">3</p></div>
+          <div class="fait"><p>Fin estimée</p><p class="num">18 h 10</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. À traiter -->
+    <section>
+      <h2>À traiter <small>4 familles, la plus urgente signalée</small></h2>
+      <div class="familles">
+        <a class="carte famille" href="#">
+          <span class="titre">Demandes des clients</span>
+          <span class="nombre num">9</span>
+          <span class="detail">6 nouvelles courses · 2 modifications · 1 annulation</span>
+          <span class="action">Traiter</span>
+        </a>
+        <a class="carte famille urgent" href="#">
+          <span class="etiquette">▲ Urgent</span>
+          <span class="titre">À assigner</span>
+          <span class="nombre num">5</span>
+          <span class="detail">3 sans ramasseur · 2 sans livreur<br>la plus ancienne attend depuis 52 min</span>
+          <span class="action">Assigner</span>
+        </a>
+        <a class="carte famille" href="#">
+          <span class="titre">À décider</span>
+          <span class="nombre num">4</span>
+          <span class="detail">3 échecs sans suite · 1 course à reporter</span>
+          <span class="action">Décider</span>
+        </a>
+        <a class="carte famille calme" href="#">
+          <span class="titre">Sur le terrain</span>
+          <span class="nombre">✓ Rien à signaler</span>
+          <span class="detail">8 livreurs actifs sur 11</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- 3. Flux -->
+    <section>
+      <h2>Où sont les colis <small>un clic ouvre les courses de l'étape</small></h2>
+      <div class="carte flux">
+        <div class="etapes">
+          <a class="etape" href="#"><p class="nom">À valider</p><p class="nombre num">6</p><p class="sous">reçues des clients</p></a>
+          <span class="fleche" aria-hidden="true">→</span>
+          <a class="etape" href="#"><p class="nom">Ramassage</p><p class="nombre num">8</p><p class="sous"><b>3 sans ramasseur</b> · 5 en cours</p></a>
+          <span class="fleche" aria-hidden="true">→</span>
+          <a class="etape" href="#"><p class="nom">Livraison</p><p class="nombre num">12</p><p class="sous"><b>2 sans livreur</b> · 4 assignées · 6 en chemin</p></a>
+          <span class="fleche" aria-hidden="true">→</span>
+          <a class="etape fin" href="#"><p class="nom">Livrées</p><p class="nombre num">42</p><p class="sous">et 3 échecs</p></a>
+        </div>
+        <p class="retours">4 colis à retourner aux e-commerçants · <a class="lien" href="#">Voir les retours</a></p>
+      </div>
+    </section>
+
+    <div class="pied">
+      <span>Encaissé chez les clients : <b class="num">345 000 F</b> · dont 120 000 F chez 3 livreurs</span>
+      <span class="droite"><a class="lien" href="#">Envoyer le point sur WhatsApp</a> · mis à jour à 10 h 42</span>
+    </div>
+  </main>
+</div>
+
+<div class="double">
+  <!-- Téléphone -->
+  <div class="tel">
+    <div class="entete">
+      <h1>Pilotage <span>· jeu. 10 déc.</span></h1>
+      <span class="etat-jour"><i></i> Ouverte <small>· 16 h</small></span>
+    </div>
+    <div class="carte journee">
+      <div class="principal">
+        <p class="grand num">42 <span>livrées sur 71</span></p>
+        <div class="barre"><div style="width:59%"></div></div>
+      </div>
+      <div class="faits">
+        <div class="fait"><p>En cours</p><p class="num">20</p></div>
+        <div class="fait"><p>Échecs</p><p class="num">3</p></div>
+        <div class="fait"><p>Fin</p><p class="num">18 h 10</p></div>
+      </div>
+    </div>
+    <section>
+      <h2>À traiter</h2>
+      <div class="familles">
+        <a class="carte famille urgent" href="#"><span class="nombre num">5</span><span><span class="titre">À assigner</span><br><span class="detail">attente la plus longue : 52 min</span></span><span class="etiquette">▲ Urgent</span></a>
+        <a class="carte famille" href="#"><span class="nombre num">9</span><span><span class="titre">Demandes des clients</span><br><span class="detail">6 nouvelles · 2 modif. · 1 annulation</span></span></a>
+        <a class="carte famille" href="#"><span class="nombre num">4</span><span><span class="titre">À décider</span><br><span class="detail">3 échecs · 1 à reporter</span></span></a>
+        <a class="carte famille calme" href="#"><span class="nombre">✓</span><span><span class="titre">Sur le terrain</span><br><span class="detail">rien à signaler</span></span></a>
+      </div>
+    </section>
+    <section>
+      <h2>Où sont les colis</h2>
+      <div class="carte flux">
+        <div class="etapes">
+          <a class="etape" href="#"><p class="nom">À valider</p><p class="nombre num">6</p></a>
+          <a class="etape" href="#"><p class="nom">Ramassage</p><p class="nombre num">8</p></a>
+          <a class="etape" href="#"><p class="nom">Livraison</p><p class="nombre num">12</p></a>
+          <a class="etape fin" href="#"><p class="nom">Livrées</p><p class="nombre num">42</p></a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="sortis">
+    <h3>Ce qui change par rapport à l'écran actuel</h3>
+    <table>
+      <tr><th>Aujourd'hui</th><th>Proposition</th></tr>
+      <tr><td>« À régler » : jusqu'à 12 lignes, chacune avec étiquette, chiffre, deux textes et un bouton</td><td>4 familles ; le détail s'ouvre au clic</td></tr>
+      <tr><td>« Parcours du jour » : 10 cases</td><td>4 étapes reliées par des flèches, le détail en petit dessous</td></tr>
+      <tr><td>Les mêmes chiffres deux ou trois fois (à valider, sans ramasseur, à retourner, livrées)</td><td>Chaque chiffre une seule fois à l'action, une seule fois dans le flux</td></tr>
+      <tr><td>« Livreurs à surveiller » : une colonne entière, même vide</td><td>La famille « Sur le terrain », qui ne s'allume que s'il y a un souci</td></tr>
+      <tr><td>Bandeau d'état : 5 chiffres dont l'argent</td><td>Un grand chiffre (livrées) et 3 repères ; l'argent en une ligne au pied</td></tr>
+      <tr><td>« Point d'une autre période »</td><td>Sort de l'écran : c'est dans Statistiques</td></tr>
+    </table>
+  </div>
+</div>
+
+</body>
+</html>

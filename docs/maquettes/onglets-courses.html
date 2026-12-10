@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette · Onglets du menu Courses</title>
+<style>
+  :root {
+    --fond: #f1f5f9; --carte: #fff; --bordure: #e2e8f0; --texte: #0f172a; --second: #475569; --indice: #64748b;
+    --lien: #1d4ed8; --succes: #047857; --attention: #92400e; --attention-fond: #fffbeb; --attention-bordure: #fde68a;
+    --critique: #b91c1c; --critique-fond: #fef2f2; --critique-bordure: #fecaca; --admin: #0f172a;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--texte); background: #cbd5e1; font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; padding: 24px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .note { max-width: 1240px; margin: 0 auto 14px; color: #334155; font-size: 14px; }
+  .note b { color: var(--texte); }
+
+  /* Cadre « écran » */
+  .ecran { max-width: 1240px; margin: 0 auto 32px; display: flex; background: var(--fond); border-radius: 14px; overflow: hidden; box-shadow: 0 12px 28px -8px rgb(15 23 42 / .35); }
+  .menu { width: 208px; flex: none; background: var(--admin); color: #fff; padding: 16px 12px; }
+  .menu .marque { font-weight: 700; font-size: 16px; padding: 0 8px 14px; border-bottom: 1px solid rgb(255 255 255 / .15); margin-bottom: 12px; }
+  .menu .nouvelle { display: block; text-align: center; background: #047857; border-radius: 8px; padding: 9px; font-weight: 600; margin-bottom: 12px; }
+  .menu .item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 8px; color: #cbd5e1; }
+  .menu .item.actif { background: rgb(255 255 255 / .14); color: #fff; font-weight: 600; }
+  .menu .pastille { background: #dc2626; color: #fff; border-radius: 999px; font-size: 12px; font-weight: 700; padding: 0 7px; }
+  .menu .rubrique { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #94a3b8; padding: 14px 10px 4px; }
+
+
+  .page { flex: 1; min-width: 0; padding: 28px 36px 36px; display: flex; flex-direction: column; gap: 22px; }
+  .carte { background: var(--carte); border: 1px solid var(--bordure); border-radius: 16px; box-shadow: 0 1px 2px 0 rgb(15 23 42 / .06); }
+  .entete { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+  .entete h1 { font-size: 24px; font-weight: 700; margin-right: 4px; }
+  .pousse { margin-left: auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .btn { border: 1px solid #8792a2; border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 14px; background: #fff; white-space: nowrap; }
+  .btn.plein { background: var(--admin); color: #fff; border-color: var(--admin); }
+  .jours { display: inline-flex; border: 1px solid #8792a2; border-radius: 999px; overflow: hidden; background: #fff; font-size: 14px; }
+  .jours span { padding: 6px 14px; }
+  .jours span + span { border-left: 1px solid #cbd5e1; }
+  .jours .actif { background: var(--admin); color: #fff; font-weight: 600; }
+  .etat-jour { display: inline-flex; align-items: center; gap: 8px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 14px; }
+  .etat-jour i { width: 8px; height: 8px; border-radius: 50%; background: var(--succes); }
+
+  /* Sous-pages : de simples onglets de texte */
+  .souspages { display: flex; flex-wrap: wrap; gap: 4px 26px; border-bottom: 1px solid #cbd5e1; font-size: 15px; }
+  .souspages span { padding: 8px 0 10px; color: var(--second); font-weight: 500; }
+  .souspages .actif { color: var(--texte); font-weight: 700; box-shadow: inset 0 -3px 0 var(--admin); }
+  .rouge { background: #dc2626; color: #fff; border-radius: 999px; font-size: 12px; font-weight: 700; padding: 1px 7px; margin-left: 4px; }
+
+  /* Étapes : une seule rangée */
+  .etapes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  .etape { background: #fff; border: 1px solid var(--bordure); border-radius: 12px; padding: 12px 16px; }
+  .etape .nom { font-size: 14px; font-weight: 600; color: var(--second); }
+  .etape .nombre { font-size: 26px; font-weight: 800; line-height: 1.2; }
+  .etape .sous { font-size: 13px; color: var(--critique); font-weight: 600; min-height: 18px; }
+  .etape.actif { border-color: var(--admin); box-shadow: 0 0 0 2px var(--admin); }
+  .etape.fin .nombre { color: var(--succes); }
+  .souschoix { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; color: var(--second); }
+  .puce { border: 1px solid #8792a2; border-radius: 999px; padding: 5px 13px; background: #fff; color: var(--texte); }
+  .puce.actif { background: var(--admin); color: #fff; border-color: var(--admin); font-weight: 600; }
+  .puce.alerte { border-color: var(--critique-bordure); background: var(--critique-fond); color: var(--critique); font-weight: 600; }
+
+  .outils { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .champ { flex: 1 1 280px; max-width: 420px; border: 1px solid #8792a2; border-radius: 8px; padding: 9px 14px; background: #fff; color: var(--indice); }
+  .mention { font-size: 14px; color: var(--attention); background: var(--attention-fond); border: 1px solid var(--attention-bordure); border-radius: 10px; padding: 8px 14px; }
+  .mention b { font-weight: 600; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 13px; font-weight: 600; color: var(--second); padding: 12px 16px; border-bottom: 1px solid var(--bordure); }
+  td { padding: 14px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  td small, .ligne-tel small { display: block; color: var(--indice); font-size: 13px; }
+  .code { font-family: ui-monospace, monospace; font-size: 13px; }
+  .droite { text-align: right; white-space: nowrap; font-weight: 600; }
+  .statut { display: inline-block; border-radius: 999px; padding: 2px 11px; font-size: 13px; font-weight: 600; border: 1px solid #cbd5e1; background: #f1f5f9; color: #334155; white-space: nowrap; }
+  .statut.attente, .statut.echec { background: var(--critique-fond); border-color: var(--critique-bordure); color: var(--critique); }
+  .statut.valider { background: var(--attention-fond); border-color: var(--attention-bordure); color: var(--attention); }
+  .statut.livree { background: #ecfdf5; border-color: #a7f3d0; color: var(--succes); }
+  .statut.chemin, .statut.ramassage { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+  .assigner { border: 1px solid var(--admin); background: var(--admin); color: #fff; border-radius: 8px; padding: 5px 12px; font-size: 13px; font-weight: 600; }
+  .pied { color: var(--second); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 0 4px; }
+  .lien { color: var(--lien); font-weight: 600; }
+
+  .double { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+  .tel { width: 360px; background: var(--fond); border-radius: 28px; border: 8px solid #0f172a; padding: 18px 14px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 12px 28px -8px rgb(15 23 42 / .35); }
+  .tel h1 { font-size: 20px; }
+  .tel .defile { display: flex; gap: 8px; overflow: hidden; }
+  .tel .puce { white-space: nowrap; font-size: 14px; }
+  .ligne-tel { padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; border-radius: 12px; }
+  .ligne-tel .haut { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .gris { color: var(--second); font-size: 14px; }
+  .sortis { flex: 1 1 420px; background: #fff; border-radius: 16px; padding: 24px 28px; }
+  .sortis h3 { font-size: 17px; margin-bottom: 10px; }
+  .sortis table { font-size: 14px; }
+  .sortis td, .sortis th { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--bordure); vertical-align: top; }
+  @media (max-width: 900px) { .menu { display: none; } .etapes { grid-template-columns: repeat(3, 1fr); } .page { padding: 18px; } body { padding: 10px; } .ecran { overflow-x: auto; } }
+
+  .ecran { display: block; }
+  .titre-maquette { max-width: 1240px; margin: 28px auto 10px; font-size: 18px; font-weight: 700; }
+  .resume { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; color: var(--second); }
+  .avance { height: 6px; border-radius: 999px; background: #e2e8f0; margin-top: 6px; overflow: hidden; }
+  .avance div { height: 100%; border-radius: 999px; }
+  .bloc-titre { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--second); margin-bottom: -8px; }
+  .bloc-titre small { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 14px; color: var(--indice); margin-left: 6px; }
+  .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 16px 20px; border-bottom: 1px solid #f1f5f9; }
+  .ligne:last-child { border-bottom: 0; }
+  .ligne .corps { flex: 1 1 260px; }
+  .ligne .corps small { display: block; color: var(--second); font-size: 14px; }
+  .ligne.alerte { box-shadow: inset 4px 0 0 #dc2626; }
+  .grand { font-size: 26px; font-weight: 800; width: 44px; text-align: center; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .liens { font-size: 14px; color: var(--second); }
+</style>
+</head>
+<body>
+
+<p class="note"><b>Maquette · Les autres onglets du menu Courses.</b> Chiffres d'exemple. Même en-tête et mêmes onglets de texte que l'écran Courses ; chaque onglet commence par ce qui demande une action.</p>
+
+<p class="titre-maquette">1. Activité des livreurs</p>
+<div class="ecran"><main class="page">
+  <div class="entete"><h1>Courses</h1><span class="pousse"><span class="btn">Importer</span><span class="btn plein">+ Nouvelle course</span></span></div><div class="souspages"><span class="">Courses du jour </span><span class="actif">Activité des livreurs </span><span class="">Retours marchands <b class="rouge">4</b></span><span class="">En retard <b class="rouge">2</b></span></div>
+  <div class="resume">
+    <span class="etat-jour"><i></i> En direct</span>
+    <span class="puce actif">Tous · 11</span><span class="puce">En mission · 6</span><span class="puce">Libres · 2</span><span class="puce">Hors ligne · 3</span>
+    <span class="pousse"><span class="jours"><span class="actif">Liste</span><span>Carte</span></span><span class="btn">Aujourd'hui ▾</span></span>
+  </div>
+
+  <p class="bloc-titre">À surveiller <small>2 livreurs</small></p>
+  <div class="carte">
+    <div class="ligne alerte"><div class="corps"><b>Idrissa S.</b><small>Pas de position depuis 25 min · finira après la fermeture du dépôt</small></div><div class="actions"><span class="btn plein">Appeler</span><span class="btn">Voir ses missions</span></div></div>
+    <div class="ligne alerte"><div class="corps"><b>Moussa K.</b><small>1 remontée ouverte : client injoignable (JB-48190)</small></div><div class="actions"><span class="btn plein">Traiter la remontée</span><span class="btn">Appeler</span></div></div>
+  </div>
+
+  <p class="bloc-titre">Tous les livreurs <small>fin estimée de l'équipe : 18 h 10 · 95 000 F chez les livreurs</small></p>
+  <div class="carte" style="overflow:hidden"><table>
+    <thead><tr><th>Livreur</th><th>État</th><th>Avancement</th><th>En main</th><th>Fin</th></tr></thead>
+    <tbody><tr><td><b>Moussa K.</b></td><td><span class="statut chemin">En mission</span></td><td style="width:26%"><span class="num">9 / 14</span> livrées<div class="avance"><div style="width:64%;background:var(--succes)"></div></div></td><td>5 colis · 45 000 F</td><td class="num">17 h 40</td></tr><tr><td><b>Awa T.</b></td><td><span class="statut chemin">En mission</span></td><td style="width:26%"><span class="num">11 / 13</span> livrées<div class="avance"><div style="width:85%;background:var(--succes)"></div></div></td><td>2 colis · 30 000 F</td><td class="num">16 h 50</td></tr><tr><td><b>Idrissa S.</b></td><td><span class="statut chemin">En mission</span></td><td style="width:26%"><span class="num">6 / 12</span> livrées<div class="avance"><div style="width:50%;background:var(--succes)"></div></div></td><td>6 colis · 20 000 F</td><td class="num">18 h 10</td></tr><tr><td><b>Salif D.</b></td><td><span class="statut livree">Libre</span></td><td style="width:26%"><span class="num">8 / 8</span> livrées<div class="avance"><div style="width:100%;background:var(--succes)"></div></div></td><td>—</td><td class="num">terminé</td></tr><tr><td><b>Kadi B.</b></td><td><span class="statut ">Hors ligne</span></td><td style="width:26%"><span class="num">0 / 0</span> livrées<div class="avance"><div style="width:0%;background:var(--succes)"></div></div></td><td>—</td><td class="num">—</td></tr></tbody>
+  </table></div>
+  <div class="pied"><span>Un clic sur un livreur ouvre ses missions, la consigne et le versement.</span><span class="lien">Remontées terrain · Colis gardés · Disponibles · Écran mural · Exporter</span></div>
+</main></div>
+
+<p class="titre-maquette">2. Retours marchands</p>
+<div class="ecran"><main class="page">
+  <div class="entete"><h1>Courses</h1><span class="pousse"><span class="btn">Importer</span><span class="btn plein">+ Nouvelle course</span></span></div><div class="souspages"><span class="">Courses du jour </span><span class="">Activité des livreurs </span><span class="actif">Retours marchands <b class="rouge">4</b></span><span class="">En retard <b class="rouge">2</b></span></div>
+  <div class="resume"><b style="color:var(--texte);font-size:16px">4 colis à rendre chez 2 e-commerçants</b> · le plus ancien attend depuis 3 jours</div>
+  <div class="carte">
+    <div class="ligne alerte"><span class="grand num">3</span><div class="corps"><b>Boutique Awa</b><small>Cocody · 2 refusés, 1 tentatives épuisées · le plus ancien depuis 3 jours</small></div><div class="actions"><span class="btn plein">Confier à un livreur</span><span class="btn">Voir les colis</span></div></div>
+    <div class="ligne"><span class="grand num">1</span><div class="corps"><b>Tech Store</b><small>Treichville · retour demandé · confié à Awa T., en route</small></div><div class="actions"><span class="statut chemin">Retour en cours</span><span class="btn">Voir le colis</span></div></div>
+  </div>
+  <div class="pied"><span>Déplier un e-commerçant montre ses colis, à cocher avant de confier le retour.</span><span class="lien">Bons de retour déjà remis</span></div>
+</main></div>
+
+<p class="titre-maquette">3. En retard</p>
+<div class="ecran"><main class="page">
+  <div class="entete"><h1>Courses</h1><span class="pousse"><span class="btn">Importer</span><span class="btn plein">+ Nouvelle course</span></span></div><div class="souspages"><span class="">Courses du jour </span><span class="">Activité des livreurs </span><span class="">Retours marchands <b class="rouge">4</b></span><span class="actif">En retard <b class="rouge">2</b></span></div>
+  <div class="resume"><span class="puce actif">Hier et avant-hier · 2</span><span class="puce">Plus de 2 jours · 3</span></div>
+
+  <p class="bloc-titre">À décider <small>colis ramassés, date de livraison dépassée</small></p>
+  <div class="carte">
+    <div class="ligne alerte"><div class="corps"><b class="code">JB-48102</b> · Fatou Diallo<small>Mode Chic · Plateau → Abobo · prévue hier · au dépôt</small></div><div class="actions"><span class="btn plein">Relivrer demain</span><span class="btn">Retourner</span></div></div>
+  </div>
+
+  <p class="bloc-titre">Jamais ramassées <small>nouvelle date à choisir</small></p>
+  <div class="carte">
+    <div class="ligne"><div class="corps"><b class="code">JB-48077</b> · Koffi Yao<small>Boutique Awa · Cocody → Marcory · prévue avant-hier</small></div><div class="actions"><span class="btn plein">Reporter</span><span class="btn">Annuler</span></div></div>
+  </div>
+  <div class="pied"><span>Cocher plusieurs lignes permet de reporter ou d'annuler d'un coup.</span><span></span></div>
+</main></div>
+
+</body>
+</html>
