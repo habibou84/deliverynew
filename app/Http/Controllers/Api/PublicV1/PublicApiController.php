@@ -21,19 +21,24 @@ use App\Models\Zone;
 use App\Services\Couriers\CourierRatings;
 use App\Services\Orders\Cancellations;
 use App\Services\Orders\DeliveryDay;
+use App\Services\Orders\OrderReassignments;
 use App\Services\Orders\OrderService;
 use App\Services\Orders\OrderWorkflow;
 use App\Services\Orders\Reschedules;
 use App\Services\Pricing\PricingService;
 use App\Services\Reports\OrderSummary;
+use App\Services\Reports\Statistics;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Context;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -42,7 +47,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class PublicApiController extends Controller
 {
-    private const RELATIONS = ['company', 'deliveryZone', 'pickupZone', 'items', 'lastIncidentReason', 'attachments', 'courierRatings'];
+    private const RELATIONS = ['company', 'deliveryZone', 'pickupZone', 'items', 'lastIncidentReason', 'attachments', 'courierRatings', 'pendingChange'];
 
     public function zones(): AnonymousResourceCollection
     {
@@ -112,13 +117,64 @@ class PublicApiController extends Controller
      */
     public const CLIENT_APPS = ['jibiat-marchand' => 'ecommerce_app'];
 
-    public function store(StoreOrderRequest $request, OrderService $service): JsonResponse
+    public function store(StoreOrderRequest $request, OrderService $service, OrderReassignments $reassignments): JsonResponse
     {
         $user = $request->user();
         $source = self::CLIENT_APPS[strtolower((string) $request->header('X-Client-App'))] ?? 'api';
-        $order = $service->create($user, Merchant::findOrFail($user->merchant_id), $request->validated(), $source);
+        $data = $request->validated();
+        // Contrat 1.19 : colis en retour du marchand qui part avec cette course (pas de ramassage)
+        $reuse = filled($data['reuse_tracking_code'] ?? null) ? $this->returningParcel($request, $data['reuse_tracking_code']) : null;
+        unset($data['reuse_tracking_code'], $data['reuse_order_id']);
+
+        $order = DB::transaction(function () use ($service, $user, $data, $source, $reuse, $reassignments) {
+            $order = $service->create($user, Merchant::findOrFail($user->merchant_id), $data, $source);
+
+            return $reuse === null ? $order : $reassignments->reassign($user, $reuse, $order);
+        });
 
         return PublicOrderResource::make($order->fresh()->load(self::RELATIONS))->response()->setStatusCode(201);
+    }
+
+    /**
+     * Contrat 1.19 : colis en retour du marchand, pas encore rendus, qui peuvent partir avec une autre commande du
+     * même article. Filtre facultatif par article (items[][label], description) ; sans filtre, tous.
+     */
+    public function returningParcels(Request $request, OrderReassignments $reassignments): JsonResponse
+    {
+        $data = $request->validate([
+            'description' => ['nullable', 'string', 'max:1000'],
+            'items' => ['nullable', 'array', 'max:50'],
+            'items.*.label' => ['nullable', 'string', 'max:255'],
+        ]);
+        $merchant = Merchant::findOrFail($request->user()->merchant_id);
+        $items = array_map(fn ($i) => ['label' => $i['label'] ?? null], $data['items'] ?? []);
+        $filtered = collect($items)->pluck('label')->filter()->isNotEmpty() || filled($data['description'] ?? null);
+        $list = $filtered ? $reassignments->returningFor($merchant, $items, $data['description'] ?? null) : $reassignments->returningOf($merchant);
+
+        return response()->json(['data' => $list->map(fn (Order $o) => [
+            'tracking_code' => $o->tracking_code,
+            'merchant_reference' => $o->merchant_reference,
+            'status' => $o->status->value,
+            'status_label' => $o->statusLabel(),
+            'recipient_name' => $o->recipient_name,
+            'zone' => $o->deliveryZone?->fullName() ?? $o->deliveryZone?->name,
+            'content' => $o->items->isNotEmpty() ? $o->items->map(fn ($i) => "{$i->quantity} × {$i->label}")->implode(', ') : $o->description,
+            'items' => $o->items->map(fn ($i) => ['label' => (string) $i->label, 'quantity' => (int) $i->quantity])->values(),
+            'items_amount' => (int) $o->items_amount,
+            'created_at' => $o->created_at?->toIso8601String(),
+        ])->values()]);
+    }
+
+    /** Le colis à réutiliser : une course du marchand, sinon le champ est refusé (jamais celle d'un autre) */
+    private function returningParcel(Request $request, string $trackingCode): Order
+    {
+        $order = $this->query($request)->where('tracking_code', mb_strtoupper(trim($trackingCode)))->first();
+        if ($order === null) {
+            throw new BusinessRuleException("Aucun de vos colis ne porte le code {$trackingCode}.", 'reuse_tracking_code');
+        }
+        Gate::authorize('update', $order);
+
+        return $order;
     }
 
     public function show(Request $request, string $trackingCode): PublicOrderResource
@@ -167,6 +223,18 @@ class PublicApiController extends Controller
 
         // Même règle que dans l'application : un changement qui touche le prix peut attendre la validation de l'agence
         return PublicOrderResource::make($service->update($request->user(), $order, $request->validated(), ['approval' => true])->fresh()->load(self::RELATIONS));
+    }
+
+    /**
+     * Aperçu d'une modification avant de l'enregistrer (contrat 1.18) : ce qui change, le nouveau tarif, le montant à
+     * encaisser, et si elle attendra la validation de l'entreprise. Rien n'est enregistré.
+     */
+    public function editPreview(UpdatePublicOrderRequest $request, string $trackingCode, OrderService $service): JsonResponse
+    {
+        $order = $this->find($request, $trackingCode);
+        Gate::authorize('update', $order);
+
+        return response()->json(['data' => $service->preview($request->user(), $order, $request->validated())]);
     }
 
     /**
@@ -266,6 +334,35 @@ class PublicApiController extends Controller
             $request->date('from') ?? today()->startOfMonth(),
             $request->date('to') ?? today(),
         )]);
+    }
+
+    /**
+     * Contrat 1.21 : qualité des livraisons du marchand sur une période (un an au plus, par défaut le mois en cours) :
+     * premier passage, jour même, délais, motifs d'échec, issues, communes. Mêmes calculs que son écran Statistiques.
+     */
+    public function reportDeliveries(Request $request, Statistics $statistics): JsonResponse
+    {
+        $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ], [], ['from' => 'début', 'to' => 'fin']);
+
+        $merchant = Merchant::findOrFail($request->user()->merchant_id);
+        $today = CarbonImmutable::now($merchant->company?->timezone ?: config('app.timezone'))->startOfDay();
+        $from = $request->filled('from') ? CarbonImmutable::parse($request->string('from')) : $today->startOfMonth();
+        $to = $request->filled('to') ? CarbonImmutable::parse($request->string('to')) : $today;
+        if ($to->lessThan($from) || $from->diffInDays($to) + 1 > Statistics::MAX_DAYS) {
+            throw ValidationException::withMessages(['from' => 'Choisissez une période d\'un an au plus.']);
+        }
+
+        $stats = $statistics->forMerchant($merchant);
+        $deliveries = $stats->deliveries($from, $to);
+
+        return response()->json(['data' => [
+            ...collect($deliveries)->only(['period', 'delivered', 'first_attempt_rate', 'average_attempts', 'same_day_rate', 'delays', 'failed_attempts', 'failure_reasons', 'outcomes'])->all(),
+            'zones' => collect($stats->zones($from, $to, false)['zones'])->filter(fn (array $z) => $z['delivered'] + $z['failed'] > 0)->take(8)
+                ->map(fn (array $z) => collect($z)->only(['name', 'delivered', 'failed', 'success_rate'])->all())->values(),
+        ]]);
     }
 
     public function products(Request $request): AnonymousResourceCollection
