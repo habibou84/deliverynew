@@ -5,11 +5,14 @@ namespace App\Http\Requests\V1;
 use App\Enums\FeePayer;
 use App\Enums\Role;
 use App\Models\Order;
+use App\Models\Zone;
 use App\Rules\PhoneNumber;
 use App\Services\Orders\ZoneResolver;
+use App\Services\Zones\StandardZones;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
+use Jibiat\Socle\Places\Places;
 
 class StoreOrderRequest extends FormRequest
 {
@@ -27,7 +30,45 @@ class StoreOrderRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        if ($this->is('api/public/*')) {
+            $this->resolveShipping();
+        }
         $this->zoneErrors = app(ZoneResolver::class)->resolveInto($this, $this->user()->company_id);
+    }
+
+    /**
+     * API publique (contrat 1.17), expédition vers une autre ville : sans zone de livraison, la course prend la zone
+     * « Expédition » de l'entreprise quand la ville est donnée (« shipping_city ») ou quand le lieu (« delivery_place »)
+     * est dans une ville qui n'est pas livrée directement et que l'entreprise ne dessert pas elle-même.
+     */
+    private function resolveShipping(): void
+    {
+        if ($this->filled('delivery_zone_id') || $this->filled('delivery_zone')) {
+            return;
+        }
+        $standard = app(StandardZones::class);
+        $companyId = $this->user()->company_id;
+        $city = is_string($this->input('shipping_city')) ? trim($this->input('shipping_city')) : '';
+        $code = $this->input('delivery_place');
+
+        if (is_string($code) && $code !== '') {
+            if ($standard->zoneForPlace($companyId, $code) !== null) {
+                return; // lieu desservi : livraison ordinaire
+            }
+            $lineage = Places::lineage($code);
+            if ($city === '' && $lineage !== [] && ! Places::isDirect($code)) {
+                $city = (string) Places::find(end($lineage))['name'];
+            }
+        }
+        if ($city === '') {
+            return;
+        }
+
+        $zone = Zone::withoutGlobalScopes()->where('company_id', $companyId)->where('is_shipping', true)->where('is_active', true)
+            ->orderByDesc('default_shipping')->orderBy('id')->first();
+        if ($zone !== null) {
+            $this->merge(['delivery_zone_id' => $zone->id, 'shipping_city' => $city, 'delivery_place' => null]);
+        }
     }
 
     /**
@@ -75,6 +116,8 @@ class StoreOrderRequest extends FormRequest
             'pickup_hub_id' => ['nullable', 'integer', Rule::exists('hubs', 'id')->where('company_id', $companyId)->where('is_active', true)],
             // Colis en retour du même e-commerçant qui part avec cette course (pas de ramassage)
             'reuse_order_id' => ['nullable', 'integer', Rule::exists('orders', 'id')->where('company_id', $companyId)],
+            // API publique (contrat 1.19) : le même colis, désigné par son code de suivi
+            'reuse_tracking_code' => ['nullable', 'string', 'max:40'],
             'pickup_zone_id' => ['nullable', 'integer', $zone],
             'pickup_zone' => ['nullable', 'string', 'max:150'],
             'pickup_place' => ['nullable', 'string', 'max:120'],
@@ -95,7 +138,7 @@ class StoreOrderRequest extends FormRequest
             'delivery_address' => ['nullable', 'string', 'max:500'],
             'delivery_landmark' => ['nullable', 'string', 'max:255'],
             // Expédition : ville de destination (pas encore au contrat de l'API publique)
-            ...($this->is('api/public/*') ? [] : ['shipping_city' => ['nullable', 'string', 'max:100']]),
+            'shipping_city' => ['nullable', 'string', 'max:100'],
             'delivery_lat' => ['nullable', 'numeric', 'between:-90,90'],
             'delivery_lng' => ['nullable', 'numeric', 'between:-180,180'],
             'delivery_scheduled_date' => ['nullable', 'date', 'after_or_equal:today'],

@@ -51,7 +51,9 @@ const loading = ref(true)
 const error = ref('')
 const missing = ref(0)
 // Lien partagé (label_url de l'API publique, ouvert depuis Jibiat Marchand) : sans connexion, lien signé
-const shared = route.name === 'label-shared'
+const shared = route.name === 'label-shared' || route.name === 'labels-shared'
+// Plusieurs courses d'un coup (POST /labels de l'API publique)
+const sharedBatch = route.name === 'labels-shared'
 const sharedCompany = ref('')
 const companyName = computed(() => (shared ? sharedCompany.value : auth.user?.company?.name ?? ''))
 
@@ -101,14 +103,13 @@ onMounted(async () => {
   document.head.appendChild(pageStyle)
   if (shared) {
     try {
-      const { data } = await http.get(`/public/v1/labels/${encodeURIComponent(route.params.id)}`, {
-        baseURL: '/api', params: { expires: route.params.expires, signature: route.params.signature },
-      })
+      const path = sharedBatch ? `/public/v1/labels-batch/${encodeURIComponent(route.params.ids)}` : `/public/v1/labels/${encodeURIComponent(route.params.id)}`
+      const { data } = await http.get(path, { baseURL: '/api', params: { expires: route.params.expires, signature: route.params.signature } })
       sharedCompany.value = data.data.company.name
-      orders.value = [data.data.order]
+      orders.value = sharedBatch ? data.data.orders : [data.data.order]
     } catch (e) {
       error.value = e?.response?.status === 403
-        ? 'Ce lien d\'étiquette a expiré : rouvrez l\'étiquette depuis votre commande.'
+        ? 'Ce lien d\'étiquette a expiré : rouvrez les étiquettes depuis vos commandes.'
         : apiErrorMessage(e)
     } finally {
       loading.value = false

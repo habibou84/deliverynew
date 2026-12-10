@@ -10,7 +10,10 @@ use App\Http\Controllers\Api\CspReportController;
 use App\Http\Controllers\Api\NativeAppController;
 use App\Http\Controllers\Api\PublicV1\PublicAccountController;
 use App\Http\Controllers\Api\PublicV1\PublicApiController;
+use App\Http\Controllers\Api\PublicV1\PublicMoneyController;
 use App\Http\Controllers\Api\PublicV1\PublicReturnHandoverController;
+use App\Http\Controllers\Api\PublicV1\PublicSettingsController;
+use App\Http\Controllers\Api\PublicV1\PublicStockController;
 use App\Http\Controllers\Api\PublicV1\SharedLabelController;
 use App\Http\Controllers\Api\V1\AccountDeletionController;
 use App\Http\Controllers\Api\V1\ApiKeyController;
@@ -170,12 +173,32 @@ Route::prefix('public/v1')->name('public.')->middleware(['api.key', 'throttle:pu
     Route::post('orders/{trackingCode}/reschedule', 'reschedule')->middleware($write)->name('orders.reschedule');
     // Actions du marchand : modifier, décider après un échec, demander le retour, laisser une note
     Route::patch('orders/{trackingCode}', 'update')->middleware($write)->name('orders.update');
+    // Contrat 1.18 : aperçu d'une modification (prix, montant à encaisser, validation nécessaire), sans rien enregistrer
+    Route::post('orders/{trackingCode}/edit-preview', 'editPreview')->middleware($write)->name('orders.edit-preview');
+    // Contrat 1.19 : colis en retour réutilisables pour une autre commande du même article
+    Route::get('returning-parcels', 'returningParcels')->middleware($read)->name('returning-parcels');
     Route::post('orders/{trackingCode}/decision', 'decision')->middleware($write)->name('orders.decision');
     Route::post('orders/{trackingCode}/return-request', 'returnRequest')->middleware($write)->name('orders.return-request');
     Route::post('orders/{trackingCode}/notes', 'note')->middleware($write)->name('orders.notes');
     Route::post('orders/{trackingCode}/rating', 'rate')->middleware($write)->name('orders.rating');
     Route::get('reports/summary', 'summary')->middleware($read)->name('reports.summary');
+    // Contrat 1.21 : qualité des livraisons (premier passage, délais, motifs d'échec, communes)
+    Route::get('reports/deliveries', 'reportDeliveries')->middleware($read)->name('reports.deliveries');
     Route::get('products', 'products')->middleware('api.scope:'.ApiScope::StockRead->value)->name('products');
+    // Contrat 1.22 : réglages du marchand chez l'entreprise (lieu de ramassage, étiquettes groupées, rythme du point)
+    Route::controller(PublicSettingsController::class)->group(function () use ($read, $write) {
+        Route::get('pickup-location', 'pickupLocation')->middleware($read)->name('pickup-location');
+        Route::put('pickup-location', 'updatePickupLocation')->middleware($write)->name('pickup-location.update');
+        Route::post('labels', 'labels')->middleware($read)->name('labels');
+        Route::get('report-schedule', 'reportSchedule')->middleware($read)->name('report-schedule');
+        Route::put('report-schedule', 'updateReportSchedule')->middleware($write)->name('report-schedule.update');
+    });
+    // Contrat 1.20 : produits déclarés par le marchand (à déposer à l'entrepôt) et mouvements de son stock
+    Route::controller(PublicStockController::class)->group(function () {
+        Route::post('products', 'store')->middleware('api.scope:'.ApiScope::StockWrite->value)->name('products.store');
+        Route::patch('products/{product}', 'update')->middleware('api.scope:'.ApiScope::StockWrite->value)->whereNumber('product')->name('products.update');
+        Route::get('stock/movements', 'movements')->middleware('api.scope:'.ApiScope::StockRead->value)->name('stock.movements');
+    });
     // Contrat 1.14 : remise des retours confirmée par le marchand (tout reçu, il en manque)
     Route::controller(PublicReturnHandoverController::class)->group(function () use ($read, $write) {
         Route::get('return-handovers', 'index')->middleware($read)->name('return-handovers.index');
@@ -194,6 +217,19 @@ Route::prefix('public/v1')->name('public.')->middleware(['api.key', 'throttle:pu
         Route::delete('webhooks/{webhook}', 'destroyWebhook')->middleware($webhooks)->whereNumber('webhook')->name('webhooks.destroy');
         Route::get('payouts', 'payouts')->middleware($payouts)->name('payouts.index');
         Route::get('payouts/{reference}', 'payout')->middleware($payouts)->name('payouts.show');
+    });
+
+    // Contrat 1.16 : argent du marchand (comment il veut être payé, ce que l'entreprise lui doit)
+    Route::controller(PublicMoneyController::class)->group(function () {
+        $read = 'api.scope:'.ApiScope::PayoutsRead->value;
+        $write = 'api.scope:'.ApiScope::PayoutsWrite->value;
+        Route::get('payment-methods', 'paymentMethods')->middleware($read)->name('payment-methods.index');
+        Route::post('payment-methods', 'storePaymentMethod')->middleware($write)->name('payment-methods.store');
+        Route::patch('payment-methods/{method}', 'updatePaymentMethod')->middleware($write)->whereNumber('method')->name('payment-methods.update');
+        Route::delete('payment-methods/{method}', 'destroyPaymentMethod')->middleware($write)->whereNumber('method')->name('payment-methods.destroy');
+        Route::post('payment-methods/{method}/preferred', 'preferPaymentMethod')->middleware($write)->whereNumber('method')->name('payment-methods.prefer');
+        Route::get('balance', 'balance')->middleware($read)->name('balance');
+        Route::get('balance/entries', 'balanceEntries')->middleware($read)->name('balance.entries');
     });
 });
 
@@ -240,6 +276,9 @@ Route::get('public/v1/attachments/{attachment}', [PublicApiController::class, 'a
 // Étiquette d'une course (contrat 1.5, label_url) : lien signé sur le chemin seul, lu par /etiquette-partagee/{id}
 Route::get('public/v1/labels/{order}', [SharedLabelController::class, 'show'])
     ->middleware(['signed:relative', 'throttle:60,1'])->whereNumber('order')->name('public.labels.show');
+// Étiquettes de plusieurs courses (contrat 1.22, POST /labels) : même lien signé, lu par /etiquettes-partagees/{ids}
+Route::get('public/v1/labels-batch/{orders}', [SharedLabelController::class, 'batch'])
+    ->middleware(['signed:relative', 'throttle:60,1'])->where('orders', '[0-9]+(\.[0-9]+){0,99}')->name('public.labels.batch');
 
 Route::prefix('v1')->name('v1.')->group(function () {
     Route::post('auth/login', [AuthController::class, 'login'])

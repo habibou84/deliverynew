@@ -22,6 +22,7 @@ use App\Services\Orders\OrderWorkflow;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Jibiat\Socle\Contract\Contract;
 use Tests\Concerns\BuildsDeliveryWorld;
 use Tests\TestCase;
 
@@ -110,8 +111,18 @@ class PublicSyncTest extends TestCase
         WebhookDelivery::query()->delete();
 
         // Montant changé par Jibiat Marchand : demande à valider, la course reste comme avant (rien ne part)
-        $this->api('PATCH', "orders/{$order->tracking_code}", ['items_amount' => 12000])->assertOk()
-            ->assertJsonPath('data.amounts.items_amount', 10000);
+        $preview = $this->api('POST', "orders/{$order->tracking_code}/edit-preview", ['items_amount' => 12000])->assertOk()
+            ->assertJsonPath('data.needs_approval', true)->assertJsonPath('data.cod.to', $order->cod_amount + 2000);
+        $this->assertSame([], Contract::validate('order-edit-preview', $preview->json()));
+        $this->assertSame(0, OrderChangeRequest::count()); // l'aperçu n'enregistre rien
+        $this->api('POST', "orders/{$order->tracking_code}/edit-preview", ['delivery_landmark' => 'Portail bleu'])->assertOk()
+            ->assertJsonPath('data.needs_approval', false)->assertJsonPath('data.changes.0.field', 'delivery_landmark');
+
+        $pending = $this->api('PATCH', "orders/{$order->tracking_code}", ['items_amount' => 12000])->assertOk()
+            ->assertJsonPath('data.amounts.items_amount', 10000)
+            ->assertJsonPath('data.pending_change.cod', $preview->json('data.cod'))
+            ->assertJsonPath('data.pending_change.changes.0.field', 'items_amount');
+        $this->assertSame([], Contract::validate('order-response', $pending->json()));
         $this->assertSame([], $this->sent());
 
         // Refusée par l'agence : order.updated, pour que l'application du marchand clôture sa demande
@@ -120,6 +131,8 @@ class PublicSyncTest extends TestCase
         $this->assertSame([['event' => 'order.updated', 'fields' => ['change_request'], 'date' => null]], $this->sent());
         $this->assertStringContainsString('Appelez-nous', (string) WebhookDelivery::sole()->payload['data']['change']['note']);
         $this->assertSame(10000, WebhookDelivery::sole()->payload['data']['order']['amounts']['items_amount']);
+        $this->assertNull(WebhookDelivery::sole()->payload['data']['order']['pending_change']);
+        $this->api('GET', "orders/{$order->tracking_code}")->assertOk()->assertJsonPath('data.pending_change', null);
 
         // Nouvelle demande, acceptée : la modification part comme toute modification
         WebhookDelivery::query()->delete();
