@@ -99,6 +99,7 @@ const SCOPES = {
   'payouts:read': 'Lire vos reversements et ce que l\'entreprise vous doit',
   'payouts:write': 'Gérer vos moyens de paiement (Wave, Orange Money, banque)',
   'stock:read': 'Lire vos produits et votre stock en entrepôt',
+  'stock:write': 'Déclarer les produits que vous déposez à l’entrepôt',
   'webhooks:write': 'Être prévenue de chaque changement de vos courses',
 }
 

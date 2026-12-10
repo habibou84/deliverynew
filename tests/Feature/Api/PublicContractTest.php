@@ -4,15 +4,20 @@ namespace Tests\Feature\Api;
 
 use App\Enums\LedgerEntryType;
 use App\Enums\OrderStatus;
+use App\Enums\StockMovementType;
 use App\Enums\WebhookEvent;
 use App\Models\ApiKey;
+use App\Models\Hub;
 use App\Models\IncidentReason;
+use App\Models\Merchant;
 use App\Models\MerchantLedgerEntry;
 use App\Models\MerchantPaymentMethod;
 use App\Models\Order;
 use App\Models\OrderAttachment;
+use App\Models\Product;
 use App\Models\User;
 use App\Models\WebhookSubscription;
+use App\Services\Stock\StockKeeper;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
@@ -39,7 +44,7 @@ class PublicContractTest extends TestCase
         parent::setUp();
         $this->buildWorld();
         config(['services.webhooks.allow_private_targets' => true]);
-        [, $this->key] = ApiKey::issue($this->merchant, 'Jibiat Marchand', ['orders:read', 'orders:write', 'webhooks:write', 'payouts:read', 'payouts:write'], $this->merchantUser);
+        [, $this->key] = ApiKey::issue($this->merchant, 'Jibiat Marchand', ['orders:read', 'orders:write', 'webhooks:write', 'payouts:read', 'payouts:write', 'stock:read', 'stock:write'], $this->merchantUser);
     }
 
     private function api(string $method, string $uri, array $data = [], array $headers = []): TestResponse
@@ -238,6 +243,48 @@ class PublicContractTest extends TestCase
         $reassigned = collect($hooks())->first(fn ($h) => ($h['data']['order']['tracking_code'] ?? null) === $refused->tracking_code && ($h['data']['order']['status'] ?? null) === 'reassigned');
         $this->assertNotNull($reassigned);
         $this->assertContract('order-webhook', $reassigned);
+    }
+
+    public function test_stock_at_the_warehouse_follows_the_contract(): void
+    {
+        $hooks = $this->captureWebhooks(['stock.low']);
+        $this->assertSame(array_keys(Contract::STOCK_MOVEMENT_TYPES), array_map(fn ($t) => $t->value, StockMovementType::cases()));
+        foreach (StockMovementType::cases() as $type) {
+            $this->assertSame(Contract::STOCK_MOVEMENT_TYPES[$type->value], $type->label());
+        }
+
+        // Le marchand déclare ce qu'il dépose : produit sans stock, référence unique chez lui
+        $created = $this->api('POST', 'products', ['name' => 'Robe wax M', 'sku' => 'ROBE-WAX-M', 'price' => 15000, 'low_stock_threshold' => 3])
+            ->assertCreated()->assertJsonPath('data.available', 0)->assertJsonPath('data.levels', []);
+        $this->assertContract('product-response', $created->json());
+        $this->api('POST', 'products', ['name' => 'Autre', 'sku' => 'ROBE-WAX-M'])->assertJsonValidationErrors('sku');
+        $id = $created->json('data.id');
+        $this->assertContract('product-response', $this->api('PATCH', "products/{$id}", ['low_stock_threshold' => 5])->assertOk()->assertJsonPath('data.low_stock_threshold', 5)->json());
+
+        // L'entreprise enregistre le dépôt à l'entrepôt, puis un retrait qui fait passer sous le seuil
+        $product = Product::findOrFail($id);
+        $hub = Hub::create(['company_id' => $this->company->id, 'name' => 'Entrepôt Cocody', 'zone_id' => $this->cocody->id, 'is_active' => true]);
+        $keeper = app(StockKeeper::class);
+        $location = $keeper->location($this->merchant, $hub);
+        $keeper->receive($this->dispatcher, $product, $location, 12, 'Dépôt du lundi');
+        $keeper->withdraw($this->dispatcher, $product, $location, 8);
+
+        $list = $this->api('GET', 'products')->assertOk()->assertJsonPath('data.0.available', 4)->assertJsonPath('data.0.is_low', true)->assertJsonPath('data.0.levels.0.hub_id', $hub->id);
+        $this->assertContract('product-list', $list->json());
+        $movements = $this->api('GET', "stock/movements?product_id={$id}&hub_id={$hub->id}")->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.type', 'withdrawal')->assertJsonPath('data.0.on_hand_change', -8)->assertJsonPath('data.1.note', 'Dépôt du lundi')->assertJsonPath('data.1.hub_id', $hub->id);
+        $this->assertContract('stock-movement-list', $movements->json());
+
+        $low = collect($hooks())->firstWhere('event', 'stock.low');
+        $this->assertNotNull($low);
+        $this->assertContract('stock-webhook', $low);
+        $this->assertSame(4, $low['data']['product']['available']);
+
+        // Le produit d'un autre marchand est introuvable ; sans la portée, rien ne s'écrit
+        $foreign = Product::create(['merchant_id' => Merchant::factory()->create(['company_id' => $this->company->id])->id, 'name' => 'Ailleurs']);
+        $this->api('PATCH', "products/{$foreign->id}", ['name' => 'À moi'])->assertNotFound();
+        [, $readOnly] = ApiKey::issue($this->merchant, 'Lecture', ['stock:read'], $this->merchantUser);
+        $this->json('POST', '/api/public/v1/products', ['name' => 'Sac'], ['Authorization' => 'Bearer '.$readOnly])->assertForbidden();
     }
 
     public function test_webhooks_sent_follow_the_contract(): void

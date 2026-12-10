@@ -11,7 +11,7 @@ info:
     Envoyez-la à chaque requête : `Authorization: Bearer lv_xxxxxxxx_…` (ou en-tête `X-Api-Key`).
 
     Portées : `orders:read` (lire les courses et le point), `orders:write` (créer, annuler),
-    `stock:read` (produits et stock), `webhooks:write` (gérer ses adresses webhook par l'API),
+    `stock:read` (produits, stock et mouvements), `stock:write` (déclarer les produits déposés), `webhooks:write` (gérer ses adresses webhook par l'API),
     `payouts:read` (reversements, solde, moyens de paiement), `payouts:write` (gérer ses moyens de paiement). Les zones, entrepôts, devis et `GET /me` sont
     accessibles à toute clé.
 
@@ -440,7 +440,65 @@ paths:
                           shipping_fees: { type: integer }
                           other_fees: { type: integer }
                           net_to_merchant: { type: integer }
+  /products/{product}:
+    patch:
+      tags: [Stock]
+      summary: Modifier un produit déclaré
+      description: Portée `stock:write`. Contrat `product-response`.
+      parameters:
+        - { name: product, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 255 }
+                sku: { type: string, maxLength: 60, description: 'Référence, unique parmi vos produits' }
+                price: { type: integer }
+                weight_kg: { type: number }
+                low_stock_threshold: { type: integer, description: 'Alerte stock.low quand le disponible descend à ce seuil' }
+                is_active: { type: boolean }
+      responses:
+        '200': { description: Produit }
+        '422': { description: 'Champ invalide (référence déjà prise)' }
+  /stock/movements:
+    get:
+      tags: [Stock]
+      summary: Mouvements de votre stock (dépôts, retraits, inventaires, courses)
+      description: Portée `stock:read`. Les plus récents d'abord. Contrat `stock-movement-list`.
+      parameters:
+        - { name: product_id, in: query, schema: { type: integer } }
+        - { name: hub_id, in: query, schema: { type: integer } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: per_page, in: query, schema: { type: integer, maximum: 200, default: 50 } }
+      responses:
+        '200': { description: Mouvements }
   /products:
+    post:
+      tags: [Stock]
+      summary: Déclarer un produit que vous déposez à l'entrepôt
+      description: >-
+        Portée `stock:write`. Le produit est créé sans stock : l'entreprise enregistre le dépôt quand elle reçoit la
+        marchandise. Contrat `product-response`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 255 }
+                sku: { type: string, maxLength: 60, description: 'Référence, unique parmi vos produits' }
+                price: { type: integer }
+                weight_kg: { type: number }
+                low_stock_threshold: { type: integer, description: 'Alerte stock.low quand le disponible descend à ce seuil' }
+                is_active: { type: boolean }
+      responses:
+        '201': { description: Produit déclaré }
+        '422': { description: 'Champ invalide (référence déjà prise)' }
     get:
       tags: [Stock]
       summary: Produits et stock disponible
