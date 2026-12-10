@@ -8,6 +8,7 @@ use App\Models\PremiumLevel;
 use App\Models\WhatsAppAccount;
 use App\Services\Payments\DoorPayments;
 use App\Services\Platform\Billing;
+use App\Services\Platform\DeliveryBilling;
 use App\Services\Premium\PremiumCards;
 use App\Support\Branding;
 use Illuminate\Http\Request;
@@ -107,6 +108,11 @@ class CompanyResource extends JsonResource
             'plan' => $this->whenLoaded('plan', fn () => $this->plan ? ['id' => $this->plan->id, 'name' => $this->plan->name] : null),
             // Facturation : abonnement (formule) ou à la course livrée (gratuit + Pro en packs de courses)
             'billing_mode' => $this->billing_mode ?: 'subscription',
+            // À la course livrée, pour l'équipe de l'entreprise : solde du Pro, modules qui en dépendent, message d'accueil
+            'pro' => $this->when(
+                $this->resource->isPerDelivery() && $request->user() !== null && $request->user()->company_id === $this->id && $request->user()->merchant_id === null,
+                fn () => app(DeliveryBilling::class)->glance($this->resource, $request->user()),
+            ),
             // Sans formule : en illimité (false) ou invitée à choisir la sienne (true)
             'must_choose_plan' => $this->resource->awaitsPlan(),
             'trial_ends_at' => $this->trial_ends_at?->toDateString(),

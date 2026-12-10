@@ -30,8 +30,9 @@
           :default-open="!group.closed"
         />
       </nav>
+      <ProBalance @click="sidebarOpen = false" />
       <!-- Téléphone : le profil (Mon compte, Mon abonnement, Déconnexion), détaché du menu -->
-      <div class="md:hidden mt-4 border-t border-white/15 px-3 pb-4 pt-4">
+      <div class="md:hidden border-t border-white/15 px-3 pb-4 pt-4">
         <AccountMenu sidebar @logout="logout" @navigate="sidebarOpen = false" />
       </div>
     </aside>
@@ -156,6 +157,7 @@
         </button>
       </div>
     </nav>
+    <ProIntro />
     <Toasts />
   </div>
 </template>
@@ -167,6 +169,8 @@ import { useRoute, useRouter } from 'vue-router'
 import http from '../bootstrap/axios'
 import { useAuthStore } from '../stores/auth'
 import AccountMenu from '../components/AccountMenu.vue'
+import ProBalance from '../components/pro/ProBalance.vue'
+import ProIntro from '../components/pro/ProIntro.vue'
 import { useRealtime } from '../composables/useRealtime'
 import SidebarGroup from '../components/SidebarGroup.vue'
 import SidebarItem from '../components/SidebarItem.vue'
@@ -323,8 +327,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('returns-changed', fetchReturns)
 })
 
-// Menu en rubriques ; une entrée sans droit ni module disparaît, une rubrique vide aussi
-const visible = (item) => (!item.permission || auth.can(item.permission)) && (!item.feature || auth.hasFeature(item.feature)) && item.show !== false
+// Menu en rubriques ; une entrée sans droit ni module disparaît, une rubrique vide aussi. Un module du Pro à l'arrêt
+// reste au menu : sa page dit qu'il fait partie du Pro et comment le rallumer
+const visible = (item) => (!item.permission || auth.can(item.permission)) && (!item.feature || auth.hasFeature(item.feature) || auth.isPro(item.feature)) && item.show !== false
 const menu = computed(() => {
   const groups = [
     {
@@ -343,7 +348,7 @@ const menu = computed(() => {
       label: 'Livraison',
       items: [
         { to: '/admin/livraison', icon: 'adresse', label: 'Zones et tarifs', permission: 'settings.manage' },
-        { to: '/admin/automatisation', icon: 'automatisation', label: 'Automatisation', permission: 'settings.manage' },
+        { to: '/admin/automatisation', icon: 'automatisation', label: 'Automatisation', permission: 'settings.manage', pro: 'automation' },
         { to: '/admin/planning', icon: 'planning', label: 'Planning des livreurs', permission: 'orders.dispatch' },
         // Relais entre livreurs, code de livraison, hors connexion, retours, dépôt, message du soir
         { to: '/admin/reglages/courses', icon: 'regles-livreurs', label: 'Règles des livreurs', permission: 'settings.manage' },
@@ -364,7 +369,7 @@ const menu = computed(() => {
         { to: '/admin/marchands', icon: 'marchand', label: 'E-commerçants', permission: 'merchants.view' },
         // Éteint dans la console : caché (sauf niveaux déjà créés)
         { to: '/admin/premium', icon: 'premium', label: 'Programme Premium', permission: 'merchants.view', show: auth.user?.company?.premium_program !== false },
-        { to: '/admin/stock', icon: 'stock', label: 'Stock', permission: 'stock.manage', feature: 'stock' },
+        { to: '/admin/stock', icon: 'stock', label: 'Stock', permission: 'stock.manage', feature: 'stock', pro: 'stock' },
         // Inscriptions en ligne, annuaire, modifications des courses par les e-commerçants, parrainage
         { to: '/admin/reglages/e-commercants', icon: 'reglages-clients', label: 'Réglages clients', permission: 'settings.manage' },
       ],

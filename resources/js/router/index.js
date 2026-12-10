@@ -159,6 +159,8 @@ const routes = [
       { path: 'mot-de-passe', component: () => import('../views/admin/Password.vue') },
       { path: 'integrations', component: () => import('../views/admin/Integrations.vue'), meta: { permission: 'integrations.manage', feature: 'api' } },
       { path: 'abonnement', component: () => import('../views/admin/Subscription.vue'), meta: { permission: 'settings.manage' } },
+      // Module du Pro à l'arrêt (entreprise à la course livrée) : ce qu'il apporte et comment le rallumer
+      { path: 'pro', component: () => import('../views/admin/ProLocked.vue') },
       // Jibiat IA est dans la formule : son bloc est sur « Mon abonnement » (anciens liens)
       { path: 'jibiat-ia', redirect: { path: '/admin/abonnement', hash: '#jibiat-ia' } },
       { path: 'abonnement/factures/:id(\\d+)', component: () => import('../views/shared/PlatformInvoiceView.vue'), meta: { permission: 'settings.manage' } },
@@ -321,6 +323,11 @@ router.beforeEach(async (to) => {
 
   // Module non inclus dans la formule de l'entreprise : retour à l'accueil de l'espace
   const missingFeature = to.meta.feature && !auth.hasFeature(to.meta.feature)
+
+  // Module du Pro à l'arrêt, dans le back-office : sa page explique au lieu de renvoyer à l'accueil
+  if (missingFeature && auth.isPro(to.meta.feature) && to.path.startsWith('/admin/') && (!roles || roles.includes(auth.role)) && (!permission || auth.can(permission))) {
+    return { path: '/admin/pro', query: { module: to.meta.feature, vers: to.fullPath } }
+  }
 
   if (to.meta.guest || to.path === '/' || (roles && !roles.includes(auth.role)) || (permission && !auth.can(permission)) || missingFeature) {
     return auth.homeRoute === to.path ? true : auth.homeRoute

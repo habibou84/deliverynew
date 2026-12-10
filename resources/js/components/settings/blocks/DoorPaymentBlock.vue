@@ -1,5 +1,5 @@
 <template>
-  <SettingsBlock title="Paiement à la porte (Wave, Orange Money)" :panel="panel">
+  <SettingsBlock title="Paiement à la porte (Wave, Orange Money)" pro="door_payment" :panel="panel">
     <p class="text-xs text-slate-600">
       À la livraison, le livreur affiche un QR code vers le compte Wave de l'agence, ou le numéro Orange Money de l'agence, avec le montant de la course.
       Le client paie après avoir vu son colis ; le paiement est confirmé tout seul et validé à la caisse : le livreur n'a rien à verser pour cette course.
