@@ -27,6 +27,8 @@ use App\Services\Orders\OrderWorkflow;
 use App\Services\Orders\Reschedules;
 use App\Services\Pricing\PricingService;
 use App\Services\Reports\OrderSummary;
+use App\Services\Reports\Statistics;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,6 +38,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -331,6 +334,35 @@ class PublicApiController extends Controller
             $request->date('from') ?? today()->startOfMonth(),
             $request->date('to') ?? today(),
         )]);
+    }
+
+    /**
+     * Contrat 1.21 : qualité des livraisons du marchand sur une période (un an au plus, par défaut le mois en cours) :
+     * premier passage, jour même, délais, motifs d'échec, issues, communes. Mêmes calculs que son écran Statistiques.
+     */
+    public function reportDeliveries(Request $request, Statistics $statistics): JsonResponse
+    {
+        $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ], [], ['from' => 'début', 'to' => 'fin']);
+
+        $merchant = Merchant::findOrFail($request->user()->merchant_id);
+        $today = CarbonImmutable::now($merchant->company?->timezone ?: config('app.timezone'))->startOfDay();
+        $from = $request->filled('from') ? CarbonImmutable::parse($request->string('from')) : $today->startOfMonth();
+        $to = $request->filled('to') ? CarbonImmutable::parse($request->string('to')) : $today;
+        if ($to->lessThan($from) || $from->diffInDays($to) + 1 > Statistics::MAX_DAYS) {
+            throw ValidationException::withMessages(['from' => 'Choisissez une période d\'un an au plus.']);
+        }
+
+        $stats = $statistics->forMerchant($merchant);
+        $deliveries = $stats->deliveries($from, $to);
+
+        return response()->json(['data' => [
+            ...collect($deliveries)->only(['period', 'delivered', 'first_attempt_rate', 'average_attempts', 'same_day_rate', 'delays', 'failed_attempts', 'failure_reasons', 'outcomes'])->all(),
+            'zones' => collect($stats->zones($from, $to, false)['zones'])->filter(fn (array $z) => $z['delivered'] + $z['failed'] > 0)->take(8)
+                ->map(fn (array $z) => collect($z)->only(['name', 'delivered', 'failed', 'success_rate'])->all())->values(),
+        ]]);
     }
 
     public function products(Request $request): AnonymousResourceCollection

@@ -182,6 +182,8 @@ Route::prefix('public/v1')->name('public.')->middleware(['api.key', 'throttle:pu
     Route::post('orders/{trackingCode}/notes', 'note')->middleware($write)->name('orders.notes');
     Route::post('orders/{trackingCode}/rating', 'rate')->middleware($write)->name('orders.rating');
     Route::get('reports/summary', 'summary')->middleware($read)->name('reports.summary');
+    // Contrat 1.21 : qualité des livraisons (premier passage, délais, motifs d'échec, communes)
+    Route::get('reports/deliveries', 'reportDeliveries')->middleware($read)->name('reports.deliveries');
     Route::get('products', 'products')->middleware('api.scope:'.ApiScope::StockRead->value)->name('products');
     // Contrat 1.20 : produits déclarés par le marchand (à déposer à l'entrepôt) et mouvements de son stock
     Route::controller(PublicStockController::class)->group(function () {
