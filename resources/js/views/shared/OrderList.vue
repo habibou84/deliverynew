@@ -1,340 +1,371 @@
 <template>
-  <div class="space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-2">
+  <div class="space-y-5">
+    <!-- En-tête : titre, jour affiché, état de la journée, actions -->
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
       <h1 class="text-xl font-bold">Courses</h1>
-      <div class="flex items-center gap-2">
+
+      <!-- Jour affiché : aujourd'hui par défaut (retards à part), gardé d'un onglet à l'autre -->
+      <div v-if="isStaff" class="flex w-full flex-wrap items-center gap-2 md:w-auto" role="group" aria-label="Jour affiché">
+        <div class="flex w-full max-w-full gap-0.5 overflow-x-auto rounded-[10px] bg-slate-200 p-[3px] no-scrollbar md:inline-flex md:w-auto">
+          <button
+            v-for="d in DAY_CHOICES" :key="d.label" type="button"
+            :class="['min-h-11 flex-1 whitespace-nowrap rounded-lg px-2 text-sm md:min-h-9 md:flex-none md:px-3', filters.day === d.value ? 'bg-white font-semibold text-texte shadow-sm' : 'font-medium text-neutre hover:text-texte']"
+            :aria-pressed="filters.day === d.value" :title="d.value ? 'Courses prévues ce jour' : null"
+            @click="setDay(d.value)"
+          >
+            {{ d.label }}<span v-if="d.count" class="tabular-nums"> · {{ d.count }}</span>
+          </button>
+        </div>
+        <input
+          type="date" :class="['input w-auto md:min-h-9 md:py-1', otherDay ? 'font-semibold' : '']"
+          :value="otherDay" aria-label="Autre jour" title="Autre jour"
+          @change="$event.target.value && setDay($event.target.value)"
+        >
+      </div>
+
+      <DeliveryDayBar v-if="isStaff && auth.can('orders.dispatch')" @changed="load(1); dispatchCounts.fetchCounts().catch(() => {})" />
+
+      <div class="ml-auto flex items-center gap-2">
         <SettingsShortcut v-if="isStaff" compact :blocks="['validation', 'editApproval', 'day', 'autoPickup', 'autoDelivery']" title="Courses" intro="S'applique à toutes les nouvelles courses de l'entreprise." more="/admin/automatisation" />
         <RouterLink v-if="auth.can('orders.create')" :to="`${auth.homeRoute}/courses/import`" class="btn-secondary"><Icone nom="importer" /> Importer</RouterLink>
-        <RouterLink v-if="auth.can('orders.create')" :to="`${auth.homeRoute}/courses/nouvelle`" :class="['btn-primary', isStaff ? 'hidden md:inline-flex' : '']"><Icone nom="ajouter" /> Nouvelle course</RouterLink>
+        <RouterLink v-if="auth.can('orders.create')" :to="`${auth.homeRoute}/courses/nouvelle`" :class="['btn-primary', isStaff ? 'hidden 2xl:inline-flex' : '']"><Icone nom="ajouter" /> Nouvelle course</RouterLink>
       </div>
     </div>
 
-    <!-- Courses, Activité des livreurs, Retours marchands -->
+    <!-- Courses, Activité des livreurs, Retours marchands, Courses en retard -->
     <CoursesTabs v-if="isStaff && isDispatch" />
 
     <!-- Réglages manquants pour l'assignation automatique : bandeau d'action -->
     <AutoAssignBanner v-if="isStaff" />
 
-    <DeliveryDayBar v-if="isStaff && auth.can('orders.dispatch')" @changed="load(1); dispatchCounts.fetchCounts().catch(() => {})" />
+    <!-- Point du jour : livrées, recette, encaissé, à reverser, dans une seule carte -->
+    <DayPoint v-if="isStaff && isDispatch" compact :day="filters.day" @delivered="showDelivered" />
 
-    <!-- Jour affiché : aujourd'hui par défaut (retards à part), gardé d'un onglet à l'autre -->
-    <div v-if="isStaff" class="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="Jour affiché">
-      <span class="font-medium text-slate-700">Jour :</span>
-      <button
-        v-for="d in DAY_CHOICES" :key="d.label" type="button"
-        :class="['rounded-full px-3 py-1 ring-1', filters.day === d.value ? 'bg-[var(--admin-color,#0f172a)] text-white ring-transparent font-semibold' : 'bg-white ring-slate-400 hover:bg-slate-50']"
-        :aria-pressed="filters.day === d.value"
-        @click="setDay(d.value)"
-      >
-        {{ d.label }}<span v-if="d.count" class="ml-1 opacity-75">({{ d.count }})</span>
-      </button>
-      <input
-        type="date" class="input w-auto py-1"
-        :value="filters.day && filters.day !== todayIso && filters.day !== tomorrowIso ? filters.day : ''"
-        aria-label="Autre jour" title="Autre jour"
-        @change="$event.target.value && setDay($event.target.value)"
-      >
-      <span v-if="filters.day" class="hidden xl:inline text-slate-600">· courses prévues ce jour</span>
-    </div>
+    <!-- Liste : étapes du colis, recherche, courses ; une seule carte sur ordinateur -->
+    <section class="space-y-3 md:card md:space-y-0 md:overflow-hidden" aria-label="Liste des courses">
+      <template v-if="isStaff">
+        <!-- Ordinateur : une rangée d'étapes ; chacune donne son total et ce qui demande une action -->
+        <div class="hidden border-b border-bordure md:flex" role="group" aria-label="Étapes des courses">
+          <button
+            v-for="st in stageTabs" :key="st.key" type="button"
+            :class="['min-w-0 flex-1 border-r border-bordure px-6 py-3.5 text-left last:border-r-0', st.active ? 'bg-fond-discret shadow-[inset_0_-3px_0_var(--admin-color,#0f172a)]' : 'hover:bg-fond-discret']"
+            :aria-pressed="st.active" @click="selectStage(st)"
+          >
+            <span class="block truncate text-sm font-semibold text-texte-secondaire">{{ st.label }}</span>
+            <span class="flex flex-wrap items-baseline gap-x-2.5">
+              <span v-if="isDispatch" class="text-2xl font-bold tabular-nums">{{ st.count ?? '—' }}</span>
+              <span v-if="st.action" class="inline-flex items-center gap-1.5 text-xs font-semibold text-critique"><span class="h-2 w-2 rounded-full bg-critique-plein" aria-hidden="true" />{{ st.action }}</span>
+            </span>
+          </button>
+        </div>
+        <!-- Téléphone : les mêmes étapes en pastilles qui défilent -->
+        <div class="relative -mx-4 flex gap-2 overflow-x-auto px-4 no-scrollbar md:hidden" role="group" aria-label="Étapes des courses">
+          <button
+            v-for="st in stageTabs" :key="st.key" type="button"
+            :class="['inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-base font-semibold', st.active ? 'bg-[var(--admin-color,#0f172a)] text-white' : 'border border-bordure-champ bg-white text-texte']"
+            :aria-pressed="st.active" @click="selectStage(st)"
+          >
+            <span v-if="st.action && !st.active" class="h-2 w-2 rounded-full bg-critique-plein" aria-hidden="true" /><span v-if="st.action" class="sr-only">{{ st.action }} : </span>
+            {{ st.shortLabel }}<span v-if="isDispatch && st.count !== null" class="tabular-nums">{{ st.count }}</span>
+          </button>
+        </div>
 
-    <!-- Point du jour : livrées, recette, encaissé, à reverser -->
-    <DayPoint v-if="isStaff && isDispatch" :day="filters.day" @delivered="showDelivered" />
+        <!-- Détail de l'étape choisie : ses états, en pastilles -->
+        <div v-if="subQueues.length || offTabQueue" class="flex flex-wrap items-center gap-2 border-bordure md:border-b md:bg-fond-discret md:px-6 md:py-3" role="group" aria-label="Détail de l'étape">
+          <button
+            v-for="q in subQueues" :key="q.value" type="button"
+            :class="['inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-sm font-medium md:min-h-9', subClass(q), filters.queue === q.value ? 'ring-2 ring-[var(--admin-color,#0f172a)] ring-offset-1' : '']"
+            :aria-pressed="filters.queue === q.value" :title="q.hint" @click="setQueue(q.value)"
+          >
+            {{ q.label }}<b v-if="isDispatch" class="font-bold tabular-nums">{{ q.count }}</b>
+            <span v-if="q.late" class="font-semibold text-critique">· {{ q.late }} {{ q.late > 1 ? 'attendent' : 'attend' }} trop</span>
+          </button>
+          <!-- File ouverte par un lien (poste de pilotage, alerte) : on la nomme, un clic la quitte -->
+          <button v-if="offTabQueue" type="button" class="inline-flex min-h-11 items-center gap-2 rounded-full border border-info-bordure bg-info-fond px-3.5 text-sm font-medium text-info md:min-h-9" :title="`Quitter la file « ${offTabQueue.label} »`" @click="setQueue('')">
+            {{ offTabQueue.label }} <Icone nom="fermer" taille="petite" /><span class="sr-only">Quitter cette file</span>
+          </button>
+        </div>
+      </template>
 
-
-    <!-- Cas à régler : cartes visibles seulement s'il y en a, jusqu'à ce qu'ils soient réglés -->
-    <div v-if="isStaff && exceptionCards.length" class="grid grid-cols-2 gap-2 lg:grid-cols-4">
-      <button
-        v-for="e in exceptionCards" :key="e.value" type="button"
-        :class="['card px-3 py-2 text-left text-sm', e.class, filters.queue === e.value ? 'ring-2 ring-slate-900' : '']"
-        :aria-pressed="filters.queue === e.value"
-        @click="setQueue(filters.queue === e.value ? '' : e.value)"
-      >
-        <b class="flex items-center gap-1.5"><Icone :nom="e.icon" taille="petite" /> {{ e.count }} {{ e.count > 1 ? e.plural : e.label }}</b>
-        <span class="block text-sm">{{ e.hint }}</span>
-      </button>
-    </div>
-
-    <!-- Étapes du colis : Validation, Ramassage, Livraison, Retours ; chaque case filtre la liste (« Toutes » au-dessus) -->
-    <div v-if="isStaff" class="space-y-2">
-      <div class="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          :class="['rounded-full px-4 py-1.5 text-sm ring-1', filters.queue === '' ? 'bg-[var(--admin-color,#0f172a)] font-semibold text-white ring-transparent' : 'bg-white ring-slate-400 hover:bg-slate-50']"
-          :aria-pressed="filters.queue === ''" @click="setQueue('')"
-        >
-          Toutes les courses<template v-if="isDispatch"> · {{ tabCount('') }}</template>
-        </button>
-        <span class="hidden text-xs text-slate-600 sm:inline">Ou une étape du colis : les cases rouges demandent une action.</span>
+      <!-- Sans ramasseur : en liste ou regroupés par client et adresse -->
+      <div v-if="filters.queue === 'pickup_unassigned' && isDispatch" class="flex flex-wrap items-center gap-3 text-sm md:px-6 md:pt-4">
+        <div role="group" aria-label="Affichage" class="inline-flex gap-0.5 rounded-[10px] bg-slate-200 p-[3px]">
+          <button
+            v-for="v in [{ value: 'liste', label: 'Liste' }, { value: 'client', label: 'Par client' }]" :key="v.value" type="button"
+            :class="['min-h-11 rounded-lg px-4 md:min-h-9', view === v.value ? 'bg-white font-semibold text-texte shadow-sm' : 'font-medium text-neutre hover:text-texte']"
+            :aria-pressed="view === v.value" @click="setView(v.value)"
+          >{{ v.label }}</button>
+        </div>
+        <span class="text-texte-secondaire">{{ view === 'client' ? 'un lot par client et adresse, à assigner d\'un coup' : 'de la plus ancienne attente à la plus récente' }}</span>
       </div>
-      <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] 2xl:grid-cols-[var(--stage-cols)]" :style="{ '--stage-cols': stageCols }" role="group" aria-label="Étapes des courses">
-        <section v-for="(st, i) in stages" :key="st.key" :class="['card space-y-2 p-3', st.key === 'delivery' ? 'sm:col-span-2 2xl:col-span-1' : '']" :aria-label="st.label">
-          <p :class="['text-xs font-bold uppercase tracking-wide', STAGE_COLORS[st.key].title]">{{ i + 1 }}. {{ st.label }}</p>
-          <div :class="['grid gap-2', CELL_GRID[st.items.length] || 'grid-cols-2']">
+
+      <!-- Sans livreur : ramassage, livraison ou les deux ; de la plus ancienne attente à la plus récente -->
+      <div v-if="filters.queue === 'unassigned'" class="flex flex-wrap items-center gap-2 text-sm md:px-6 md:pt-4">
+        <span class="text-texte-secondaire">Afficher :</span>
+        <button
+          v-for="a in AWAITING" :key="a.value" type="button"
+          :class="['min-h-9 rounded-full px-3 ring-1', filters.awaiting === a.value ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white ring-bordure-champ']"
+          :aria-pressed="filters.awaiting === a.value" @click="setAwaiting(a.value)"
+        >
+          {{ a.label }}
+        </button>
+        <span class="text-texte-secondaire">· de la plus ancienne attente à la plus récente</span>
+      </div>
+
+      <!-- Ramassages regroupés par client -->
+      <div v-if="byClient" class="space-y-3 md:p-6">
+        <p v-if="laterCount || filters.include_later" class="rounded-lg border border-attention-bordure bg-attention-fond px-3 py-2 text-sm text-attention">
+          <template v-if="!filters.include_later">+ {{ laterCount }} {{ LATER_QUEUES[filters.queue] }} pour une livraison après le {{ date(filters.day) }} · <button type="button" class="font-semibold underline" @click="toggleLater">Afficher</button></template>
+          <template v-else>Courses prévues plus tard affichées (étiquette « plus tard ») · <button type="button" class="font-semibold underline" @click="toggleLater">Masquer</button></template>
+        </p>
+        <PickupGroupsPanel :couriers="couriers" :day="filters.day" :include-later="filters.include_later" @assigned="dispatchCounts.fetchCounts().catch(() => {})" />
+      </div>
+
+      <template v-else>
+        <!-- Recherche ; les filtres (statut, marchand, période) s'ouvrent à la demande -->
+        <div class="flex flex-wrap items-center gap-2 md:gap-3 md:px-6 md:py-4">
+          <label class="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg border border-bordure-champ bg-white px-3 text-texte-secondaire focus-within:border-focus focus-within:ring-2 focus-within:ring-focus/30 md:min-h-10 md:max-w-md">
+            <Icone nom="chercher" />
+            <span class="sr-only">Rechercher une course</span>
+            <input v-model="filters.search" type="search" class="min-w-0 flex-1 bg-transparent text-sm text-texte placeholder:text-texte-indice focus:outline-none" :placeholder="isStaff ? 'Code, téléphone, nom, référence' : 'Code, téléphone, nom'" @input="debouncedLoad">
+          </label>
+          <button type="button" :class="['btn-secondary min-h-11 shrink-0 md:min-h-10', activeFilters ? 'ring-2 ring-slate-900' : '']" :aria-expanded="filtersShown" @click="toggleFilters">
+            <Icone nom="filtres" /> Filtres<span v-if="activeFilters" class="tabular-nums">({{ activeFilters }})</span>
+          </button>
+          <!-- Cas à régler, toutes dates : une pastille seulement quand il y en a -->
+          <div v-if="isStaff && exceptionCards.length" class="flex flex-wrap items-center gap-2 md:ml-auto">
             <button
-              v-for="q in st.items" :key="q.value" type="button"
-              :class="[
-                'min-w-0 rounded-xl px-3 py-2 text-left transition',
-                stageCellClass(st, q),
-                filters.queue === q.value ? 'ring-2 ring-[var(--admin-color,#0f172a)]' : 'hover:brightness-95',
-              ]"
-              :aria-pressed="filters.queue === q.value" :title="q.hint" @click="setQueue(filters.queue === q.value ? '' : q.value)"
+              v-for="e in exceptionCards" :key="e.value" type="button"
+              :class="['inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-medium md:min-h-9', e.class, filters.queue === e.value ? 'ring-2 ring-slate-900 ring-offset-1' : '']"
+              :aria-pressed="filters.queue === e.value" :title="e.hint"
+              @click="setQueue(filters.queue === e.value ? '' : e.value)"
             >
-              <span class="block truncate text-sm font-semibold">{{ q.label }}</span>
-              <span v-if="isDispatch" class="block text-2xl font-extrabold tabular-nums">{{ tabCount(q.value) }}</span>
-              <span v-if="isDispatch && tabLate(q.value)" class="block truncate text-xs font-semibold text-red-700">{{ tabLate(q.value) }} attendent trop</span>
-              <span v-else-if="q.hint" class="hidden truncate text-xs opacity-80 sm:block">{{ q.hint }}</span>
+              <Icone :nom="e.icon" taille="petite" /> {{ e.count }} {{ e.count > 1 ? e.plural : e.label }}
             </button>
           </div>
-        </section>
-      </div>
-    </div>
-
-    <!-- Sans ramasseur : en liste ou regroupés par client et adresse -->
-    <div v-if="filters.queue === 'pickup_unassigned' && isDispatch" class="flex flex-wrap items-center gap-3 text-sm">
-      <div role="group" aria-label="Affichage" class="inline-flex overflow-hidden rounded-lg border border-slate-400">
-        <button
-          v-for="v in [{ value: 'liste', label: 'Liste' }, { value: 'client', label: 'Par client' }]" :key="v.value" type="button"
-          :class="['min-h-10 px-4', view === v.value ? 'bg-[var(--admin-color,#0f172a)] font-semibold text-white' : 'bg-white text-slate-900 hover:bg-slate-50', v.value === 'client' ? 'border-l border-slate-400' : '']"
-          :aria-pressed="view === v.value" @click="setView(v.value)"
-        >{{ v.label }}</button>
-      </div>
-      <span class="text-slate-600">{{ view === 'client' ? 'un lot par client et adresse, à assigner d\'un coup' : 'de la plus ancienne attente à la plus récente' }}</span>
-    </div>
-
-    <!-- Sans livreur : ramassage, livraison ou les deux ; de la plus ancienne attente à la plus récente -->
-    <div v-if="filters.queue === 'unassigned'" class="flex flex-wrap items-center gap-2 text-sm">
-      <span class="text-slate-600">Afficher :</span>
-      <button
-        v-for="a in AWAITING" :key="a.value" type="button"
-        :class="['rounded-full px-3 py-1 ring-1', filters.awaiting === a.value ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white ring-slate-300']"
-        @click="setAwaiting(a.value)"
-      >
-        {{ a.label }}
-      </button>
-      <span class="text-slate-600">· de la plus ancienne attente à la plus récente</span>
-    </div>
-
-    <!-- Jour choisi : courses prévues plus tard hors de la file, à ajouter pour un ramassage en avance -->
-    <p v-if="laterCount || (filters.include_later && LATER_QUEUES[filters.queue])" class="card px-3 py-2 text-sm bg-amber-50 border-amber-200 text-amber-900">
-      <template v-if="!filters.include_later">
-        + {{ laterCount }} {{ LATER_QUEUES[filters.queue] }} pour une livraison après le {{ date(filters.day) }}
-        · <button type="button" class="font-medium underline" @click="toggleLater">Afficher</button>
-      </template>
-      <template v-else>
-        Courses prévues plus tard affichées (étiquette « plus tard »)
-        · <button type="button" class="font-medium underline" @click="toggleLater">Masquer</button>
-      </template>
-    </p>
-    <p v-else-if="filters.day && ['change_requests', 'code_to_verify'].includes(filters.queue)" class="text-xs text-slate-600">
-      Cette file montre toutes les dates : chaque cas reste visible jusqu'à ce qu'il soit réglé.
-    </p>
-
-    <!-- Ramassages regroupés par client -->
-    <PickupGroupsPanel v-if="byClient" :couriers="couriers" :day="filters.day" :include-later="filters.include_later" @assigned="dispatchCounts.fetchCounts().catch(() => {})" />
-
-    <template v-else>
-      <!-- Téléphone : recherche et filtres dans un panneau -->
-      <div class="md:hidden flex gap-2">
-        <input v-model="filters.search" class="input" placeholder="Code, téléphone, nom…" aria-label="Rechercher une course" @input="debouncedLoad">
-        <button type="button" :class="['btn-secondary shrink-0', activeFilters ? 'ring-2 ring-slate-900' : '']" @click="filtersOpen = true">
-          Filtres<span v-if="activeFilters">&nbsp;({{ activeFilters }})</span>
-        </button>
-      </div>
-      <BottomSheet :open="filtersOpen" title="Filtres" @close="filtersOpen = false">
-        <div class="space-y-3">
-          <div>
-            <label class="label" for="f-status">Statut</label>
-            <select id="f-status" v-model="filters.status" class="input" @change="load(1)">
-              <option value="">Tous les statuts</option>
-              <option v-for="(label, value) in STATUS_LABELS" :key="value" :value="value">{{ label }}</option>
-              <option value="delivered_late">Livrées en retard (après la 1re date prévue)</option>
-            </select>
-          </div>
-          <div v-if="isStaff">
-            <label class="label" for="f-merchant">Marchand</label>
-            <SearchSelect
-              id="f-merchant" v-model="filters.merchant_id" placeholder="Tous les marchands" @change="load(1)"
-              :options="merchants.map((m) => ({ value: String(m.id), label: m.business_name, search: m.phone }))"
-            />
-          </div>
-          <div>
-            <p class="label">Période <span class="font-normal text-slate-600">(remplace le jour)</span></p>
-            <select v-if="isStaff" v-model="filters.date_basis" class="input mb-2" aria-label="Dates selon" @change="filters.from || filters.to ? onPeriod() : null">
-              <option value="delivery">Selon la livraison</option>
-              <option value="created">🆕 Selon la création</option>
-            </select>
-            <div class="grid grid-cols-2 gap-2">
-              <input v-model="filters.from" type="date" class="input" aria-label="Du" @change="onPeriod">
-              <input v-model="filters.to" type="date" class="input" aria-label="Au" @change="onPeriod">
-            </div>
-          </div>
-          <div class="flex gap-2 pt-2">
-            <button type="button" class="btn-secondary flex-1" @click="clearFilters">Effacer</button>
-            <button type="button" class="btn-primary flex-1" @click="filtersOpen = false">Voir les courses</button>
-          </div>
         </div>
-      </BottomSheet>
 
-      <div :class="['card p-3 hidden md:grid grid-cols-2 gap-2', isStaff ? 'md:grid-cols-7' : 'md:grid-cols-6']">
-        <input v-model="filters.search" class="input col-span-2" placeholder="Code, téléphone, nom, référence…" @input="debouncedLoad">
-        <select v-model="filters.status" class="input" @change="load(1)">
-          <option value="">Tous les statuts</option>
-          <option v-for="(label, value) in STATUS_LABELS" :key="value" :value="value">{{ label }}</option>
-          <option value="delivered_late">Livrées en retard (après la 1re date prévue)</option>
-        </select>
-        <SearchSelect
-          v-if="isStaff" v-model="filters.merchant_id" placeholder="Tous les marchands" aria-label="E-commerçant" @change="load(1)"
-          :options="merchants.map((m) => ({ value: String(m.id), label: m.business_name, search: m.phone }))"
-        />
-        <!-- Dates : jour de livraison prévu (par défaut) ou jour de création ; l'e-commerçant voit toujours le jour de livraison -->
-        <select v-if="isStaff" v-model="filters.date_basis" class="input" aria-label="Dates selon" title="Dates : jour de livraison prévu ou jour de création" @change="filters.from || filters.to ? onPeriod() : null">
-          <option value="delivery">Livraison</option>
-          <option value="created">🆕 Création</option>
-        </select>
-        <input v-model="filters.from" type="date" class="input" :aria-label="filters.date_basis === 'created' ? 'Créées à partir du' : 'À livrer à partir du'" :title="filters.date_basis === 'created' ? 'Créées à partir du' : 'À livrer à partir du'" @change="onPeriod">
-        <input v-model="filters.to" type="date" class="input" :aria-label="filters.date_basis === 'created' ? 'Créées jusqu\'au' : 'À livrer jusqu\'au'" :title="filters.date_basis === 'created' ? 'Créées jusqu\'au' : 'À livrer jusqu\'au'" @change="onPeriod">
-      </div>
+        <!-- Ordinateur : filtres dépliés sous la recherche -->
+        <div v-if="filtersShown" :class="['hidden gap-2 border-t border-bordure bg-fond-discret px-6 py-3 md:grid', isStaff ? 'md:grid-cols-[1.2fr_1.2fr_1fr_1fr_1fr_auto]' : 'md:grid-cols-[1.2fr_1fr_1fr_auto]']">
+          <select v-model="filters.status" class="input" aria-label="Statut" @change="load(1)">
+            <option value="">Tous les statuts</option>
+            <option v-for="(label, value) in STATUS_LABELS" :key="value" :value="value">{{ label }}</option>
+            <option value="delivered_late">Livrées en retard (après la 1re date prévue)</option>
+          </select>
+          <SearchSelect
+            v-if="isStaff" v-model="filters.merchant_id" placeholder="Tous les marchands" aria-label="E-commerçant" @change="load(1)"
+            :options="merchants.map((m) => ({ value: String(m.id), label: m.business_name, search: m.phone }))"
+          />
+          <!-- Dates : jour de livraison prévu (par défaut) ou jour de création ; l'e-commerçant voit toujours le jour de livraison -->
+          <select v-if="isStaff" v-model="filters.date_basis" class="input" aria-label="Dates selon" title="Dates : jour de livraison prévu ou jour de création" @change="filters.from || filters.to ? onPeriod() : null">
+            <option value="delivery">Période selon la livraison</option>
+            <option value="created">Période selon la création</option>
+          </select>
+          <input v-model="filters.from" type="date" class="input" :aria-label="filters.date_basis === 'created' ? 'Créées à partir du' : 'À livrer à partir du'" :title="filters.date_basis === 'created' ? 'Créées à partir du' : 'À livrer à partir du'" @change="onPeriod">
+          <input v-model="filters.to" type="date" class="input" :aria-label="filters.date_basis === 'created' ? 'Créées jusqu\'au' : 'À livrer jusqu\'au'" :title="filters.date_basis === 'created' ? 'Créées jusqu\'au' : 'À livrer jusqu\'au'" @change="onPeriod">
+          <button type="button" class="btn-secondary" :disabled="!activeFilters" @click="clearFilters">Effacer</button>
+        </div>
 
-      <p v-if="filters.courier_id" class="text-sm">
-        Filtré sur un livreur · <button class="text-blue-600" @click="filters.courier_id = ''; load(1)">retirer le filtre</button>
-      </p>
-
-      <!-- Actions groupées : validation, assignation -->
-      <!-- Téléphone : barre fixée au-dessus des onglets, toujours à portée de pouce -->
-      <div v-if="isStaff && selected.length" class="card p-3 flex flex-wrap items-center gap-2 bg-blue-50 border-blue-200 fixed inset-x-2 bottom-16 z-30 shadow-lg md:static md:shadow-none">
-        <span class="text-sm font-medium">{{ selected.length }} sélectionnée(s)</span>
-        <template v-if="auth.can('orders.dispatch') && pendingSelected.length">
-          <button class="btn-success" :disabled="confirming" @click="bulkConfirm">
-            {{ confirming ? 'Validation…' : `Valider (${pendingSelected.length})` }}
-          </button>
-          <span class="mx-1 h-6 w-px bg-blue-200" aria-hidden="true" />
-        </template>
-        <select v-model="bulk.type" class="input w-auto">
-          <option v-if="filters.queue === 'unassigned'" value="auto">Selon la course (ramassage ou livraison)</option>
-          <option value="pickup">Ramassage</option>
-          <option value="delivery">Livraison</option>
-          <option value="return">Retour</option>
-        </select>
-        <SearchSelect
-          v-model="bulk.courier_id" input-class="input w-auto min-w-[14rem]" placeholder="Livreur…" :allow-empty="false" :empty-value="null" aria-label="Livreur"
-          :options="couriers.map((c) => ({ value: c.id, label: c.name, hint: `${c.active_assignments_count} en cours${c.is_available ? '' : ' · indisponible'}${(c.vehicle_warnings || []).some((w) => w.level === 'alert') ? ' · alerte : ' + c.vehicle_warnings.filter((w) => w.level === 'alert').map((w) => w.text).join(', ') : ''}`, search: c.phone }))"
-        />
-        <button class="btn-primary" :disabled="!bulk.courier_id || assigning" @click="bulkAssign">Assigner</button>
-        <button v-if="auth.can('orders.dispatch') && withCourierSelected.length" class="btn-secondary text-red-700" :disabled="assigning" @click="bulkUnassign">
-          Retirer le livreur ({{ withCourierSelected.length }})
-        </button>
-        <button class="btn-secondary" title="Imprimer les étiquettes des courses sélectionnées" @click="printLabels(selected)"><Icone nom="imprimer" /> Étiquettes</button>
-        <button class="btn-secondary" @click="selected = []">Annuler</button>
-      </div>
-
-      <!-- Téléphone : une carte par course -->
-      <div class="md:hidden space-y-2">
-        <p v-if="loading" class="card p-6 text-center text-slate-600">Chargement…</p>
-        <p v-else-if="!orders.length" class="card p-6 text-center text-slate-600">Aucune course.</p>
-        <article
-          v-for="o in orders"
-          v-else
-          :key="o.id"
-          :class="['card p-3 space-y-1.5 cursor-pointer', returnPending(o) ? 'border-l-4 border-l-red-500' : '', highlighted === o.id ? 'bg-yellow-50' : o.awaiting_courier?.late ? 'bg-red-50/70' : returnPending(o) ? 'bg-red-50/60' : '']"
-          @click="open(o)"
-        >
-          <div class="flex items-center justify-between gap-2">
-            <label v-if="isStaff" class="flex items-center gap-2 min-w-0" @click.stop>
-              <input v-model="selected" type="checkbox" :value="o.id" :aria-label="`Sélectionner ${o.tracking_code}`">
-              <span class="font-mono text-xs truncate">{{ o.tracking_code }}</span>
-            </label>
-            <span v-else class="font-mono text-xs">{{ o.tracking_code }}</span>
-            <span class="font-semibold whitespace-nowrap">{{ money(o.amounts.cod_amount) }}</span>
-          </div>
-          <div class="flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="font-medium truncate">{{ o.recipient.name || '—' }}</div>
-              <div class="text-xs text-slate-600">{{ o.recipient.phone }}</div>
+        <!-- Téléphone : les mêmes filtres dans un panneau -->
+        <BottomSheet :open="filtersOpen" title="Filtres" @close="filtersOpen = false">
+          <div class="space-y-3">
+            <div>
+              <label class="label" for="f-status">Statut</label>
+              <select id="f-status" v-model="filters.status" class="input" @change="load(1)">
+                <option value="">Tous les statuts</option>
+                <option v-for="(label, value) in STATUS_LABELS" :key="value" :value="value">{{ label }}</option>
+                <option value="delivered_late">Livrées en retard (après la 1re date prévue)</option>
+              </select>
             </div>
-            <a v-if="o.recipient.phone" :href="`tel:${o.recipient.phone}`" class="tap shrink-0 grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-lg" :aria-label="`Appeler ${o.recipient.name || 'le destinataire'}`" @click.stop><Icone nom="appeler" /></a>
+            <div v-if="isStaff">
+              <label class="label" for="f-merchant">Marchand</label>
+              <SearchSelect
+                id="f-merchant" v-model="filters.merchant_id" placeholder="Tous les marchands" @change="load(1)"
+                :options="merchants.map((m) => ({ value: String(m.id), label: m.business_name, search: m.phone }))"
+              />
+            </div>
+            <div>
+              <p class="label">Période <span class="font-normal text-slate-600">(remplace le jour)</span></p>
+              <select v-if="isStaff" v-model="filters.date_basis" class="input mb-2" aria-label="Dates selon" @change="filters.from || filters.to ? onPeriod() : null">
+                <option value="delivery">Selon la livraison</option>
+                <option value="created">Selon la création</option>
+              </select>
+              <div class="grid grid-cols-2 gap-2">
+                <input v-model="filters.from" type="date" class="input" aria-label="Du" @change="onPeriod">
+                <input v-model="filters.to" type="date" class="input" aria-label="Au" @change="onPeriod">
+              </div>
+            </div>
+            <div class="flex gap-2 pt-2">
+              <button type="button" class="btn-secondary flex-1" @click="clearFilters">Effacer</button>
+              <button type="button" class="btn-primary flex-1" @click="filtersOpen = false">Voir les courses</button>
+            </div>
           </div>
-          <div class="text-xs text-slate-600">{{ o.pickup.zone_name }} → {{ o.delivery.zone_name }}<span v-if="isStaff && o.merchant"> · {{ o.merchant.business_name }}</span></div>
-          <OrderStatusCell :order="o" :late="isLate(o)" :late-day="deliveryDay(o)" @decide="deciding = $event" />
-          <CourierCell v-if="o.pickup_courier || o.delivery_courier || o.held_by || (isDispatch && o.awaiting_courier)" :order="o" :couriers="couriers" :can-dispatch="isDispatch" class="text-slate-700" @updated="replaceOrder" />
-          <div class="text-xs text-slate-600">Livraison {{ date(o.delivery.scheduled_date || o.created_at) }} · créée {{ dateTime(o.created_at) }}</div>
-          <div v-if="o.pending_change && isDispatch" class="flex gap-2 pt-1" @click.stop>
-            <span class="flex-1 text-xs text-amber-800">Modification demandée : {{ changeSummary(o) }}</span>
-            <button class="btn-primary !py-1 text-xs" @click="decideChange(o, 'approve')">Valider</button>
-            <button class="btn-secondary !py-1 text-xs" @click="decideChange(o, 'refuse')">Refuser</button>
-          </div>
-          <button v-else-if="canEdit(o)" type="button" class="btn-secondary w-full !py-1.5 text-sm" @click.stop="editing = o">
-            <Icone nom="modifier" taille="petite" /> {{ o.edit_scope === 'all' ? 'Modifier' : 'Modifier la livraison' }}
-          </button>
-          <p v-else-if="o.status === 'out_for_delivery'" class="flex items-center gap-1 text-xs text-slate-600"><Icone nom="verrou" taille="petite" /> En route vers le client, plus modifiable</p>
-        </article>
-      </div>
+        </BottomSheet>
 
-      <div class="card overflow-x-auto hidden md:block">
-        <table class="w-full text-sm">
-          <thead class="bg-slate-50 text-left text-slate-600">
-            <tr>
-              <th v-if="isStaff" class="p-2 w-8"><input type="checkbox" :checked="allSelected" aria-label="Tout sélectionner" @change="toggleAll"></th>
-              <th class="p-2">Code</th>
-              <th v-if="isStaff" class="p-2">Marchand</th>
-              <th class="p-2">Destinataire</th>
-              <th class="p-2">Trajet</th>
-              <th class="p-2">Statut</th>
-              <th class="p-2">Livreur</th>
-              <th class="p-2 text-right">À encaisser</th>
-              <th class="p-2">Livraison · création</th>
-              <th class="p-2 w-10"><span class="sr-only">Modifier</span></th>
-            </tr>
-          </thead>
-          <tbody class="divide-y">
-            <tr v-if="loading"><td colspan="10" class="p-6 text-center text-slate-600">Chargement…</td></tr>
-            <tr v-else-if="!orders.length"><td colspan="10" class="p-6 text-center text-slate-600">Aucune course.</td></tr>
-            <tr
-              v-for="o in orders"
-              v-else
-              :key="o.id"
-              :class="['hover:bg-slate-50 cursor-pointer', highlighted === o.id ? 'bg-yellow-50' : o.awaiting_courier?.late ? 'bg-red-50/70' : returnPending(o) ? 'bg-red-50/60 shadow-[inset_4px_0_0_#f43f5e]' : '']"
-              @click="open(o)"
-            >
-              <td v-if="isStaff" class="p-2" @click.stop><input v-model="selected" type="checkbox" :value="o.id" :aria-label="`Sélectionner ${o.tracking_code}`"></td>
-              <td class="p-2 font-mono text-xs">{{ o.tracking_code }}<span v-if="o.legacy_id" class="ml-1 rounded-full bg-blue-100 px-1.5 py-0.5 font-sans text-xs font-semibold text-blue-800" :title="`Reprise de l'ancienne application, n° ${o.legacy_id}`">anc. {{ o.legacy_id }}</span></td>
-              <td v-if="isStaff" class="p-2">{{ o.merchant?.business_name }}</td>
-              <td :class="['p-2', canEdit(o) && 'editable-cell']" :title="canEdit(o) ? 'Modifier le client' : null" @click="editField(o, 'recipient', $event)">
-                <div>{{ o.recipient.name || '—' }}</div>
-                <div class="text-xs text-slate-600">{{ o.recipient.phone }}</div>
-              </td>
-              <td :class="['p-2 whitespace-nowrap', canEdit(o) && 'editable-cell']" :title="canEdit(o) ? 'Modifier la commune de livraison' : null" @click="editField(o, 'zone', $event)">{{ o.pickup.zone_name }} → {{ o.delivery.zone_name }}</td>
-              <td class="p-2">
-                <OrderStatusCell :order="o" :late="isLate(o)" :late-day="deliveryDay(o)" @decide="deciding = $event" />
-              </td>
-              <td class="p-2" @click.stop>
-                <CourierCell :order="o" :couriers="couriers" :can-dispatch="isDispatch" @updated="replaceOrder" />
-              </td>
-              <td :class="['p-2 text-right whitespace-nowrap', canEdit(o) && o.edit_scope === 'all' && 'editable-cell']" :title="canEdit(o) && o.edit_scope === 'all' ? 'Modifier le montant' : null" @click="o.edit_scope === 'all' ? editField(o, 'amount', $event) : null">{{ money(o.amounts.cod_amount) }}</td>
-              <td :class="['p-2 text-xs whitespace-nowrap', canEdit(o) && 'editable-cell']" :title="canEdit(o) ? 'Modifier le jour de livraison' : null" @click="editField(o, 'date', $event)">
-                <!-- Jour de livraison : la date prévue, sinon le jour de création -->
-                <div class="font-medium text-slate-800">{{ date(o.delivery.scheduled_date || o.created_at) }}</div>
-                <div class="text-slate-600">créée {{ dateTime(o.created_at) }}</div>
-              </td>
-              <td class="p-2 text-right whitespace-nowrap" @click.stop>
-                <!-- Modification de l'e-commerçant à valider -->
-                <template v-if="o.pending_change && isDispatch">
-                  <button class="btn-primary !px-2 !py-1 text-xs" :title="changeSummary(o)" @click="decideChange(o, 'approve')">Valider</button>
-                  <button class="btn-secondary !px-2 !py-1 text-xs ml-1" @click="decideChange(o, 'refuse')">Refuser</button>
-                </template>
-                <button
-                  v-else-if="canEdit(o)" type="button"
-                  class="inline-grid h-8 w-8 place-items-center rounded-lg border border-slate-300 bg-white hover:bg-slate-900 hover:text-white"
-                  :title="o.edit_scope === 'all' ? 'Modifier la course' : 'Modifier la livraison (colis déjà récupéré)'" :aria-label="`Modifier ${o.tracking_code}`"
-                  @click="editing = o"
-                ><Icone nom="modifier" taille="petite" /></button>
-                <span v-else-if="o.status === 'out_for_delivery'" class="text-xs text-slate-600" title="Le livreur est en route vers le client"><Icone nom="verrou" taille="petite" class="inline" /><span class="sr-only">En route vers le client, plus modifiable</span></span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <Pagination :meta="meta" @change="load" />
-    </template>
+        <!-- Jour choisi : courses prévues plus tard hors de la file, à ajouter pour un ramassage en avance -->
+        <p v-if="laterCount || (filters.include_later && LATER_QUEUES[filters.queue])" class="rounded-lg border border-attention-bordure bg-attention-fond px-3 py-2 text-sm text-attention md:mx-6 md:mb-4">
+          <template v-if="!filters.include_later">
+            + {{ laterCount }} {{ LATER_QUEUES[filters.queue] }} pour une livraison après le {{ date(filters.day) }}
+            · <button type="button" class="font-semibold underline" @click="toggleLater">Afficher</button>
+          </template>
+          <template v-else>
+            Courses prévues plus tard affichées (étiquette « plus tard »)
+            · <button type="button" class="font-semibold underline" @click="toggleLater">Masquer</button>
+          </template>
+        </p>
+        <p v-else-if="filters.day && ['change_requests', 'code_to_verify'].includes(filters.queue)" class="text-sm text-texte-secondaire md:px-6 md:pb-4">
+          Cette file montre toutes les dates : chaque cas reste visible jusqu'à ce qu'il soit réglé.
+        </p>
+
+        <p v-if="filters.courier_id" class="text-sm md:px-6 md:pb-4">
+          Filtré sur un livreur · <button class="font-medium text-lien hover:underline" @click="filters.courier_id = ''; load(1)">retirer le filtre</button>
+        </p>
+
+        <!-- Actions groupées : validation, assignation -->
+        <!-- Téléphone : barre fixée au-dessus des onglets, toujours à portée de pouce -->
+        <div v-if="isStaff && selected.length" class="card fixed inset-x-2 bottom-16 z-30 flex flex-wrap items-center gap-2 border-info-bordure bg-info-fond p-3 shadow-lg md:static md:rounded-none md:border-x-0 md:border-b-0 md:px-6 md:shadow-none">
+          <span class="text-sm font-semibold">{{ selected.length }} sélectionnée{{ selected.length > 1 ? 's' : '' }}</span>
+          <template v-if="auth.can('orders.dispatch') && pendingSelected.length">
+            <button class="btn-success" :disabled="confirming" @click="bulkConfirm">
+              {{ confirming ? 'Validation…' : `Valider (${pendingSelected.length})` }}
+            </button>
+            <span class="mx-1 h-6 w-px bg-info-bordure" aria-hidden="true" />
+          </template>
+          <select v-model="bulk.type" class="input w-auto" aria-label="Mission à assigner">
+            <option v-if="filters.queue === 'unassigned'" value="auto">Selon la course (ramassage ou livraison)</option>
+            <option value="pickup">Ramassage</option>
+            <option value="delivery">Livraison</option>
+            <option value="return">Retour</option>
+          </select>
+          <SearchSelect
+            v-model="bulk.courier_id" input-class="input w-auto min-w-[14rem]" placeholder="Livreur…" :allow-empty="false" :empty-value="null" aria-label="Livreur"
+            :options="couriers.map((c) => ({ value: c.id, label: c.name, hint: `${c.active_assignments_count} en cours${c.is_available ? '' : ' · indisponible'}${(c.vehicle_warnings || []).some((w) => w.level === 'alert') ? ' · alerte : ' + c.vehicle_warnings.filter((w) => w.level === 'alert').map((w) => w.text).join(', ') : ''}`, search: c.phone }))"
+          />
+          <button class="btn-primary" :disabled="!bulk.courier_id || assigning" @click="bulkAssign">Assigner</button>
+          <button v-if="auth.can('orders.dispatch') && withCourierSelected.length" class="btn-secondary text-critique" :disabled="assigning" @click="bulkUnassign">
+            Retirer le livreur ({{ withCourierSelected.length }})
+          </button>
+          <button class="btn-secondary" title="Imprimer les étiquettes des courses sélectionnées" @click="printLabels(selected)"><Icone nom="imprimer" /> Étiquettes</button>
+          <button class="btn-secondary" @click="selected = []">Annuler</button>
+        </div>
+
+        <!-- Téléphone : une carte par course, l'essentiel en trois lignes -->
+        <div class="space-y-2.5 md:hidden">
+          <p v-if="loading" class="card p-6 text-center text-texte-secondaire">Chargement…</p>
+          <p v-else-if="!orders.length" class="card p-6 text-center text-texte-secondaire">Aucune course.</p>
+          <article
+            v-for="o in orders"
+            v-else
+            :key="o.id"
+            :class="['card cursor-pointer space-y-2 px-4 py-3.5', highlighted === o.id ? 'bg-yellow-50' : o.awaiting_courier?.late || returnPending(o) ? 'border-critique-bordure' : '']"
+            @click="open(o)"
+          >
+            <div class="flex items-start gap-3">
+              <label v-if="isStaff" class="tap -m-2 grid h-10 w-10 shrink-0 place-items-center" @click.stop>
+                <input v-model="selected" type="checkbox" class="h-[18px] w-[18px]" :value="o.id" :aria-label="`Sélectionner ${o.tracking_code}`">
+              </label>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-baseline justify-between gap-2 text-base font-semibold">
+                  <span class="truncate">{{ o.recipient.name || o.recipient.phone || '—' }}</span>
+                  <span class="whitespace-nowrap tabular-nums">{{ money(o.amounts.cod_amount) }}</span>
+                </div>
+                <p class="text-sm text-texte-secondaire">
+                  <template v-if="!isStaff">{{ o.tracking_code }} · </template>{{ o.pickup.zone_name }} → {{ o.delivery.zone_name }}<template v-if="isStaff && o.merchant"> · {{ o.merchant.business_name }}</template>
+                </p>
+              </div>
+            </div>
+            <div class="flex items-end justify-between gap-2">
+              <OrderStatusCell :order="o" :late="isLate(o)" :late-day="deliveryDay(o)" @decide="deciding = $event" />
+              <button
+                v-if="canEdit(o) && !(o.pending_change && isDispatch)" type="button"
+                class="tap grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-bordure-champ bg-white"
+                :title="o.edit_scope === 'all' ? 'Modifier la course' : 'Modifier la livraison (colis déjà récupéré)'" :aria-label="`Modifier ${o.tracking_code}`"
+                @click.stop="editing = o"
+              ><Icone nom="modifier" taille="petite" /></button>
+            </div>
+            <CourierCell v-if="o.pickup_courier || o.delivery_courier || o.held_by || (isDispatch && o.awaiting_courier)" :order="o" :couriers="couriers" :can-dispatch="isDispatch" class="text-slate-700" @updated="replaceOrder" />
+            <p v-if="showDate" class="text-sm text-texte-secondaire">Livraison {{ date(o.delivery.scheduled_date || o.created_at) }} · créée {{ dateTime(o.created_at) }}</p>
+            <div v-if="o.pending_change && isDispatch" class="flex flex-wrap items-center gap-2" @click.stop>
+              <span class="min-w-0 flex-1 text-sm text-attention">Modification demandée : {{ changeSummary(o) }}</span>
+              <button class="btn-primary" @click="decideChange(o, 'approve')">Valider</button>
+              <button class="btn-secondary" @click="decideChange(o, 'refuse')">Refuser</button>
+            </div>
+          </article>
+        </div>
+
+        <!-- Ordinateur : le tableau, l'e-commerçant sous le code, la date seulement hors d'un jour choisi -->
+        <div class="relative hidden overflow-x-auto border-t border-bordure md:block">
+          <table class="w-full text-sm">
+            <thead class="bg-fond-discret text-left text-xs font-medium text-texte-secondaire">
+              <tr>
+                <th v-if="isStaff" class="w-10 py-2.5 pl-6 pr-0"><input type="checkbox" class="h-[18px] w-[18px]" :checked="allSelected" aria-label="Tout sélectionner" @change="toggleAll"></th>
+                <th :class="['px-3 py-2.5 font-medium', isStaff ? '' : 'pl-6']">Course</th>
+                <th class="px-3 py-2.5 font-medium">Destinataire</th>
+                <th class="px-3 py-2.5 font-medium">Trajet</th>
+                <th class="px-3 py-2.5 font-medium">État</th>
+                <th class="px-3 py-2.5 font-medium">Livreur</th>
+                <th class="px-3 py-2.5 text-right font-medium">À encaisser</th>
+                <th v-if="showDate && !isStaff" class="px-3 py-2.5 font-medium">Livraison · création</th>
+                <th class="w-12 py-2.5 pl-0 pr-6"><span class="sr-only">Modifier</span></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-bordure">
+              <tr v-if="loading"><td colspan="9" class="p-8 text-center text-texte-secondaire">Chargement…</td></tr>
+              <tr v-else-if="!orders.length"><td colspan="9" class="p-8 text-center text-texte-secondaire">Aucune course.</td></tr>
+              <tr
+                v-for="o in orders"
+                v-else
+                :key="o.id"
+                :class="['group cursor-pointer hover:bg-fond-discret', highlighted === o.id ? 'bg-yellow-50' : o.awaiting_courier?.late ? 'bg-critique-fond/60' : returnPending(o) ? 'bg-critique-fond/60 shadow-[inset_4px_0_0_#dc2626]' : '']"
+                @click="open(o)"
+              >
+                <td v-if="isStaff" class="py-3 pl-6 pr-0" @click.stop><input v-model="selected" type="checkbox" class="h-[18px] w-[18px]" :value="o.id" :aria-label="`Sélectionner ${o.tracking_code}`"></td>
+                <td :class="['px-3 py-3', isStaff ? '' : 'pl-6']" :title="`Créée le ${dateTime(o.created_at)}`">
+                  <div class="whitespace-nowrap font-medium tabular-nums">{{ o.tracking_code }}<span v-if="o.legacy_id" class="ml-1 rounded-full bg-info-fond px-1.5 py-0.5 text-xs font-semibold text-info" :title="`Reprise de l'ancienne application, n° ${o.legacy_id}`">anc. {{ o.legacy_id }}</span></div>
+                  <div v-if="isStaff" class="text-texte-secondaire">{{ o.merchant?.business_name }}</div>
+                  <div v-if="isStaff && showDate" :class="['whitespace-nowrap text-texte-secondaire', canEdit(o) && 'editable-cell']" :title="canEdit(o) ? 'Modifier le jour de livraison' : `Créée le ${dateTime(o.created_at)}`" @click="canEdit(o) && editField(o, 'date', $event)">Livraison {{ date(o.delivery.scheduled_date || o.created_at) }}</div>
+                </td>
+                <td :class="['px-3 py-3', canEdit(o) && 'editable-cell']" :title="canEdit(o) ? 'Modifier le client' : null" @click="editField(o, 'recipient', $event)">
+                  <div>{{ o.recipient.name || '—' }}</div>
+                  <div class="whitespace-nowrap text-texte-secondaire">{{ o.recipient.phone }}</div>
+                </td>
+                <td :class="['px-3 py-3', canEdit(o) && 'editable-cell']" :title="canEdit(o) ? 'Modifier la commune de livraison' : null" @click="editField(o, 'zone', $event)">{{ o.pickup.zone_name }} → {{ o.delivery.zone_name }}</td>
+                <td class="px-3 py-3">
+                  <OrderStatusCell :order="o" :late="isLate(o)" :late-day="deliveryDay(o)" @decide="deciding = $event" />
+                </td>
+                <td class="px-3 py-3" @click.stop>
+                  <CourierCell :order="o" :couriers="couriers" :can-dispatch="isDispatch" @updated="replaceOrder" />
+                </td>
+                <td :class="['whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums', canEdit(o) && o.edit_scope === 'all' && 'editable-cell']" :title="canEdit(o) && o.edit_scope === 'all' ? 'Modifier le montant' : null" @click="o.edit_scope === 'all' ? editField(o, 'amount', $event) : null">{{ money(o.amounts.cod_amount) }}</td>
+                <td v-if="showDate && !isStaff" :class="['whitespace-nowrap px-3 py-3', canEdit(o) && 'editable-cell']" :title="canEdit(o) ? 'Modifier le jour de livraison' : null" @click="editField(o, 'date', $event)">
+                  <!-- Jour de livraison : la date prévue, sinon le jour de création -->
+                  <div class="font-medium">{{ date(o.delivery.scheduled_date || o.created_at) }}</div>
+                  <div class="text-xs text-texte-secondaire">créée {{ dateTime(o.created_at) }}</div>
+                </td>
+                <td class="whitespace-nowrap py-3 pl-0 pr-6 text-right" @click.stop>
+                  <!-- Modification de l'e-commerçant à valider -->
+                  <template v-if="o.pending_change && isDispatch">
+                    <button class="btn-primary !min-h-8 !px-2 !py-1 text-xs" :title="changeSummary(o)" @click="decideChange(o, 'approve')">Valider</button>
+                    <button class="btn-secondary ml-1 !min-h-8 !px-2 !py-1 text-xs" @click="decideChange(o, 'refuse')">Refuser</button>
+                  </template>
+                  <!-- Crayon : discret, visible au survol de la ligne, au clavier et sur écran tactile -->
+                  <button
+                    v-else-if="canEdit(o)" type="button"
+                    class="inline-grid h-8 w-8 place-items-center rounded-lg border border-bordure-champ bg-white opacity-0 hover:bg-slate-900 hover:text-white focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+                    :title="o.edit_scope === 'all' ? 'Modifier la course' : 'Modifier la livraison (colis déjà récupéré)'" :aria-label="`Modifier ${o.tracking_code}`"
+                    @click="editing = o"
+                  ><Icone nom="modifier" taille="petite" /></button>
+                  <span v-else-if="o.status === 'out_for_delivery'" class="text-texte-secondaire" title="Le livreur est en route vers le client : plus modifiable"><Icone nom="verrou" taille="petite" class="inline" /><span class="sr-only">En route vers le client, plus modifiable</span></span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="md:border-t md:border-bordure md:px-6 md:py-3">
+          <Pagination :meta="meta" @change="load" />
+        </div>
+      </template>
+    </section>
 
     <OrderEditModal :open="!!editing" :order="editing" :focus="editFocus" @close="editing = null; editFocus = null" @saved="replaceOrder" />
     <OrderDecision :open="!!deciding" :order="deciding" :couriers="couriers" @close="deciding = null" @decided="decided" />
@@ -432,21 +463,50 @@ const STAGES = [
     { value: 'failed', label: 'Échecs', hint: 'à relivrer', action: true },
   ] },
 ]
-// Cases d'une étape : côte à côte (classes écrites en entier pour Tailwind)
-const CELL_GRID = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-2 sm:grid-cols-4', 5: 'grid-cols-3 sm:grid-cols-5' }
-const STAGE_COLORS = {
-  validation: { title: 'text-violet-700', cell: 'bg-violet-50 text-violet-900' },
-  pickup: { title: 'text-amber-700', cell: 'bg-amber-50 text-amber-900' },
-  delivery: { title: 'text-blue-700', cell: 'bg-blue-50 text-blue-900' },
+// Mots de ce qui demande une action dans une étape (texte rouge à côté du total)
+const ACTION_WORDS = {
+  to_confirm: () => 'à valider',
+  pickup_unassigned: () => 'à assigner',
+  delivery_unassigned: () => 'à assigner',
+  failed: (n) => (n > 1 ? 'échecs' : 'échec'),
 }
 const stages = computed(() => STAGES.map((st) => ({ ...st, items: st.items.filter((q) => mainQueues.value.some((m) => m.value === q.value)) })))
-// Largeur de chaque étape selon son nombre de cases (grand écran : une seule ligne)
-const stageCols = computed(() => stages.value.map((st) => `minmax(0,${st.items.length + 0.4}fr)`).join(' '))
-function stageCellClass(st, q) {
-  if (q.action && isDispatch.value && tabCount(q.value) > 0) return 'bg-red-50 text-red-900 ring-1 ring-red-200'
-  if (q.done) return 'bg-emerald-50 text-emerald-900'
-  return STAGE_COLORS[st.key].cell
+// Rangée d'étapes : « Toutes », puis chaque étape avec son total et ce qui demande une action
+const stageTabs = computed(() => [
+  { key: '', label: 'Toutes les courses', shortLabel: 'Toutes', items: [], count: filters.day ? tabCount('') : (filters.queue === '' ? meta.value?.total ?? null : null), action: '', active: filters.queue === '' },
+  ...stages.value.filter((st) => st.items.length).map((st, i) => {
+    const items = st.items.map((q) => ({ ...q, count: tabCount(q.value), late: tabLate(q.value) }))
+    return {
+      key: st.key,
+      label: `${i + 1}. ${st.label}`,
+      shortLabel: st.label,
+      items,
+      count: items.reduce((sum, q) => sum + q.count, 0),
+      action: items.filter((q) => q.action && q.count > 0).map((q) => `${q.count} ${ACTION_WORDS[q.value](q.count)}`).join(' · '),
+      active: items.some((q) => q.value === filters.queue),
+    }
+  }),
+])
+// Étape choisie : on ouvre d'abord ce qui demande une action, sinon son premier état non vide ; un second clic revient à « Toutes »
+function selectStage(st) {
+  if (!st.key || st.active) return setQueue('')
+  setQueue((st.items.find((q) => q.action && q.count > 0) || st.items.find((q) => q.count > 0) || st.items[0]).value)
 }
+// États de l'étape choisie (pastilles sous la rangée) ; une étape à un seul état n'en a pas besoin
+const subQueues = computed(() => {
+  const st = stageTabs.value.find((s) => s.key && s.active)
+  return st && st.items.length > 1 ? st.items : []
+})
+function subClass(q) {
+  if (q.action && isDispatch.value && q.count > 0) return 'border-critique-bordure bg-critique-fond text-critique'
+  if (q.done) return 'border-succes-bordure bg-succes-fond text-succes'
+  return 'border-bordure-champ bg-white text-texte'
+}
+// File hors des étapes (lien du poste de pilotage, alerte « sans livreur »…) : nommée sous la rangée
+const offTabQueue = computed(() => {
+  if (!filters.queue || MAIN_QUEUES.includes(filters.queue) || EXCEPTIONS.some((e) => e.value === filters.queue)) return null
+  return queues.find((q) => q.value === filters.queue) || { label: 'File choisie' }
+})
 
 // Onglets : les courses du jour choisi ; les jours passés sont dans « Courses en retard » (page à part)
 const MAIN_QUEUES = ['to_confirm', 'pickup_unassigned', 'to_pickup', 'to_prepare', 'delivery_unassigned', 'delivery_assigned', 'on_the_way', 'delivered', 'failed', '']
@@ -456,8 +516,8 @@ const mainQueues = computed(() => queues.filter((q) => MAIN_QUEUES.includes(q.va
 const view = ref(route.query.vue === 'client' || route.query.queue === 'by_client' ? 'client' : 'liste')
 // Cas à régler, toutes dates : en cartes de couleur au-dessus des onglets, seulement quand il y en a
 const EXCEPTIONS = [
-  { value: 'change_requests', icon: 'modifier', label: 'modification à valider', plural: 'modifications à valider', hint: 'prix changé par l\'e-commerçant', class: 'border-amber-200 bg-amber-50 text-amber-900' },
-  { value: 'code_to_verify', icon: 'code-a-verifier', label: 'code à vérifier', plural: 'codes à vérifier', hint: 'livrées hors connexion avec un code faux', class: 'border-red-200 bg-red-50 text-red-900' },
+  { value: 'change_requests', icon: 'modifier', label: 'modification à valider', plural: 'modifications à valider', hint: 'Prix changé par l\'e-commerçant', class: 'border-attention-bordure bg-attention-fond text-attention' },
+  { value: 'code_to_verify', icon: 'code-a-verifier', label: 'code à vérifier', plural: 'codes à vérifier', hint: 'Livrées hors connexion avec un code faux', class: 'border-critique-bordure bg-critique-fond text-critique' },
 ]
 const exceptionCount = (queue) => {
   if (!isDispatch.value) return 0
@@ -506,6 +566,12 @@ const AWAITING = [
 const assigning = ref(false)
 // Téléphone : panneau des filtres et nombre de filtres actifs
 const filtersOpen = ref(false)
+// Ordinateur : filtres dépliés sous la recherche (ouverts d'emblée si un lien en a posé un)
+const filtersShown = ref(!!(route.query.status || route.query.merchant_id))
+function toggleFilters() {
+  if (window.matchMedia('(min-width: 768px)').matches) filtersShown.value = !filtersShown.value
+  else filtersOpen.value = true
+}
 const activeFilters = computed(() => [filters.status, filters.merchant_id, filters.from || filters.to].filter(Boolean).length)
 function clearFilters() {
   filters.status = ''
@@ -553,6 +619,10 @@ const returnPending = (o) => o.return_requested && !['returned', 'return_assigne
 const isWorkQueue = computed(() => WORK_QUEUES.includes(filters.queue))
 // En retard : le jour de livraison est passé et la course est toujours en cours
 const isLate = (o) => !!filters.day && !FINAL.includes(o.status) && deliveryDay(o) < (filters.day < todayIso ? filters.day : todayIso)
+// Autre jour que aujourd'hui ou demain : affiché dans le champ de date
+const otherDay = computed(() => (filters.day && filters.day !== todayIso && filters.day !== tomorrowIso ? filters.day : ''))
+// Colonne de date : inutile quand un seul jour est affiché (retard et report restent signalés dans l'état)
+const showDate = computed(() => !isStaff.value || !filters.day)
 const DAY_CHOICES = computed(() => [
   { value: todayIso, label: 'Aujourd\'hui', count: dispatchCounts.dayCounts?.days?.today },
   { value: tomorrowIso, label: 'Demain', count: dispatchCounts.dayCounts?.days?.tomorrow },
@@ -623,6 +693,7 @@ function setQueue(value) {
 // Point du jour → les courses livrées du jour choisi
 function showDelivered() {
   filters.status = 'delivered'
+  filtersShown.value = true
   setQueue('')
 }
 

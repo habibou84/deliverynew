@@ -1,19 +1,20 @@
 <template>
-  <!-- Colis gardés trop longtemps par les livreurs -->
-  <section class="card overflow-hidden" aria-labelledby="held-title">
-    <div class="flex items-center gap-2 border-b p-4">
-      <h2 id="held-title" class="flex-1 font-bold">Colis gardés trop longtemps</h2>
-      <span v-if="store.counts.overdue" class="rounded-full bg-red-600 px-2.5 py-0.5 text-xs font-bold text-white">{{ store.counts.overdue }}</span>
+  <!-- Colis gardés trop longtemps par les livreurs : la rubrique n'apparaît que s'il y en a -->
+  <section v-if="loaded && couriers.length" aria-labelledby="held-title">
+    <div class="flex items-center gap-2 px-5 pt-4">
+      <h3 id="held-title" class="flex-1 font-semibold">Colis gardés trop longtemps<template v-if="alertHours">&nbsp;<span class="font-normal text-texte-secondaire">(plus de {{ alertHours }} h)</span></template></h3>
+      <span v-if="store.counts.overdue" class="rounded-full bg-critique-plein px-2 py-0.5 text-xs font-semibold text-white tabular-nums">{{ store.counts.overdue }}</span>
     </div>
-    <p v-if="!loaded" class="p-4 text-sm text-slate-600">Chargement…</p>
-    <p v-else-if="!couriers.length" class="flex items-center gap-2 p-4 text-sm text-emerald-700"><Icone nom="valider" taille="petite" /> Aucun colis gardé trop longtemps{{ alertHours ? ` (plus de ${alertHours} h)` : '' }}.</p>
-    <ul v-else class="divide-y">
-      <li v-for="c in couriers.slice(0, 5)" :key="c.courier_id" class="p-4 text-sm">
-        <p><b>{{ c.name }}</b> · {{ c.overdue }} colis<template v-if="c.oldest"> depuis {{ heldFor(c.oldest) }}</template></p>
-        <p class="text-xs text-slate-600">{{ c.count }} colis en main au total</p>
+    <ul class="divide-y divide-bordure">
+      <li v-for="c in couriers.slice(0, 5)" :key="c.courier_id" class="flex items-start gap-3 px-5 py-3.5">
+        <span class="mt-2 h-2 w-2 shrink-0 rounded-full bg-amber-600" aria-hidden="true" />
+        <div class="min-w-0 flex-1">
+          <p class="font-semibold">{{ c.name }} <span class="font-normal">· {{ c.overdue }} colis<template v-if="c.oldest"> depuis {{ heldFor(c.oldest) }}</template></span></p>
+          <p class="text-sm text-texte-secondaire">{{ c.count }} colis en main au total</p>
+        </div>
+        <RouterLink to="/admin/activite/colis" class="btn-secondary !min-h-9 shrink-0 !px-3">Voir</RouterLink>
       </li>
     </ul>
-    <RouterLink to="/admin/activite/colis" class="block border-t px-4 py-3 text-center text-sm font-semibold text-blue-700 hover:bg-slate-50">Tous les colis chez les livreurs ›</RouterLink>
   </section>
 </template>
 
@@ -22,7 +23,6 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import http from '../../bootstrap/axios'
 import { useHeldParcelStore } from '../../stores/heldParcels'
-import Icone from '../ui/Icone.vue'
 
 const store = useHeldParcelStore()
 const couriers = ref([])
