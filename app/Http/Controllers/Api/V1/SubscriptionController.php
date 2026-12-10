@@ -89,6 +89,14 @@ class SubscriptionController extends Controller
         return response()->json(['data' => $subscription->summary($company->fresh())]);
     }
 
+    /** Message de présentation de l'offre gratuite et du Pro : vu, il ne s'affiche plus à cette personne */
+    public function proIntroSeen(Request $request): JsonResponse
+    {
+        $request->user()->forceFill(['pro_intro_seen_at' => now()])->save();
+
+        return response()->json(['data' => ['seen' => true]]);
+    }
+
     /** Achat pas encore payé, annulé */
     public function cancelPurchase(Request $request, PlatformInvoice $invoice, Billing $billing): JsonResponse
     {

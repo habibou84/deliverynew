@@ -41,14 +41,14 @@
       <div class="flex flex-wrap items-center gap-4 px-5 py-4">
         <SwitchButton v-if="auth.hasFeature('whatsapp_bot')" :on="s.whatsapp_orders" label="Courses par WhatsApp" :disabled="busy.whatsapp_orders" @toggle="save('whatsapp_orders', !s.whatsapp_orders)" />
         <div class="min-w-64 flex-1">
-          <p class="font-semibold">Courses par WhatsApp</p>
+          <p class="flex flex-wrap items-center gap-2 font-semibold">Courses par WhatsApp <ProBadge feature="whatsapp_bot" /></p>
           <p class="text-sm text-slate-600">
             Les e-commerçants créent leurs courses en écrivant au numéro de l'entreprise : le robot demande ce qui manque, montre le prix et crée la course après confirmation.
             {{ s.ai_parser ? 'Il comprend aussi les messages libres (Claude).' : 'Il comprend les messages au format « Nom : … », numéros, montants et communes.' }}
           </p>
           <p v-if="!auth.hasFeature('whatsapp_bot')" class="mt-1 text-sm text-amber-800">
-            Pas inclus dans votre formule.
-            <RouterLink v-if="auth.user?.company?.plan" to="/admin/abonnement" class="font-semibold underline">Voir mon abonnement</RouterLink>
+            {{ auth.pro ? 'Fait partie du Pro.' : 'Pas inclus dans votre formule.' }}
+            <RouterLink v-if="auth.user?.company?.plan || auth.pro" to="/admin/abonnement" class="font-semibold underline">Voir mon abonnement</RouterLink>
           </p>
         </div>
         <RouterLink v-if="auth.hasFeature('whatsapp_bot')" to="/admin/whatsapp/simulateur" class="btn-secondary">Essayer le robot</RouterLink>
@@ -60,6 +60,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import http, { apiErrorMessage } from '../../bootstrap/axios'
+import ProBadge from '../../components/pro/ProBadge.vue'
 import SwitchButton from '../../components/ui/SwitchButton.vue'
 import WhatsAppTabs from '../../components/WhatsAppTabs.vue'
 import { useAuthStore } from '../../stores/auth'
