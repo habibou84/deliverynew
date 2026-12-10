@@ -12,7 +12,7 @@
     <div v-if="!state.included" class="rounded-lg bg-slate-50 p-4 text-sm text-slate-700">
       🔒 <strong>Domaine personnalisé</strong> : utilisez votre propre adresse, par exemple <code>livraison.votre-entreprise.ci</code>,
       pour votre espace, vos marchands, vos livreurs et les liens de suivi envoyés à vos clients.
-      Cette option n'est pas incluse dans votre formule actuelle.
+      {{ auth.pro ? 'Cette option fait partie du Pro.' : 'Cette option n\'est pas incluse dans votre formule actuelle.' }}
       <RouterLink to="/admin/abonnement" class="ml-1 text-blue-600">Voir mon abonnement</RouterLink>
     </div>
 
@@ -82,10 +82,12 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import http, { apiErrorMessage } from '../bootstrap/axios'
+import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toasts'
 import { dateTime } from '../utils/format'
 import { confirmDialog } from '../composables/useDialog'
 
+const auth = useAuthStore()
 const toasts = useToastStore()
 const state = ref(null)
 const domain = ref('')

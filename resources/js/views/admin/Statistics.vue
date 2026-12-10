@@ -52,7 +52,7 @@
         :data-tab="t.key"
         :class="['-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium', tab === t.key ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-600 hover:text-slate-800']"
         @click="selectTab(t.key)"
-      >{{ t.label }}<span v-if="t.locked" class="ml-1" aria-label="non inclus dans votre formule">🔒</span></button>
+      >{{ t.label }}<span v-if="t.locked" class="ml-1" :aria-label="auth.pro ? 'fait partie du Pro, à l\'arrêt' : 'non inclus dans votre formule'">🔒</span></button>
     </nav>
 
     <!-- Onglet hors formule : on montre ce qu'il apporte -->
@@ -69,10 +69,10 @@
         <h2 class="text-lg font-semibold">Statistiques avancées</h2>
         <p class="mx-auto max-w-md text-slate-600">
           Statistiques par commune (réussite, délais, frais moyen), finances de l'entreprise (revenus, dépenses, marge, argent en circulation)
-          et export des tableaux vers Excel. Ce module n'est pas inclus dans votre formule actuelle.
+          et export des tableaux vers Excel. {{ auth.pro ? 'Ce module fait partie du Pro.' : 'Ce module n\'est pas inclus dans votre formule actuelle.' }}
         </p>
       </template>
-      <RouterLink v-if="auth.can('settings.manage')" to="/admin/abonnement" class="btn-primary inline-block">Voir mon abonnement</RouterLink>
+      <RouterLink v-if="auth.can('settings.manage')" to="/admin/abonnement" class="btn-primary inline-block">{{ auth.pro ? (auth.pro.enabled ? 'Recharger mon solde Pro' : 'Allumer le Pro') : 'Voir mon abonnement' }}</RouterLink>
     </section>
 
     <p v-if="error" class="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{{ error }}</p>
