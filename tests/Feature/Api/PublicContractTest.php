@@ -287,6 +287,28 @@ class PublicContractTest extends TestCase
         $this->json('POST', '/api/public/v1/products', ['name' => 'Sac'], ['Authorization' => 'Bearer '.$readOnly])->assertForbidden();
     }
 
+    public function test_reports_follow_the_contract(): void
+    {
+        // Rien encore : les taux sont nuls, le contrat tient
+        $empty = $this->api('GET', 'reports/deliveries')->assertOk()->assertJsonPath('data.delivered', 0)->assertJsonPath('data.first_attempt_rate', null)->assertJsonPath('data.zones', []);
+        $this->assertContract('report-deliveries', $empty->json());
+
+        // Une course livrée au premier passage, une autre en échec
+        $order = $this->pickedUp();
+        $this->move($order, $this->courierB->user, 'out_for_delivery');
+        $this->move($order, $this->courierB->user, 'delivered', ['collected_amount' => $order->cod_amount]);
+        $this->failed();
+
+        $summary = $this->api('GET', 'reports/summary')->assertOk()->assertJsonPath('data.counts.total', 2)->assertJsonPath('data.counts.delivered', 1)->assertJsonPath('data.counts.failed', 1);
+        $this->assertContract('report-summary', $summary->json());
+        $quality = $this->api('GET', 'reports/deliveries')->assertOk()->assertJsonPath('data.delivered', 1)->assertJsonPath('data.failed_attempts', 1)
+            ->assertJsonPath('data.failure_reasons.0.count', 1)->assertJsonPath('data.zones.0.delivered', 1)->assertJsonPath('data.zones.0.failed', 1);
+        $this->assertEquals(100, $quality->json('data.first_attempt_rate'));
+        $this->assertContract('report-deliveries', $quality->json());
+
+        $this->api('GET', 'reports/deliveries?from=2020-01-01&to=2022-01-01')->assertJsonValidationErrors('from');
+    }
+
     public function test_webhooks_sent_follow_the_contract(): void
     {
         $hooks = $this->captureWebhooks(Contract::ORDER_EVENTS);

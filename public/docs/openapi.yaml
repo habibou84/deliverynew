@@ -413,6 +413,19 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/Order' }
         '422': { description: 'Date hors limites, ou colis déjà ramassé' }
+  /reports/deliveries:
+    get:
+      tags: [Courses]
+      summary: Qualité des livraisons de la période
+      description: >-
+        Portée `orders:read`. Réussite au premier passage, livraison le jour même, délais médians (minutes), motifs
+        d'échec, issues et communes de livraison. Un taux est `null` quand rien n'a été livré. Contrat `report-deliveries`.
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date }, description: 'Par défaut le 1er du mois' }
+        - { name: to, in: query, schema: { type: string, format: date }, description: 'Par défaut aujourd''hui ; un an au plus' }
+      responses:
+        '200': { description: Qualité des livraisons }
+        '422': { description: Période de plus d'un an }
   /reports/summary:
     get:
       tags: [Courses]
