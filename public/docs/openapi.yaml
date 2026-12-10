@@ -413,6 +413,77 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/Order' }
         '422': { description: 'Date hors limites, ou colis déjà ramassé' }
+  /pickup-location:
+    get:
+      tags: [Compte]
+      summary: Votre lieu de ramassage par défaut
+      description: Portée `orders:read`. Contrat `pickup-location`.
+      responses:
+        '200': { description: Lieu de ramassage }
+    put:
+      tags: [Compte]
+      summary: Changer l'adresse, le repère ou la position de ramassage
+      description: >-
+        Portée `orders:write`. La zone de ramassage (dont dépendent les prix) ne change que vers `detected_zone`, la zone
+        trouvée à la position envoyée : renvoyez son identifiant dans `zone_id` pour confirmer. Contrat `pickup-location`.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                address: { type: string, maxLength: 255 }
+                landmark: { type: string, maxLength: 255 }
+                lat: { type: number }
+                lng: { type: number }
+                accuracy: { type: integer, description: 'Précision de la position, en mètres' }
+                zone_id: { type: integer, description: 'Identifiant de detected_zone, pour changer de zone de ramassage' }
+      responses:
+        '200': { description: Lieu de ramassage }
+        '422': { description: 'Zone qui ne correspond pas à la position' }
+  /labels:
+    post:
+      tags: [Courses]
+      summary: Étiquettes de plusieurs courses, sur une seule page à imprimer
+      description: >-
+        Portée `orders:read`. Renvoie `url` (lien signé, 7 jours au moins), `count` et `missing` (codes inconnus ou sans
+        étiquette : course annulée, refusée ou réaffectée). Contrat `label-batch`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tracking_codes]
+              properties:
+                tracking_codes: { type: array, maxItems: 100, items: { type: string } }
+      responses:
+        '200': { description: Lien des étiquettes }
+  /report-schedule:
+    get:
+      tags: [Compte]
+      summary: Rythme du point que l'entreprise vous envoie
+      description: Portée `orders:read`. Contrat `report-schedule`.
+      responses:
+        '200': { description: Rythme du point }
+    put:
+      tags: [Compte]
+      summary: Régler le point quotidien et le point hebdomadaire
+      description: Portée `orders:write`. Contrat `report-schedule`.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone: { type: string, description: 'Numéro WhatsApp qui reçoit le point' }
+                reports:
+                  type: object
+                  properties:
+                    daily: { $ref: '#/components/schemas/ReportRhythm' }
+                    weekly: { $ref: '#/components/schemas/ReportRhythm' }
+      responses:
+        '200': { description: Rythme du point }
   /reports/deliveries:
     get:
       tags: [Courses]
@@ -821,6 +892,19 @@ paths:
         '200': { description: "Course et nom de l'entreprise (champs de l'étiquette seulement)" }
         '403': { description: Lien expiré ou invalide }
         '404': { description: "Course annulée, refusée ou réaffectée : plus d'étiquette" }
+  /labels-batch/{orders}:
+    get:
+      tags: [Courses]
+      summary: Étiquettes de plusieurs courses
+      description: "Données lues par la page `url` renvoyée par `POST /labels` (`/etiquettes-partagees/{courses}/{expiration}/{jeton}`, lien signé) ; ne demande pas de clé. Ouvrez directement `url` pour imprimer."
+      security: []
+      parameters:
+        - { name: orders, in: path, required: true, description: 'Identifiants des courses, séparés par un point', schema: { type: string } }
+        - { name: expires, in: query, required: true, schema: { type: integer } }
+        - { name: signature, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { description: "Courses et nom de l'entreprise (champs de l'étiquette seulement)" }
+        '403': { description: Lien expiré ou invalide }
 components:
   securitySchemes:
     bearer:
@@ -844,6 +928,13 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
   schemas:
+    ReportRhythm:
+      type: object
+      required: [active, send_time]
+      properties:
+        active: { type: boolean }
+        send_time: { type: string, example: '19:00' }
+        weekday: { type: integer, minimum: 1, maximum: 7, description: '1 = lundi (point hebdomadaire)' }
     MerchantApp:
       type: object
       required: [store_name, store_url, referred, plan, commission]

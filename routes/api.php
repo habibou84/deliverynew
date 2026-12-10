@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\PublicV1\PublicAccountController;
 use App\Http\Controllers\Api\PublicV1\PublicApiController;
 use App\Http\Controllers\Api\PublicV1\PublicMoneyController;
 use App\Http\Controllers\Api\PublicV1\PublicReturnHandoverController;
+use App\Http\Controllers\Api\PublicV1\PublicSettingsController;
 use App\Http\Controllers\Api\PublicV1\PublicStockController;
 use App\Http\Controllers\Api\PublicV1\SharedLabelController;
 use App\Http\Controllers\Api\V1\AccountDeletionController;
@@ -185,6 +186,14 @@ Route::prefix('public/v1')->name('public.')->middleware(['api.key', 'throttle:pu
     // Contrat 1.21 : qualité des livraisons (premier passage, délais, motifs d'échec, communes)
     Route::get('reports/deliveries', 'reportDeliveries')->middleware($read)->name('reports.deliveries');
     Route::get('products', 'products')->middleware('api.scope:'.ApiScope::StockRead->value)->name('products');
+    // Contrat 1.22 : réglages du marchand chez l'entreprise (lieu de ramassage, étiquettes groupées, rythme du point)
+    Route::controller(PublicSettingsController::class)->group(function () use ($read, $write) {
+        Route::get('pickup-location', 'pickupLocation')->middleware($read)->name('pickup-location');
+        Route::put('pickup-location', 'updatePickupLocation')->middleware($write)->name('pickup-location.update');
+        Route::post('labels', 'labels')->middleware($read)->name('labels');
+        Route::get('report-schedule', 'reportSchedule')->middleware($read)->name('report-schedule');
+        Route::put('report-schedule', 'updateReportSchedule')->middleware($write)->name('report-schedule.update');
+    });
     // Contrat 1.20 : produits déclarés par le marchand (à déposer à l'entrepôt) et mouvements de son stock
     Route::controller(PublicStockController::class)->group(function () {
         Route::post('products', 'store')->middleware('api.scope:'.ApiScope::StockWrite->value)->name('products.store');
@@ -268,6 +277,9 @@ Route::get('public/v1/attachments/{attachment}', [PublicApiController::class, 'a
 // Étiquette d'une course (contrat 1.5, label_url) : lien signé sur le chemin seul, lu par /etiquette-partagee/{id}
 Route::get('public/v1/labels/{order}', [SharedLabelController::class, 'show'])
     ->middleware(['signed:relative', 'throttle:60,1'])->whereNumber('order')->name('public.labels.show');
+// Étiquettes de plusieurs courses (contrat 1.22, POST /labels) : même lien signé, lu par /etiquettes-partagees/{ids}
+Route::get('public/v1/labels-batch/{orders}', [SharedLabelController::class, 'batch'])
+    ->middleware(['signed:relative', 'throttle:60,1'])->where('orders', '[0-9]+(\.[0-9]+){0,99}')->name('public.labels.batch');
 
 Route::prefix('v1')->name('v1.')->group(function () {
     Route::post('auth/login', [AuthController::class, 'login'])
