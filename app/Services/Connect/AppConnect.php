@@ -14,6 +14,7 @@ use App\Models\ConnectRequest;
 use App\Models\Merchant;
 use App\Models\User;
 use App\Notifications\ConnectRequestReceived;
+use App\Services\Platform\MarchandLink;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -37,11 +38,22 @@ class AppConnect
             throw new BusinessRuleException('Application inconnue.', 'client_id');
         }
 
-        if (! $this->redirectAllowed((string) $redirectUri, $client['redirect_hosts'] ?? [], $client['redirect_paths'] ?? null)) {
+        if (! $this->redirectAllowed((string) $redirectUri, $this->redirectHosts((string) $clientId, $client), $client['redirect_paths'] ?? null)) {
             throw new BusinessRuleException('Adresse de retour non autorisée pour cette application.', 'redirect_uri');
         }
 
         return ['id' => (string) $clientId, 'name' => $client['name'], 'redirect_uri' => (string) $redirectUri, 'scopes' => $client['scopes']];
+    }
+
+    /**
+     * Hôtes de retour de l'application : ceux de Jibiat Marchand se règlent dans la console (sinon fichier .env).
+     *
+     * @param  array<string, mixed>  $client
+     * @return list<string>
+     */
+    private function redirectHosts(string $clientId, array $client): array
+    {
+        return $clientId === DirectConnect::CLIENT ? app(MarchandLink::class)->redirectHosts() : array_values($client['redirect_hosts'] ?? []);
     }
 
     /**

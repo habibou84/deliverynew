@@ -24,7 +24,7 @@ de nouveaux clients. Contrat partagé avec Jibiat Marchand : `habibou84/socle`, 
    lui-même son adresse webhook. Le marchand ne copie jamais de clé.
 
 Applications autorisées et adresses de retour : `config/connect.php` (`CONNECT_JIBIAT_MARCHAND_HOSTS`, par défaut
-`jibiat-marchand.com,*.jibiat-marchand.com`). L'accès se coupe en supprimant la clé dans Profil › Intégrations.
+`jibiat-marchand.com,*.jibiat-marchand.com`), ou la console (voir « Liaison avec Jibiat Marchand »). L'accès se coupe en supprimant la clé dans Profil › Intégrations.
 
 ## Demandes d'ouverture de compte
 
@@ -38,3 +38,23 @@ Réglages › E-commerçants donne à l'entreprise son lien d'invitation :
 `https://jibiat-marchand.com/creer-ma-boutique?partenaire=<identifiant de l'entreprise>` (adresse de Jibiat Marchand
 réglable par `JIBIAT_MARCHAND_URL`). Si l'entreprise figure dans l'annuaire, Jibiat Marchand offre un mois d'essai en
 plus à l'e-commerçant invité et garde l'entreprise comme parrain. Le lien se copie ou s'envoie par WhatsApp.
+
+## Liaison avec Jibiat Marchand (console)
+
+Console › Réglages › **Liaison avec Jibiat Marchand** (Propriétaire seulement) règle, sans toucher au fichier `.env` :
+
+| Réglage | Variable du fichier `.env` | Sert à |
+|---|---|---|
+| Secret des cartes Membre Premium | `JIBIAT_PREMIUM_SECRET` | Signer les cartes Premium envoyées à Jibiat Marchand |
+| Secret de la connexion directe | `CONNECT_JIBIAT_MARCHAND_SECRET` | Signer les demandes de connexion, dans les deux sens |
+| Site de Jibiat Marchand | `JIBIAT_MARCHAND_URL` | Lien d'invitation des e-commerçants |
+| API de Jibiat Marchand | `JIBIAT_MARCHAND_API_URL` | Envoi des cartes Premium et des décisions de connexion |
+| Domaines de retour | `CONNECT_JIBIAT_MARCHAND_HOSTS` | Retour de la connexion en un clic |
+
+- La valeur de la console l'emporte ; sans valeur dans la console, celle du fichier `.env` sert.
+- Un secret est gardé chiffré avec `APP_KEY`, n'est jamais réaffiché et n'est pas écrit dans le Journal. Si `APP_KEY`
+  change, il faut le saisir de nouveau.
+- Chaque secret doit être le même dans la console de Jibiat Marchand (Réglages › Liaison avec Jibiat) : les deux
+  consoles affichent une **empreinte** (8 caractères), identique quand les secrets sont identiques.
+- « Créer un secret » tire 64 caractères au hasard dans le navigateur : le copier, l'enregistrer, puis le coller dans
+  l'autre console.

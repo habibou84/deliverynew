@@ -16,6 +16,7 @@ use App\Services\Messaging\Gateways\TwilioSmsGateway;
 use App\Services\Messaging\Gateways\WhatsAppGateway;
 use App\Services\Platform\Features;
 use App\Services\Platform\GmailConnection;
+use App\Services\Platform\MarchandLink;
 use App\Services\WhatsApp\ClaudeOrderParser;
 use App\Services\WhatsApp\HeuristicOrderParser;
 use App\Services\WhatsApp\OrderMessageParser;
@@ -43,6 +44,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(Tenancy::class);
         // Droits aux fonctionnalités : interrupteurs et exceptions gardés en mémoire le temps d'une requête ou d'une tâche
         $this->app->scoped(Features::class);
+        // Liaison avec Jibiat Marchand : réglages de la console lus une fois par requête
+        $this->app->scoped(MarchandLink::class);
         // E-commerçant créé avec une course : confirmation remplacée par la bienvenue, le temps de la requête
         $this->app->scoped(QuickMerchant::class);
 

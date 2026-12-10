@@ -227,6 +227,7 @@ const routes = [
       { path: 'sante', component: () => import('../views/console/Health.vue'), meta: { roles: CONSOLE_ROLES.support } },
       { path: 'equipe', component: () => import('../views/console/Team.vue'), meta: { roles: CONSOLE_ROLES.owner } },
       { path: 'reglages', component: () => import('../views/console/Settings.vue') },
+      { path: 'reglages/jibiat-marchand', component: () => import('../views/console/MarchandLink.vue'), meta: { roles: CONSOLE_ROLES.owner } },
       { path: 'compte', component: () => import('../views/console/Account.vue') },
       { path: 'factures/:id(\\d+)', component: () => import('../views/shared/PlatformInvoiceView.vue'), meta: { roles: CONSOLE_ROLES.accounting } },
     ],
