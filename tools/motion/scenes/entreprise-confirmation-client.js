@@ -16,8 +16,8 @@ window.SCENE = {
     },
     {
       type: 'phone', dur: 4.4, app: 'jibiat', src: 'assets/pro-mission.png',
-      title: 'Le livreur sait *comment il sera payé*', sub: 'Et prévoit la monnaie quand il faut.',
-      zoom: [1, 1.5], focus: [195, 460], ring: { at: 1.3, x: 34, y: 438, w: 322, h: 78 },
+      title: 'Le livreur *le sait déjà*', sub: 'Il prévoit la monnaie quand il faut.',
+      zoom: [1, 1.4], focus: [195, 400], ring: { at: 1.3, x: 34, y: 438, w: 322, h: 78 },
     },
     {
       type: 'phone', dur: 4, app: 'jibiat', src: 'assets/pro-course.png',

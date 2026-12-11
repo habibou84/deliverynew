@@ -11,14 +11,12 @@ window.SCENE = {
     {
       type: 'phone', dur: 4.6, app: 'jibiat', src: 'assets/pro-wave.png',
       title: 'Le client *scanne et paie*', sub: 'Sur le compte de l\'agence, pas sur le téléphone du livreur.',
-      zoom: [1, 1.4], focus: [195, 500], ring: { at: 1.4, x: 63, y: 380, w: 264, h: 260 },
-      pill: { at: 2.6, text: '10 500 F', x: 195, y: 350 },
+      zoom: [1, 1.35], focus: [195, 470], ring: { at: 1.4, x: 63, y: 380, w: 264, h: 260 },
     },
     {
       type: 'phone', dur: 4.4, app: 'jibiat', src: 'assets/pro-wave-recu.png',
       title: 'L\'écran passe au vert, *sans rien saisir*',
-      zoom: [1, 1.5], focus: [195, 690], ring: { at: 1.3, x: 28, y: 640, w: 342, h: 96 },
-      pill: { at: 2.4, text: 'Rien à verser à la caisse', x: 195, y: 600 },
+      zoom: [1, 1.4], focus: [195, 610], ring: { at: 1.3, x: 28, y: 640, w: 342, h: 96 },
     },
     {
       type: 'phone', dur: 4.2, app: 'jibiat', src: 'assets/pro-course.png',

@@ -12,7 +12,7 @@ window.SCENE = {
     {
       type: 'phone', dur: 4.4, app: 'jibiat', src: 'assets/pro-sans-appel.png',
       title: 'Aucun appel ? *Le livreur est prévenu*', sub: '« Appelez-le d\'abord : l\'agence voit vos appels. »',
-      zoom: [1, 1.45], focus: [195, 700], ring: { at: 1.4, x: 16, y: 714, w: 358, h: 96 },
+      zoom: [1, 1.35], focus: [195, 600], ring: { at: 1.4, x: 16, y: 714, w: 358, h: 96 },
     },
     {
       type: 'phone', dur: 4.4, app: 'jibiat', src: 'assets/pro-course.png',
@@ -22,7 +22,7 @@ window.SCENE = {
     {
       type: 'phone', dur: 4.8, app: 'jibiat', src: 'assets/pro-surveillance-2.png',
       title: 'Les signaux à traiter, *livreur par livreur*', sub: 'Injoignables sans appel, mobile money reçu sur son téléphone.',
-      zoom: [1, 1.4], focus: [195, 330], ring: { at: 1.4, x: 18, y: 205, w: 354, h: 190 },
+      zoom: [1, 1.4], focus: [195, 330], ring: { at: 1.4, x: 18, y: 204, w: 354, h: 138 },
     },
     { type: 'end', dur: 3.8, brands: ['jibiat'], tagline: 'Vous savez *ce qui se passe sur le terrain*', cta: 'Espace gratuit · jibiat.com' },
   ],
