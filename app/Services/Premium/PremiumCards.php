@@ -16,6 +16,7 @@ use App\Models\PlatformSetting;
 use App\Models\PremiumCard;
 use App\Models\User;
 use App\Services\Messaging\Messenger;
+use App\Services\Platform\MarchandLink;
 use App\Support\PhoneNumber;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Response;
@@ -155,7 +156,7 @@ class PremiumCards
     /** Le serveur connaît le secret partagé avec Jibiat Marchand */
     public static function configured(): bool
     {
-        return filled(config('services.jibiat_marchand.premium_secret'));
+        return app(MarchandLink::class)->premiumSecret() !== null;
     }
 
     public function active(): bool
@@ -553,11 +554,11 @@ class PremiumCards
     {
         $timestamp = time();
         $signed = $method === 'POST' ? $body : $target;
-        $request = Http::baseUrl((string) config('services.jibiat_marchand.api_url'))
+        $request = Http::baseUrl(app(MarchandLink::class)->apiUrl())
             ->acceptJson()->timeout(15)->connectTimeout(5)->withoutRedirecting()
             ->withHeaders([
                 Contract::PARTNER_TIMESTAMP_HEADER => (string) $timestamp,
-                Contract::PARTNER_SIGNATURE_HEADER => WebhookSignature::sign((string) config('services.jibiat_marchand.premium_secret'), $timestamp, $signed),
+                Contract::PARTNER_SIGNATURE_HEADER => WebhookSignature::sign((string) app(MarchandLink::class)->premiumSecret(), $timestamp, $signed),
             ]);
 
         try {

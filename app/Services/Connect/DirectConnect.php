@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Notifications\ConnectRequestReceived;
 use App\Notifications\MerchantSignedUp;
 use App\Services\Messaging\Messenger;
+use App\Services\Platform\MarchandLink;
 use App\Services\Zones\StandardZones;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -44,7 +45,7 @@ class DirectConnect
 
     public static function secret(): string
     {
-        return (string) config('connect.clients.'.self::CLIENT.'.secret');
+        return (string) app(MarchandLink::class)->connectSecret();
     }
 
     /**
