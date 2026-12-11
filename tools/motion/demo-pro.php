@@ -11,6 +11,7 @@
 use App\Enums\OrderStatus;
 use App\Models\Company;
 use App\Models\Courier;
+use App\Models\DoorPayment;
 use App\Models\Order;
 use App\Models\OrderCall;
 use App\Models\User;
@@ -52,6 +53,9 @@ $order->forceFill([
     // Le client a répondu au message du matin : il paiera par mobile money
     'payment_choice_asked_at' => now()->subHours(3), 'payment_choice' => PaymentChoices::MOBILE_MONEY, 'payment_choice_at' => now()->subHours(3)->addMinutes(8),
 ])->save();
+
+// Rien de payé encore à la porte (la capture rejoue le paiement)
+DoorPayment::withoutGlobalScopes()->where('order_id', $order->id)->delete();
 
 // Deux appels lus dans le journal du téléphone : un sans réponse, un décroché
 OrderCall::withoutGlobalScopes()->where('order_id', $order->id)->delete();
