@@ -15,6 +15,9 @@ Jibiat · Facebook et TikTok ».
 | `entreprise-clients-autonomes` | Entreprises de livraison : les clients saisissent eux-mêmes | 23 s |
 | `entreprise-nouveaux-clients` | Entreprises de livraison : des clients déjà sur Jibiat Marchand les trouvent | 24 s |
 | `entreprise-livreur` | Entreprises de livraison : l'application des livreurs | 19 s |
+| `entreprise-paiement-porte` | Entreprises de livraison (Pro) : Wave ou Orange Money à la porte, vérifié tout seul | 24 s |
+| `entreprise-controle-livreurs` | Entreprises de livraison (Pro) : preuve d'appel et surveillance des livreurs | 25 s |
+| `entreprise-confirmation-client` | Entreprises de livraison (Pro) : le message du matin au client et sa réponse | 24 s |
 | `entreprise-chiffres` | Entreprises de livraison : statistiques et rapport de la semaine | 15 s |
 | `entreprise-presentation` | Entreprises de livraison : présentation générale, voix off et sous-titres | 2 min 11 |
 | `bascule` | Entreprises de livraison : le ménage après la reprise de l'ancienne application, puis le jour de la bascule (voix off, formats w et v, voir docs/VIDEO-BASCULE.md) | 4 min 06 |
@@ -51,6 +54,9 @@ Trois formats par scène, dans `out/` (non versionné) :
   toutes les étapes, alertes, livreurs sur la carte), après `tools/videos/demo-data.php`.
 - `capture-jibiat.cjs` : écrans de Jibiat côté entreprise de livraison (`assets/j-*`, positions dans
   `assets/positions-jibiat.json`), et l'annuaire du site public servi en local.
+- `demo-pro.php` puis `capture-pro.cjs` : les fonctions Pro en marche (paiement à la porte, preuve d'appel, réponse
+  du client) et leurs écrans (`assets/pro-*`, positions dans `assets/positions-pro.json`) ; le message WhatsApp du
+  matin est dessiné dans `props/pro/whatsapp.html`, avec le texte envoyé par l'application.
 - `capture-ia.cjs` : écrans de l'assistant de Jibiat Marchand et écrans « vendre plus » (`assets/ia-*`,
   `assets/vendre-*`, positions dans `assets/positions-ia.json`). Le serveur local est lancé avec une clé factice
   (`ANTHROPIC_API_KEY=demo-local`) pour afficher l'assistant ; ses réponses sont jouées dans le navigateur, aucun
