@@ -135,26 +135,13 @@
         <div class="mx-auto mt-10 max-w-6xl">
             <div class="flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-4 sm:px-6 lg:grid lg:grid-cols-4 lg:overflow-visible">
                 @foreach ([
-                    ['Assignation automatique', 'Le planning dit qui ramasse et qui livre où : chaque course part seule au bon livreur, ou à son remplaçant.', null, null, null],
-                    ['Paiement à la porte vérifié', 'Le client paie par Wave ou Orange Money. Jibiat vérifie le paiement et le valide à la caisse.', 'wallet', 'Paiement Wave reçu', '12 500 F · validé à la caisse'],
-                    ['Contrôle des livreurs', 'Un client dit « injoignable » a-t-il vraiment été appelé ? Preuve d\'appel, écarts de caisse, signaux à traiter.', 'phone', 'Client injoignable ?', 'Aucun appel trouvé · à vérifier'],
-                    ['Client confirmé le matin', 'Chaque client reçoit un WhatsApp qui annonce sa livraison. Et les colis du chemin retour sont confiés au livreur.', 'message', 'Votre colis arrive aujourd\'hui', 'Le client a répondu : je paie par Wave'],
-                ] as [$title, $text, $icon, $line, $detail])
+                    ['entreprise-assignation-auto', 'Assignation automatique', 'Le planning dit qui ramasse et qui livre où : chaque course part seule au bon livreur, ou à son remplaçant.'],
+                    ['entreprise-paiement-porte', 'Paiement à la porte vérifié', 'Le client paie par Wave ou Orange Money. Jibiat vérifie le paiement et le valide à la caisse.'],
+                    ['entreprise-controle-livreurs', 'Contrôle des livreurs', 'Un client dit « injoignable » a-t-il vraiment été appelé ? Preuve d\'appel, écarts de caisse, signaux à traiter.'],
+                    ['entreprise-confirmation-client', 'Client confirmé le matin', 'Chaque client reçoit un WhatsApp qui annonce sa livraison et dit comment il paiera. Le livreur le sait avant de partir.'],
+                ] as [$video, $title, $text])
                     <div class="w-60 shrink-0 snap-start lg:w-auto">
-                        @if ($icon)
-                            {{-- Pas encore de vidéo : une illustration de l'écran --}}
-                            <div class="flex aspect-[9/16] flex-col justify-center rounded-[1.75rem] bg-gradient-to-b from-slate-800 to-slate-900 p-5 ring-1 ring-white/10" aria-hidden="true">
-                                <span class="inline-flex size-12 items-center justify-center rounded-2xl bg-brand-500/15 text-brand-400"><x-marketing.icon :name="$icon" /></span>
-                                <div class="mt-5 rounded-2xl bg-white p-4 text-slate-900 shadow-xl">
-                                    <p class="text-sm font-semibold">{{ $line }}</p>
-                                    <p class="mt-1 text-xs text-slate-600">{{ $detail }}</p>
-                                </div>
-                                <div class="mt-3 h-2 w-3/4 rounded-full bg-white/10"></div>
-                                <div class="mt-2 h-2 w-1/2 rounded-full bg-white/10"></div>
-                            </div>
-                        @else
-                            <x-marketing.video name="entreprise-assignation-auto-v" :title="$title" vertical class="ring-white/10" />
-                        @endif
+                        <x-marketing.video :name="$video.'-v'" :title="$title" vertical class="ring-white/10" />
                         <h3 class="mt-4 font-semibold">
                             {{ $title }}
                             @if ($delivery)
