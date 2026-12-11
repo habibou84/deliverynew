@@ -39,6 +39,19 @@ Réglages › E-commerçants donne à l'entreprise son lien d'invitation :
 réglable par `JIBIAT_MARCHAND_URL`). Si l'entreprise figure dans l'annuaire, Jibiat Marchand offre un mois d'essai en
 plus à l'e-commerçant invité et garde l'entreprise comme parrain. Le lien se copie ou s'envoie par WhatsApp.
 
+## Tarifs visibles avant la connexion et point de départ (contrat 1.24)
+
+- **Tarifs publics** : `GET /api/public/directory/{slug}/tariffs?pickup_place=…` (adresse de la plateforme, sans clé)
+  donne les prix de la grille par défaut depuis un point de départ ; une boutique les lit dans Jibiat Marchand avant
+  de se connecter. Après la connexion, `GET /api/public/v1/tariffs` donne ses propres prix. Service : `TariffList`
+  (mêmes prix que `PricingService`, une ligne par commune, plus les quartiers dont le prix diffère).
+- **Tarifs non définis** (grille sans trajet, sans groupe et sans prix de base) : la boutique peut « Demander les
+  tarifs » (`POST /api/public/connect/direct/tariff-requests`, signée). L'agence reçoit une notification
+  (`TariffsRequested`), une fois par jour au plus pour la même boutique.
+- **Point de départ** : une entreprise qui ne ramasse pas au lieu de départ (zone absente, ou ramassage coupé) n'est
+  pas proposée : `pickup_covered` à `false` dans les devis de l'annuaire, `422` sur `pickup_place` pour un devis ou
+  une course.
+
 ## Liaison avec Jibiat Marchand (console)
 
 Console › Réglages › **Liaison avec Jibiat Marchand** (Propriétaire seulement) règle, sans toucher au fichier `.env` :

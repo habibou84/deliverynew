@@ -26,6 +26,7 @@ use App\Services\Orders\OrderService;
 use App\Services\Orders\OrderWorkflow;
 use App\Services\Orders\Reschedules;
 use App\Services\Pricing\PricingService;
+use App\Services\Pricing\TariffList;
 use App\Services\Reports\OrderSummary;
 use App\Services\Reports\Statistics;
 use Carbon\CarbonImmutable;
@@ -84,6 +85,17 @@ class PublicApiController extends Controller
     public function quote(Request $request, PricingService $pricing): JsonResponse
     {
         return app(QuoteController::class)($request, $pricing);
+    }
+
+    /**
+     * Prix du marchand depuis un point de départ (contrat 1.24) ; sans pickup_place, depuis son lieu de ramassage.
+     */
+    public function tariffs(Request $request, TariffList $tariffs): JsonResponse
+    {
+        $data = $request->validate(['pickup_place' => ['nullable', 'string', 'max:120']]);
+        $merchant = Merchant::findOrFail($request->user()->merchant_id);
+
+        return response()->json(['data' => $tariffs->for($merchant, $data['pickup_place'] ?? null)]);
     }
 
     public function orders(Request $request): AnonymousResourceCollection

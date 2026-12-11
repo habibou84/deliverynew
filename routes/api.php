@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\BrandedAppBuildController;
 use App\Http\Controllers\Api\Connect\ConnectController;
 use App\Http\Controllers\Api\Connect\DirectConnectController;
 use App\Http\Controllers\Api\Connect\DirectoryQuoteController;
+use App\Http\Controllers\Api\Connect\DirectoryTariffController;
 use App\Http\Controllers\Api\Connect\PublicConnectController;
 use App\Http\Controllers\Api\CspReportController;
 use App\Http\Controllers\Api\NativeAppController;
@@ -168,6 +169,8 @@ Route::prefix('public/v1')->name('public.')->middleware(['api.key', 'throttle:pu
     Route::get('hubs', 'hubs')->name('hubs');
     Route::get('delivery-day', 'deliveryDay')->name('delivery-day');
     Route::post('quotes', 'quote')->name('quotes');
+    // Contrat 1.24 : prix du marchand depuis un point de départ
+    Route::get('tariffs', 'tariffs')->name('tariffs');
     Route::get('orders', 'orders')->middleware($read)->name('orders.index');
     Route::post('orders', 'store')->middleware([$write, 'idempotent'])->name('orders.store');
     Route::get('orders/{trackingCode}', 'show')->middleware($read)->name('orders.show');
@@ -247,9 +250,14 @@ Route::prefix('public/connect')->name('public.connect.')->controller(PublicConne
 // Devis des entreprises de l'annuaire pour un lieu, et connexion directe de Jibiat Marchand (serveur à serveur,
 // requêtes signées) ; contrat : directory-quotes, connect-direct, connect-decision (habibou84/socle 1.12)
 Route::post('public/directory/quotes', [DirectoryQuoteController::class, '__invoke'])->middleware('throttle:120,1')->name('public.directory.quotes');
+// Contrat 1.24 : tarifs d'une entreprise de l'annuaire depuis un point de départ, lisibles avant la connexion
+Route::get('public/directory/{slug}/tariffs', DirectoryTariffController::class)->middleware('throttle:120,1')
+    ->where('slug', '[A-Za-z0-9-]{1,100}')->name('public.directory.tariffs');
 Route::prefix('public/connect/direct')->name('public.connect.direct.')->controller(DirectConnectController::class)
     ->middleware([VerifyPartnerSignature::class, 'throttle:120,1'])->group(function () {
         Route::post('/', 'store')->name('store');
+        // Contrat 1.24 : la boutique demande les tarifs de l'entreprise
+        Route::post('tariff-requests', 'tariffRequest')->name('tariff-requests');
         Route::get('{requestId}', 'show')->where('requestId', '[A-Za-z0-9-]{8,64}')->name('show');
         Route::delete('{requestId}', 'destroy')->where('requestId', '[A-Za-z0-9-]{8,64}')->name('destroy');
     });
