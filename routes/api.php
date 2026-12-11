@@ -253,6 +253,9 @@ Route::post('public/directory/quotes', [DirectoryQuoteController::class, '__invo
 // Contrat 1.24 : tarifs d'une entreprise de l'annuaire depuis un point de départ, lisibles avant la connexion
 Route::get('public/directory/{slug}/tariffs', DirectoryTariffController::class)->middleware('throttle:120,1')
     ->where('slug', '[A-Za-z0-9-]{1,100}')->name('public.directory.tariffs');
+// Contrat 1.25 : fiche courte d'une entreprise active, même hors annuaire (lien d'invitation)
+Route::get('public/directory/{slug}', [PublicConnectController::class, 'company'])->middleware('throttle:120,1')
+    ->where('slug', '[A-Za-z0-9-]{1,100}')->name('public.directory.company');
 Route::prefix('public/connect/direct')->name('public.connect.direct.')->controller(DirectConnectController::class)
     ->middleware([VerifyPartnerSignature::class, 'throttle:120,1'])->group(function () {
         Route::post('/', 'store')->name('store');
@@ -709,6 +712,8 @@ Route::prefix('v1')->name('v1.')->group(function () {
 
         // E-commerçants parrainés sur Jibiat Marchand et part de leur abonnement revenant à l'entreprise
         Route::get('jibiat-marchand/referrals', [MerchantAppReferralController::class, 'index'])->middleware('can:settings.manage')->name('jibiat-marchand.referrals');
+        // Bouton « Inviter un e-commerçant » : lien, message et lien WhatsApp vers le numéro saisi
+        Route::post('jibiat-marchand/invitation', [MerchantAppReferralController::class, 'invitation'])->middleware(['can:merchants.view', 'throttle:60,1'])->name('jibiat-marchand.invitation');
         // Programme Premium Jibiat Marchand : cartes offertes aux meilleurs marchands
         Route::prefix('premium')->name('premium.')->controller(PremiumProgramController::class)->group(function () {
             Route::get('/', 'show')->middleware('can:merchants.view')->name('show');

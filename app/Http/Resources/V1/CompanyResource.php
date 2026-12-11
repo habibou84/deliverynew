@@ -41,6 +41,8 @@ class CompanyResource extends JsonResource
             // Espace e-commerçant de l'entreprise ouvert ; sinon ses e-commerçants passent par Jibiat Marchand
             'merchant_space' => $this->resource->hasFeature(PlatformFeature::MerchantSpace),
             'jibiat_marchand_url' => $this->resource->jibiatMarchandInviteUrl(),
+            // Lien court de la même invitation (bouton « Inviter un e-commerçant »)
+            'jibiat_marchand_short_url' => $this->resource->jibiatMarchandShortInviteUrl(),
             'relays_enabled' => (bool) ($this->relays_enabled ?? true) && $this->resource->hasFeature(PlatformFeature::Relays),
             'default_max_attempts' => $this->default_max_attempts,
             'require_delivery_code' => $this->require_delivery_code,
@@ -83,7 +85,7 @@ class CompanyResource extends JsonResource
             // Reprise de l'ancienne application : rubrique « Adresses de l'ancienne application » visible
             'uses_legacy' => $this->resource->usesLegacy(),
             'directory_pitch' => $this->directory_pitch,
-            // Lien à envoyer aux e-commerçants : Jibiat Marchand leur offre un mois d'essai en plus (entreprise de l'annuaire)
+            // Lien à envoyer aux e-commerçants : un mois d'essai en plus, et l'entreprise est connectée dès leur inscription
             'jibiat_marchand_invite_url' => $this->resource->jibiatMarchandInviteUrl(),
             'automation_paused_at' => $this->automation_paused_at,
             'auto_delivery' => $this->auto_delivery ?? 'off',

@@ -20,6 +20,15 @@
         >
           <Icone nom="ajouter" /> Nouvelle course
         </RouterLink>
+        <!-- Toujours là : le lien Jibiat Marchand de l'entreprise, à envoyer à un e-commerçant -->
+        <button
+          v-if="canInvite"
+          type="button"
+          class="mb-3 flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-white/30 px-3 py-2 text-sm font-semibold hover:bg-white/10"
+          @click="openInvite"
+        >
+          <Icone nom="inviter" /> Inviter un e-commerçant
+        </button>
         <SidebarItem v-for="item in menu.top" :key="item.to" :icon="item.icon" :label="item.label" :to="item.to" :badge="item.badge || 0" :prefix="!!item.prefix" :also="item.active || []" />
         <SidebarGroup
           v-for="group in menu.groups"
@@ -55,6 +64,8 @@
           </form>
         </div>
         <div class="flex items-center gap-3">
+          <!-- Téléphone : invitation à un toucher, sans ouvrir le menu -->
+          <button v-if="canInvite" type="button" class="md:hidden grid h-11 w-11 place-items-center rounded-lg text-slate-700 hover:bg-black/5" aria-label="Inviter un e-commerçant" title="Inviter un e-commerçant" @click="openInvite"><Icone nom="inviter" /></button>
           <AlertSoundToggle v-if="isDispatch" />
           <NotificationBell />
           <!-- Profil : Mon compte, Mon abonnement, Déconnexion -->
@@ -158,6 +169,7 @@
       </div>
     </nav>
     <ProIntro />
+    <InviteMerchant v-if="canInvite" />
     <Toasts />
   </div>
 </template>
@@ -169,6 +181,8 @@ import { useRoute, useRouter } from 'vue-router'
 import http from '../bootstrap/axios'
 import { useAuthStore } from '../stores/auth'
 import AccountMenu from '../components/AccountMenu.vue'
+import InviteMerchant from '../components/InviteMerchant.vue'
+import { openInvite } from '../composables/useInviteMerchant'
 import ProBalance from '../components/pro/ProBalance.vue'
 import ProIntro from '../components/pro/ProIntro.vue'
 import { useRealtime } from '../composables/useRealtime'
@@ -209,6 +223,8 @@ const heldParcels = useHeldParcelStore()
 // Courses qui attendent un livreur au-delà du délai : badge du menu « Courses »
 const dispatchCounts = useDispatchCountStore()
 const isDispatch = computed(() => auth.can('orders.dispatch'))
+// Invitation des e-commerçants sur Jibiat Marchand : toute l'équipe qui voit les e-commerçants
+const canInvite = computed(() => auth.can('merchants.view') && !!auth.user?.company?.jibiat_marchand_url)
 
 // Bandeau « sans carte chez Meta » : masqué pour la journée sur cet appareil
 const CARD_KEY = `whatsapp-sans-carte-${new Date().toISOString().slice(0, 10)}`

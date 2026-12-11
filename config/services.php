@@ -89,6 +89,9 @@ return [
         'url' => rtrim((string) env('JIBIAT_MARCHAND_URL', 'https://jibiat-marchand.com'), '/'),
         'referral_rate' => (float) env('JIBIAT_MARCHAND_REFERRAL_RATE', 0.2),
         'referral_months' => (int) env('JIBIAT_MARCHAND_REFERRAL_MONTHS', 12),
+        // Conditions du parrainage : lues chez Jibiat Marchand (« remote », contrat 1.25) ; « config » garde les deux
+        // valeurs ci-dessus, qui servent aussi tant que Jibiat Marchand n'a jamais répondu
+        'referral_terms' => env('JIBIAT_MARCHAND_REFERRAL_TERMS', 'remote'),
         // Secret partagé avec Jibiat Marchand pour les cartes Membre Premium (contrat socle 1.6) : sur le serveur
         // seulement, jamais dans le code
         'premium_secret' => env('JIBIAT_PREMIUM_SECRET'),

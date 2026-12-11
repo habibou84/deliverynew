@@ -31,12 +31,24 @@ class PublicConnectController extends Controller
     }
 
     /**
+     * Fiche courte d'une entreprise active, dans l'annuaire ou non (contrat 1.25) : le lien d'invitation d'une
+     * entreprise marche même quand elle n'y figure pas.
+     */
+    public function company(string $slug, Directory $directory): JsonResponse
+    {
+        $company = Company::query()->where('slug', mb_strtolower($slug))->first();
+        abort_if($company === null || ! $company->isActive(), 404, 'Entreprise inconnue.');
+
+        return response()->json(['data' => $directory->card($company)])->header('Cache-Control', 'public, max-age=600');
+    }
+
+    /**
      * Écran « Connecter » : application et adresse de retour vérifiées, marque de l'entreprise,
      * ouverture de compte seule ou sur demande.
      */
     public function client(Request $request): JsonResponse
     {
-        $company = $this->company();
+        $company = $this->current();
         $client = $this->connect->client($request->query('client_id'), $request->query('redirect_uri'));
 
         return response()->json(['data' => [
@@ -58,7 +70,7 @@ class PublicConnectController extends Controller
      */
     public function requestAccount(Request $request): JsonResponse
     {
-        $company = $this->company();
+        $company = $this->current();
         if (is_string($request->input('phone'))) {
             $request->merge(['phone' => Phone::normalize($request->input('phone')) ?? $request->input('phone')]);
         }
@@ -92,7 +104,7 @@ class PublicConnectController extends Controller
      */
     public function token(Request $request): JsonResponse
     {
-        $company = $this->company();
+        $company = $this->current();
         $data = $request->validate([
             'grant_type' => ['required', 'string'],
             'client_id' => ['required', 'string', 'max:60'],
@@ -119,7 +131,7 @@ class PublicConnectController extends Controller
         ]]);
     }
 
-    private function company(): Company
+    private function current(): Company
     {
         $company = Branding::company();
         abort_if($company === null || ! $company->isActive(), 404, 'Aucune entreprise à cette adresse.');
