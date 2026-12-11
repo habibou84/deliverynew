@@ -45,7 +45,13 @@ class MarketingSiteTest extends TestCase
             ->assertSee('gratuit, sans limite de durée. Vous voulez aller plus loin ? Passez à l\'offre Pro', false)
             ->assertSee('F CFA, pour toujours')
             ->assertSee('100 courses Pro offertes')
-            ->assertSee('300 courses pour 6 000 F')
+            ->assertSee('Gérez vos livraisons')
+            ->assertSee('Pro : dès 20 F la course livrée')
+            ->assertSee('6 000 F')
+            ->assertSee('20 F la course')
+            ->assertSee('Compris dans le gratuit')
+            ->assertSee('Comment je recharge mon solde Pro ?')
+            ->assertSee('>PRO</span>', false)
             ->assertDontSee('essai gratuit')
             ->assertDontSee('Essai gratuit')
             ->assertDontSee('?formule=', false);
@@ -90,9 +96,11 @@ class MarketingSiteTest extends TestCase
             ->assertOk()
             ->assertSee('Trouvez des clients.')
             ->assertSee('Les marchands de Jibiat Marchand cherchent un livreur')
-            // Une seule vidéo du haut de page est téléchargée, choisie selon l'écran
-            ->assertSee('data-w="/marketing/videos/entreprise-productivite-w"', false)
-            ->assertDontSee('<source src="/marketing/videos/entreprise-productivite-w.mp4"', false)
+            // La présentation se lance en haut de page, et n'est téléchargée qu'au clic
+            ->assertSee('src="/marketing/videos/entreprise-presentation-w.mp4"', false)
+            ->assertSee('preload="none"', false)
+            // À l'abonnement, rien n'est marqué Pro
+            ->assertDontSee('>PRO</span>', false)
             ->assertSee('Assignation automatique')
             ->assertSee('Trouvez des clients déjà sur Jibiat Marchand')
             ->assertSee('Comment Jibiat m&#039;aide-t-il à trouver des clients ?', false)

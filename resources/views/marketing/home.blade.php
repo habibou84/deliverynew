@@ -17,25 +17,46 @@
 @endpush
 
 @section('content')
-    {{-- Présentation --}}
-    <section class="relative overflow-hidden bg-slate-950 pt-28 text-white sm:pt-32">
+    @php
+        // Prix le plus bas d'une course Pro (le plus grand pack)
+        $proFrom = $delivery && $delivery['packs'] ? (int) ceil(collect($delivery['packs'])->min(fn ($p) => $p['price'] / max(1, $p['deliveries']))) : null;
+    @endphp
+
+    {{-- Présentation : le gratuit d'abord, la vidéo tout de suite --}}
+    <section class="relative overflow-hidden bg-slate-950 pt-28 pb-24 text-white sm:pt-32">
         <div class="pointer-events-none absolute -top-40 right-[-10%] size-[36rem] rounded-full bg-brand-600/30 blur-3xl" aria-hidden="true"></div>
         <div class="pointer-events-none absolute bottom-0 left-[-15%] size-[28rem] rounded-full bg-flame/20 blur-3xl" aria-hidden="true"></div>
 
-        <div class="relative mx-auto max-w-6xl px-4 sm:px-6">
-            <div class="mx-auto max-w-3xl text-center">
-                <p class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-brand-200 ring-1 ring-white/15">
-                    Conçu à Abidjan pour les entreprises de livraison
-                </p>
-                <h1 class="mt-6 text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl">
-                    Trouvez des clients.
-                    <span class="bg-gradient-to-r from-brand-400 to-flame bg-clip-text text-transparent">Livrez plus. Sans effort.</span>
+        <div class="relative mx-auto grid max-w-6xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
+            <div class="text-center lg:text-left">
+                @if ($delivery && $delivery['welcome'] > 0)
+                    <p class="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-3 py-1 text-sm font-semibold text-emerald-300 ring-1 ring-emerald-400/30">
+                        <span aria-hidden="true">🎁</span> {{ number_format($delivery['welcome'], 0, ',', ' ') }} courses Pro offertes à l'inscription
+                    </p>
+                @else
+                    <p class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-brand-200 ring-1 ring-white/15">
+                        Conçu à Abidjan pour les entreprises de livraison
+                    </p>
+                @endif
+                <h1 class="mt-6 text-4xl font-bold tracking-tight text-balance sm:text-5xl">
+                    @if ($delivery)
+                        Gérez vos livraisons <span class="bg-gradient-to-r from-brand-400 to-flame bg-clip-text text-transparent">gratuitement.</span><br class="hidden sm:block">
+                        Laissez Jibiat <span class="bg-gradient-to-r from-brand-400 to-flame bg-clip-text text-transparent">travailler à votre place.</span>
+                    @else
+                        Trouvez des clients.
+                        <span class="bg-gradient-to-r from-brand-400 to-flame bg-clip-text text-transparent">Livrez plus. Sans effort.</span>
+                    @endif
                 </h1>
-                <p class="mx-auto mt-6 max-w-2xl text-lg text-pretty text-slate-300">
-                    Les marchands de Jibiat Marchand cherchent un livreur : ils vous trouvent et vous envoient leurs colis.
-                    Et vos courses partent seules au bon livreur, avec des alertes et un point de caisse en deux minutes.
+                <p class="mx-auto mt-6 max-w-xl text-lg text-pretty text-slate-300 lg:mx-0">
+                    @if ($delivery)
+                        Courses, livreurs, caisse et e-commerçants : gratuit, sans limite. Le Pro assigne, surveille et encaisse pour vous,
+                        payé seulement à la course livrée.
+                    @else
+                        Les marchands de Jibiat Marchand cherchent un livreur : ils vous trouvent et vous envoient leurs colis.
+                        Et vos courses partent seules au bon livreur, avec des alertes et un point de caisse en deux minutes.
+                    @endif
                 </p>
-                <div class="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                <div class="mt-9 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
                     @if ($signupUrl)
                         <a href="{{ $signupUrl }}" class="btn-brand w-full px-7 py-3.5 text-base sm:w-auto">
                             {{ $delivery ? 'Créer mon espace gratuit' : 'Essayer gratuitement'.($trialDays > 0 ? ' '.$trialDays.' jours' : '') }}
@@ -49,212 +70,125 @@
                     @endif
                 </div>
                 <p class="mt-4 text-sm text-slate-400">Sans engagement · Sans carte bancaire · Prêt en 2 minutes</p>
-                <a href="#video" class="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-brand-300 hover:text-brand-200">
-                    <span class="inline-flex size-7 items-center justify-center rounded-full bg-white/10 ring-1 ring-white/20" aria-hidden="true">▶</span>
-                    Voir la présentation de Jibiat (2 minutes)
-                </a>
             </div>
 
-            {{-- La vidéo phare, en boucle : la productivité de l'entreprise de livraison --}}
-            <x-marketing.loop name="entreprise-productivite" title="Jibiat : des marchands vous trouvent, puis assignation automatique, alertes, points de caisse et suivi en direct" class="mx-auto mt-14 max-w-5xl pb-16" />
+            <div id="video" class="scroll-mt-24">
+                <x-marketing.video name="entreprise-presentation-w" title="Présentation de Jibiat en deux minutes, avec voix et sous-titres" class="ring-white/10" />
+                <p class="mt-3 text-center text-sm text-slate-400">Jibiat en deux minutes, avec les vrais écrans.</p>
+            </div>
+        </div>
+    </section>
+
+    {{-- Trois repères --}}
+    <div class="relative mx-auto -mt-12 grid max-w-6xl gap-4 px-4 sm:px-6 md:grid-cols-3">
+        @foreach ([
+            $delivery
+                ? ['0 F, pour toujours', 'Courses, livreurs et e-commerçants illimités']
+                : [$trialDays > 0 ? $trialDays.' jours pour essayer' : 'Sans engagement', 'Toutes les fonctions, sans carte bancaire'],
+            $delivery
+                ? [$proFrom ? 'Pro : dès '.$proFrom.' F la course livrée' : 'Pro : à la course livrée', 'Une course annulée ou échouée ne coûte rien']
+                : ['Jibiat travaille à votre place', 'Assignation automatique, alertes, point de caisse'],
+            ['De nouveaux clients', 'Les marchands de Jibiat Marchand vous trouvent'],
+        ] as [$title, $text])
+            <div class="rounded-2xl bg-white p-5 shadow-lg shadow-slate-900/10 ring-1 ring-slate-200">
+                <p class="text-lg font-bold">{{ $title }}</p>
+                <p class="mt-1 text-sm text-slate-600">{{ $text }}</p>
+            </div>
+        @endforeach
+    </div>
+
+    {{-- Ce que tout le monde reçoit --}}
+    <section id="gratuit" class="scroll-mt-20 py-20">
+        <div class="mx-auto max-w-6xl px-4 sm:px-6">
+            <p class="inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold tracking-wider text-emerald-800 uppercase">{{ $delivery ? 'Gratuit · sans limite' : 'Chaque jour' }}</p>
+            <h2 class="mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Tout pour gérer votre entreprise</h2>
+            <p class="mt-3 max-w-2xl text-lg text-slate-600">Fini les cahiers, les appels et les points à minuit. Chaque vidéo montre les vrais écrans, en moins de 25 secondes.</p>
+        </div>
+        <div class="mx-auto mt-10 max-w-6xl">
+            <div class="flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-4 sm:px-6">
+                @foreach ([
+                    ['entreprise-suivi', 'Le suivi en direct', 'Chaque étape notée toute seule, avec la photo et le code de livraison.'],
+                    ['entreprise-points', 'Les points en deux minutes', 'L\'argent chez chaque livreur au franc près. Il verse, vous cochez.'],
+                    ['entreprise-livreur', 'L\'application des livreurs', 'Missions dans l\'ordre, encaissements et gains, même sans réseau.'],
+                    ['entreprise-clients-autonomes', 'Vos clients saisissent eux-mêmes', 'Vos e-commerçants créent leurs courses : votre équipe ne ressaisit rien.'],
+                    ['entreprise-alertes', 'Des alertes au bon moment', 'Ramassage en retard, course sans livreur, colis gardé trop longtemps.'],
+                    ['entreprise-chiffres', 'Vos vrais chiffres', 'Réussite, livreurs et clients, et le rapport de la semaine chaque lundi.'],
+                ] as [$video, $title, $text])
+                    <div class="w-60 shrink-0 snap-start">
+                        <x-marketing.video :name="$video.'-v'" :title="$title" vertical />
+                        <h3 class="mt-4 font-semibold">{{ $title }}</h3>
+                        <p class="mt-1 text-sm text-slate-600">{{ $text }}</p>
+                    </div>
+                @endforeach
+            </div>
+            <p class="px-4 text-sm text-slate-500 sm:px-6"><span aria-hidden="true">←</span> Faites glisser pour voir les six vidéos <span aria-hidden="true">→</span></p>
+        </div>
+    </section>
+
+    {{-- Le Pro, à part et marqué --}}
+    <section id="pro" class="scroll-mt-20 bg-slate-950 py-20 text-white">
+        <div class="mx-auto max-w-6xl px-4 sm:px-6">
+            <p class="inline-block rounded-full bg-gradient-to-r from-brand-600 to-flame px-3 py-1 text-xs font-bold tracking-wider text-white uppercase">{{ $delivery ? 'Pro · à la course livrée' : 'Automatisation' }}</p>
+            <h2 class="mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Jibiat travaille à votre place</h2>
+            <p class="mt-3 max-w-2xl text-lg text-slate-300">Moins d'appels, moins d'erreurs, plus de courses avec la même équipe.</p>
+        </div>
+        <div class="mx-auto mt-10 max-w-6xl">
+            <div class="flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-4 sm:px-6 lg:grid lg:grid-cols-4 lg:overflow-visible">
+                @foreach ([
+                    ['Assignation automatique', 'Le planning dit qui ramasse et qui livre où : chaque course part seule au bon livreur, ou à son remplaçant.', null, null, null],
+                    ['Paiement à la porte vérifié', 'Le client paie par Wave ou Orange Money. Jibiat vérifie le paiement et le valide à la caisse.', 'wallet', 'Paiement Wave reçu', '12 500 F · validé à la caisse'],
+                    ['Contrôle des livreurs', 'Un client dit « injoignable » a-t-il vraiment été appelé ? Preuve d\'appel, écarts de caisse, signaux à traiter.', 'phone', 'Client injoignable ?', 'Aucun appel trouvé · à vérifier'],
+                    ['Client confirmé le matin', 'Chaque client reçoit un WhatsApp qui annonce sa livraison. Et les colis du chemin retour sont confiés au livreur.', 'message', 'Votre colis arrive aujourd\'hui', 'Le client a répondu : je paie par Wave'],
+                ] as [$title, $text, $icon, $line, $detail])
+                    <div class="w-60 shrink-0 snap-start lg:w-auto">
+                        @if ($icon)
+                            {{-- Pas encore de vidéo : une illustration de l'écran --}}
+                            <div class="flex aspect-[9/16] flex-col justify-center rounded-[1.75rem] bg-gradient-to-b from-slate-800 to-slate-900 p-5 ring-1 ring-white/10" aria-hidden="true">
+                                <span class="inline-flex size-12 items-center justify-center rounded-2xl bg-brand-500/15 text-brand-400"><x-marketing.icon :name="$icon" /></span>
+                                <div class="mt-5 rounded-2xl bg-white p-4 text-slate-900 shadow-xl">
+                                    <p class="text-sm font-semibold">{{ $line }}</p>
+                                    <p class="mt-1 text-xs text-slate-600">{{ $detail }}</p>
+                                </div>
+                                <div class="mt-3 h-2 w-3/4 rounded-full bg-white/10"></div>
+                                <div class="mt-2 h-2 w-1/2 rounded-full bg-white/10"></div>
+                            </div>
+                        @else
+                            <x-marketing.video name="entreprise-assignation-auto-v" :title="$title" vertical class="ring-white/10" />
+                        @endif
+                        <h3 class="mt-4 font-semibold">
+                            {{ $title }}
+                            @if ($delivery)
+                                <span class="ml-1 rounded-md bg-gradient-to-r from-brand-600 to-flame px-1.5 py-0.5 align-middle text-[0.65rem] font-bold text-white">PRO</span>
+                            @endif
+                        </h3>
+                        <p class="mt-1 text-sm text-slate-400">{{ $text }}</p>
+                    </div>
+                @endforeach
+            </div>
+            <p class="mt-8 px-4 sm:px-6">
+                <a href="/fonctionnalites" class="btn-ghost text-white ring-white/25 hover:bg-white/10">Voir toutes les fonctionnalités <x-marketing.icon name="arrow" class="size-5" /></a>
+            </p>
         </div>
     </section>
 
     {{-- L'annuaire : des e-commerçants déjà en ligne trouvent l'entreprise de livraison --}}
-    <section id="annuaire" class="scroll-mt-20 bg-slate-950 py-20 text-white">
+    <section id="annuaire" class="scroll-mt-20 bg-brand-50 py-20">
         <div class="mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-2">
             <div>
-                <p class="font-semibold text-brand-400">De nouveaux clients, sans démarcher</p>
-                <h2 class="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Trouvez des clients déjà sur Jibiat Marchand</h2>
-                <p class="mt-4 text-lg text-slate-300">
-                    Une fois sur Jibiat, vous apparaissez dans l'annuaire des entreprises de livraison. Les e-commerçants qui vendent avec
-                    Jibiat Marchand y cherchent un livreur fiable : ils vous trouvent, voient vos vrais résultats, vous contactent directement
-                    et vous confient leurs colis.
+                <p class="inline-block rounded-full bg-white px-3 py-1 text-xs font-bold tracking-wider text-brand-800 uppercase ring-1 ring-brand-200">{{ $delivery ? 'Compris dans le gratuit' : 'Compris dans toutes les formules' }}</p>
+                <h2 class="mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Trouvez des clients déjà sur Jibiat Marchand</h2>
+                <p class="mt-4 text-lg text-slate-700">
+                    Les marchands cherchent un livreur dans l'annuaire : ils voient vos villes, vos prix et vos vrais résultats,
+                    puis vous envoient leurs colis, sans ressaisie.
                 </p>
-                <ul class="mt-8 space-y-5">
-                    @foreach ([
-                        ['Compris dans toutes les formules', 'Cochez « Figurer dans l\'annuaire » dans vos réglages, ajoutez une phrase de présentation. Vous pouvez vous retirer à tout moment.'],
-                        ['Vos vrais résultats, pas des promesses', 'Colis livrés, part de réussite et délai moyen des 90 derniers jours, calculés par l\'application.'],
-                        ['Des clients déjà équipés', 'L\'e-commerçant demande à ouvrir un compte ou se connecte en un clic. Vous acceptez, et ses commandes arrivent en courses, sans ressaisie.'],
-                    ] as [$title, $text])
-                        <li class="flex gap-4">
-                            <x-marketing.icon name="check" class="mt-1 size-6 shrink-0 text-brand-400" />
-                            <span><span class="block font-semibold">{{ $title }}</span><span class="block text-slate-300">{{ $text }}</span></span>
-                        </li>
-                    @endforeach
-                </ul>
-                <div class="mt-9 flex flex-col gap-3 sm:flex-row">
+                <div class="mt-8 flex flex-col gap-3 sm:flex-row">
                     @if ($signupUrl)
                         <a href="{{ $signupUrl }}" class="btn-brand px-6 py-3">Figurer dans l'annuaire</a>
                     @endif
-                    <a href="/annuaire" class="btn-ghost px-6 py-3 text-white ring-white/25 hover:bg-white/10">Voir l'annuaire</a>
+                    <a href="/annuaire" class="btn-ghost px-6 py-3 ring-slate-300 hover:bg-white">Voir l'annuaire</a>
                 </div>
             </div>
             <x-marketing.video name="entreprise-nouveaux-clients-v" title="Vos prochains clients sont déjà sur Jibiat Marchand" vertical large />
-        </div>
-    </section>
-
-    {{-- Productivité : ce que Jibiat fait à la place de votre équipe --}}
-    <section id="productivite" class="scroll-mt-20 py-20">
-        <div class="mx-auto max-w-6xl px-4 sm:px-6">
-            <div class="mx-auto max-w-2xl text-center">
-                <p class="font-semibold text-brand-600">Gagnez des heures chaque jour</p>
-                <h2 class="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Ce que Jibiat fait à la place de votre équipe</h2>
-                <p class="mt-4 text-lg text-slate-600">Chaque vidéo montre les vrais écrans de l'application, en moins de 25 secondes.</p>
-            </div>
-            <div class="mt-14 space-y-16 sm:space-y-24">
-                @foreach ([
-                    ['entreprise-assignation-auto', 'Assignation automatique', 'Le planning dit qui ramasse et qui livre où. Chaque course part seule au bon livreur ; s\'il est absent ou injoignable, son remplaçant la reçoit.'],
-                    ['entreprise-alertes', 'Des alertes au bon moment', 'Ramassage pas commencé avant l\'heure limite, livreur injoignable, course sans livreur, colis en échec ou gardé trop longtemps.'],
-                    ['entreprise-points', 'Les points en deux minutes', 'L\'argent chez chaque livreur au franc près. Il verse, vous cochez, c\'est validé, frais et avances déduits.'],
-                    ['entreprise-suivi', 'Le suivi en direct', 'Chaque étape notée toute seule, avec la photo et le code de livraison. Le destinataire suit son colis sur WhatsApp.'],
-                    ['entreprise-clients-autonomes', 'Vos clients saisissent eux-mêmes', 'Message WhatsApp collé, fichier Excel ou boutique en ligne reliée : votre équipe ne ressaisit plus rien.'],
-                    ['entreprise-livreur', 'L\'application des livreurs', 'Missions dans l\'ordre, encaissements et gains, même sans réseau. Vous voyez qui est libre et où.'],
-                    ['entreprise-chiffres', 'Vos vrais chiffres', 'Réussite, chiffre d\'affaires, livreurs, clients et zones, et le rapport de la semaine chaque lundi sur WhatsApp.'],
-                ] as $i => [$video, $title, $text])
-                    <div class="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
-                        <div @class(['lg:order-2' => $i % 2 === 1])>
-                            <x-marketing.video :name="$video.'-v'" :title="$title" vertical large />
-                        </div>
-                        <div class="text-center lg:text-left">
-                            <h3 class="text-2xl font-bold tracking-tight text-balance sm:text-3xl">{{ $title }}</h3>
-                            <p class="mt-3 text-lg text-slate-600">{{ $text }}</p>
-                        </div>
-                    </div>
-                @endforeach
-                <div class="mx-auto max-w-2xl rounded-3xl bg-gradient-to-br from-brand-600 to-flame p-8 text-center text-white">
-                    <p class="text-2xl font-bold">Essayez sur votre propre journée</p>
-                    <p class="mt-3 text-white/90">Vos zones, vos livreurs, vos clients : tout est prêt en quelques minutes.</p>
-                    @if ($signupUrl)
-                        <a href="{{ $signupUrl }}" class="mt-6 inline-flex items-center justify-center rounded-xl bg-white px-5 py-3 font-semibold text-brand-700 hover:bg-brand-50">Essayer gratuitement</a>
-                    @endif
-                </div>
-            </div>
-        </div>
-    </section>
-
-    {{-- Les problèmes du quotidien --}}
-    <section class="bg-slate-50 py-20">
-        <div class="mx-auto max-w-6xl px-4 sm:px-6">
-            <div class="mx-auto max-w-2xl text-center">
-                <h2 class="text-3xl font-bold tracking-tight text-balance sm:text-4xl">Fini les cahiers, les appels et les points à minuit</h2>
-                <p class="mt-4 text-lg text-slate-600">Chaque course est suivie de la commande au reversement. Vous savez à tout moment où est chaque colis et chaque franc.</p>
-            </div>
-            <div class="mt-12 grid gap-6 md:grid-cols-3">
-                @foreach ([
-                    ['Avant', 'Des courses notées dans des cahiers ou sur WhatsApp, des livreurs qu\'on appelle sans arrêt.', 'Avec Jibiat', 'Le dispatch voit toutes les courses et assigne les livreurs en un clic ; chaque livreur reçoit ses missions sur son téléphone.'],
-                    ['Avant', 'Le point de caisse du soir à la main, des écarts difficiles à expliquer.', 'Avec Jibiat', 'Chaque encaissement est enregistré à la livraison : la caisse attend le bon montant de chaque livreur.'],
-                    ['Avant', 'Des e-commerçants qui appellent pour savoir où est leur colis et quand ils seront payés.', 'Avec Jibiat', 'Ils suivent leurs courses en direct, reçoivent une notification à chaque étape et voient leurs reversements.'],
-                ] as [$before, $pain, $after, $gain])
-                    <div class="rounded-3xl bg-white p-7 shadow-sm ring-1 ring-slate-200">
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">{{ $before }}</p>
-                        <p class="mt-2 text-slate-500">{{ $pain }}</p>
-                        <p class="mt-6 text-xs font-semibold uppercase tracking-wider text-brand-600">{{ $after }}</p>
-                        <p class="mt-2 font-medium text-slate-800">{{ $gain }}</p>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-    </section>
-
-
-    {{-- Démonstration en vidéo --}}
-    <section id="video" class="scroll-mt-20 py-20">
-        <div class="mx-auto max-w-5xl px-4 sm:px-6">
-            <div class="mx-auto max-w-2xl text-center">
-                <p class="font-semibold text-brand-600">Voir Jibiat en action</p>
-                <h2 class="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Jibiat en deux minutes</h2>
-                <p class="mt-4 text-lg text-slate-600">De nouveaux clients qui vous trouvent, les courses qui arrivent et partent seules au bon livreur, le suivi, les alertes, la caisse du soir et vos chiffres.</p>
-            </div>
-            <x-marketing.video name="entreprise-presentation-w" title="Présentation de Jibiat en deux minutes, avec voix et sous-titres" class="mt-10" />
-            <p class="mt-6 text-center"><a href="/fonctionnalites" class="font-semibold text-brand-600 hover:text-brand-700">Une course de A à Z et toutes les vidéos sur la page Fonctionnalités →</a></p>
-        </div>
-    </section>
-
-    {{-- Les trois applications --}}
-    <section id="applications" class="scroll-mt-20 py-20">
-        <div class="mx-auto max-w-6xl px-4 sm:px-6">
-            <div class="mx-auto max-w-2xl text-center">
-                <p class="font-semibold text-brand-600">3 applications, une seule plateforme</p>
-                <h2 class="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Chacun a son espace, tout le monde voit la même information</h2>
-            </div>
-
-            <div class="mt-16 space-y-20">
-                {{-- Bureau --}}
-                <div class="grid items-center gap-10 lg:grid-cols-2">
-                    <div>
-                        <span class="inline-flex size-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600"><x-marketing.icon name="monitor" /></span>
-                        <h3 class="mt-4 text-2xl font-bold">Le bureau : piloter la journée</h3>
-                        <p class="mt-3 text-slate-600">Gérant, dispatch et caissier travaillent sur le même tableau, depuis un ordinateur ou une tablette.</p>
-                        <ul class="mt-6 space-y-3 text-slate-700">
-                            @foreach ([
-                                'Toutes les courses du jour, filtrées par statut : à valider, à ramasser, en route, incidents',
-                                'Assignation des livreurs, carte en direct et alertes des courses en retard',
-                                'Caisse : versements des livreurs, reversements aux e-commerçants, avances et frais',
-                                'Paie des livreurs calculée automatiquement selon vos règles',
-                            ] as $line)
-                                <li class="flex gap-3"><x-marketing.icon name="check" class="mt-0.5 size-5 shrink-0 text-brand-600" /><span>{{ $line }}</span></li>
-                            @endforeach
-                        </ul>
-                    </div>
-                    <div class="overflow-hidden rounded-2xl shadow-xl ring-1 ring-slate-200">
-                        <img src="/marketing/app-courses.webp" alt="Liste des courses dans le bureau : statut, livreur, montant à encaisser" class="block w-full" width="1440" height="900" loading="lazy">
-                    </div>
-                </div>
-
-                {{-- Livreur et e-commerçant --}}
-                <div class="grid gap-10 lg:grid-cols-2">
-                    @foreach ([
-                        ['bike', 'L\'application livreur', 'Ses missions du jour, l\'adresse et le contact du client, le code de livraison, l\'encaissement et ses gains. Même téléphone en veille, il est prévenu des nouvelles missions.', '/marketing/app-livreur.webp', 'Application livreur : missions à ramasser et à livrer'],
-                        ['store', 'L\'application e-commerçant', 'Il crée ses courses en quelques secondes, suit ses colis en direct, consulte ses statistiques et ses reversements, et partage sa boutique en ligne.', '/marketing/app-ecommercant.webp', 'Application e-commerçant : courses du jour et colis à traiter'],
-                    ] as [$icon, $title, $text, $image, $alt])
-                        <div class="flex flex-col overflow-hidden rounded-3xl bg-slate-50 ring-1 ring-slate-200 sm:flex-row lg:flex-col xl:flex-row">
-                            <div class="flex-1 p-7">
-                                <span class="inline-flex size-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600"><x-marketing.icon :name="$icon" /></span>
-                                <h3 class="mt-4 text-xl font-bold">{{ $title }}</h3>
-                                <p class="mt-3 text-slate-600">{{ $text }}</p>
-                                <p class="mt-4 text-sm text-slate-500">S'installe sur Android et iPhone depuis le navigateur, sans passer par un magasin d'applications.</p>
-                            </div>
-                            <div class="flex justify-center px-7 pt-2 sm:items-end sm:pt-7 lg:pt-0 xl:pt-7">
-                                <img src="{{ $image }}" alt="{{ $alt }}" class="w-48 rounded-t-[1.5rem] border-[5px] border-b-0 border-slate-900 shadow-lg" width="390" height="844" loading="lazy">
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-    </section>
-
-    {{-- Fonctionnalités --}}
-    <section id="fonctionnalites" class="scroll-mt-20 bg-slate-950 py-20 text-white">
-        <div class="mx-auto max-w-6xl px-4 sm:px-6">
-            <div class="mx-auto max-w-2xl text-center">
-                <p class="font-semibold text-brand-400">Fonctionnalités</p>
-                <h2 class="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Tout ce qu'il faut pour livrer plus, avec moins d'erreurs</h2>
-            </div>
-            <div class="mt-14 grid gap-px overflow-hidden rounded-3xl bg-white/10 sm:grid-cols-2 lg:grid-cols-3">
-                @foreach ([
-                    ['route', 'Dispatch et carte', 'Toutes les courses du jour par statut, les livreurs sur la carte, les ramassages groupés par client.'],
-                    ['bell', 'Échecs, reports et retours', 'Chaque échec à décider d\'un toucher, les reports rappelés le bon jour, les retours groupés par e-commerçant.'],
-                    ['wallet', 'Caisse et reversements', 'Versements des livreurs, reversements aux e-commerçants avec relevés, colis perdus et indemnités.'],
-                    ['payroll', 'Paie des livreurs', 'Commission, salaire, primes d\'objectifs, frais, avances et retenues : la fiche se calcule toute seule.'],
-                    ['message', 'Commandes par WhatsApp', 'Vos e-commerçants envoient leurs courses à votre numéro WhatsApp, l\'application les enregistre.'],
-                    ['chart', 'Statistiques et rapports', 'Taux de livraison, motifs d\'échec, livreurs, zones, chiffre d\'affaires, exports Excel.'],
-                    ['box', 'Stock et entrepôt', 'Les produits de vos e-commerçants chez vous : entrées, sorties et commandes préparées.'],
-                    ['plug', 'API, import et boutiques', 'Sites de vos clients reliés, import de centaines de courses, page de commande pour chaque e-commerçant.'],
-                    ['store', 'À votre nom', 'Votre logo, vos couleurs et votre propre adresse : vos clients voient votre entreprise.'],
-                ] as [$icon, $title, $text])
-                    <div class="bg-slate-950 p-7">
-                        <span class="inline-flex size-11 items-center justify-center rounded-xl bg-brand-500/15 text-brand-400"><x-marketing.icon :name="$icon" /></span>
-                        <h3 class="mt-4 font-semibold">{{ $title }}</h3>
-                        <p class="mt-2 text-sm leading-relaxed text-slate-400">{{ $text }}</p>
-                    </div>
-                @endforeach
-            </div>
-            <div class="mt-10 flex flex-col items-center gap-3">
-                <a href="/fonctionnalites" class="btn-ghost text-white ring-white/25 hover:bg-white/10">Voir toutes les fonctionnalités <x-marketing.icon name="arrow" class="size-5" /></a>
-                <p class="text-sm text-slate-400">Certaines fonctions dépendent de la formule choisie. <a href="/tarifs" class="font-medium text-brand-400 hover:text-brand-300">Voir les tarifs</a></p>
-            </div>
         </div>
     </section>
 
@@ -324,12 +258,16 @@
         <div class="mx-auto max-w-3xl px-4 sm:px-6">
             <h2 class="text-center text-3xl font-bold tracking-tight sm:text-4xl">Questions fréquentes</h2>
             <div class="mt-10 divide-y divide-slate-200 rounded-3xl ring-1 ring-slate-200">
-                @foreach ([
+                @foreach ($delivery ? [
+                    ['Qu\'est-ce qui est gratuit, qu\'est-ce qui est payant ?', 'Gérer vos courses, vos livreurs, votre caisse et vos e-commerçants est gratuit, sans limite de durée. Le Pro (assignation automatique, paiement à la porte vérifié, surveillance des livreurs, Jibiat IA…) se paie en packs de courses : une course est comptée seulement quand elle est livrée.'],
+                    ['Comment je recharge mon solde Pro ?', 'Dans votre espace, page Abonnement : vous choisissez un pack de courses et vous payez par Wave. Votre solde est crédité dès que le paiement est confirmé. Rien n\'est prélevé sans vous.'],
+                    ['Que se passe-t-il quand mon solde Pro est à zéro ?', 'Le Pro se met en pause et le gratuit continue : vos courses, vos livreurs, votre caisse et vos données restent en place. Le Pro reprend dès que vous rechargez.'],
                     ['Comment Jibiat m\'aide-t-il à trouver des clients ?', 'Les marchands qui vendent avec Jibiat Marchand, et les visiteurs de '.$domain.'/annuaire, cherchent une entreprise de livraison dans l\'annuaire. Ils voient vos villes, votre prix de départ et vos vrais résultats, puis vous demandent d\'ouvrir un compte ou se connectent à vous en un clic : leurs commandes arrivent chez vous en courses.'],
                     ['Faut-il installer quelque chose ?', 'Non. Jibiat fonctionne dans le navigateur. Vos livreurs et vos e-commerçants peuvent l\'ajouter à l\'écran d\'accueil de leur téléphone (Android ou iPhone) comme une application, sans passer par un magasin d\'applications.'],
-                    $delivery
-                        ? ['Qu\'est-ce qui est gratuit, qu\'est-ce qui est payant ?', 'Gérer vos courses, vos livreurs, votre caisse et vos e-commerçants est gratuit, sans limite de durée. Le Pro (assignation automatique, paiement à la porte vérifié, surveillance des livreurs, Jibiat IA…) se paie en packs de courses : une course est comptée seulement quand elle est livrée.']
-                        : ['Que se passe-t-il à la fin de l\'essai ?', 'Vous choisissez de continuer avec la formule qui vous convient. Vos données, vos e-commerçants et vos livreurs restent en place.'],
+                ] : [
+                    ['Comment Jibiat m\'aide-t-il à trouver des clients ?', 'Les marchands qui vendent avec Jibiat Marchand, et les visiteurs de '.$domain.'/annuaire, cherchent une entreprise de livraison dans l\'annuaire. Ils voient vos villes, votre prix de départ et vos vrais résultats, puis vous demandent d\'ouvrir un compte ou se connectent à vous en un clic : leurs commandes arrivent chez vous en courses.'],
+                    ['Faut-il installer quelque chose ?', 'Non. Jibiat fonctionne dans le navigateur. Vos livreurs et vos e-commerçants peuvent l\'ajouter à l\'écran d\'accueil de leur téléphone (Android ou iPhone) comme une application, sans passer par un magasin d\'applications.'],
+                    ['Que se passe-t-il à la fin de l\'essai ?', 'Vous choisissez de continuer avec la formule qui vous convient. Vos données, vos e-commerçants et vos livreurs restent en place.'],
                     ['J\'utilise l\'ancienne version de notre logiciel : puis-je garder mes e-commerçants ?', 'Oui. Nous reprenons vos e-commerçants et vos livreurs : ils se connectent avec le même numéro et le même mot de passe.'],
                     ['Les messages aux clients coûtent-ils cher ?', 'Les e-commerçants et les livreurs reçoivent des notifications gratuites sur leur téléphone. Les messages WhatsApp aux destinataires des colis passent par votre propre numéro WhatsApp Business.'],
                     ['Mes données sont-elles protégées ?', 'Chaque entreprise a son espace séparé, avec une connexion chiffrée et des accès limités selon le rôle de chacun. Les données d\'une entreprise ne sont jamais visibles par une autre.'],
@@ -352,7 +290,7 @@
     <section class="px-4 pb-20 sm:px-6">
         <div class="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 to-flame px-6 py-14 text-center text-white sm:px-12">
             <img src="/marketing/logo.png" alt="" class="pointer-events-none absolute -right-10 -bottom-16 size-72 opacity-15 brightness-0 invert" loading="lazy">
-            <h2 class="relative text-3xl font-bold tracking-tight text-balance sm:text-4xl">Prêt à livrer plus sereinement ?</h2>
+            <h2 class="relative text-3xl font-bold tracking-tight text-balance sm:text-4xl">{{ $delivery ? 'Commencez gratuitement aujourd\'hui' : 'Prêt à livrer plus sereinement ?' }}</h2>
             <p class="relative mx-auto mt-4 max-w-xl text-lg text-white/90">Créez votre espace en 2 minutes, ou parlons de votre entreprise sur WhatsApp.</p>
             <div class="relative mt-8 flex flex-col justify-center gap-3 sm:flex-row">
                 @if ($signupUrl)
