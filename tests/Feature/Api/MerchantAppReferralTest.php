@@ -5,7 +5,9 @@ namespace Tests\Feature\Api;
 use App\Models\ApiKey;
 use App\Models\Merchant;
 use App\Models\MerchantAppAccount;
+use App\Services\Platform\ReferralTerms;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Jibiat\Socle\Contract\Contract;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\BuildsDeliveryWorld;
@@ -81,6 +83,64 @@ class MerchantAppReferralTest extends TestCase
 
         Sanctum::actingAs($this->dispatcher);
         $this->getJson('/api/v1/jibiat-marchand/referrals')->assertForbidden();
+    }
+
+    public function test_the_share_is_decided_by_jibiat_marchand_and_can_be_cut(): void
+    {
+        config(['services.jibiat_marchand.referral_terms' => 'remote', 'services.jibiat_marchand.api_url' => 'https://api.jibiat-marchand.test']);
+        Http::fake(['api.jibiat-marchand.test/api/partners/v1/referral-terms' => Http::sequence()
+            ->push(['data' => ['enabled' => false, 'rate' => 0, 'months' => 12, 'bonus_days' => 30]])
+            ->push(['data' => ['enabled' => true, 'rate' => 0.15, 'months' => 6, 'bonus_days' => 30]])
+            ->pushStatus(500)]);
+
+        Sanctum::actingAs($this->admin);
+        $this->getJson('/api/v1/jibiat-marchand/referrals')->assertOk()
+            ->assertJsonPath('meta.enabled', false)->assertJsonPath('meta.rate', 0);
+        // Gardé dix minutes : pas un appel par page
+        $this->getJson('/api/v1/premium')->assertOk()->assertJsonPath('data.referrals.enabled', false);
+        Http::assertSentCount(1);
+
+        ReferralTerms::forget();
+        $this->getJson('/api/v1/jibiat-marchand/referrals')->assertOk()
+            ->assertJsonPath('meta.enabled', true)->assertJsonPath('meta.rate', 0.15)->assertJsonPath('meta.months', 6);
+
+        // Jibiat Marchand injoignable : la dernière réponse connue sert
+        ReferralTerms::forget();
+        $this->getJson('/api/v1/jibiat-marchand/referrals')->assertOk()
+            ->assertJsonPath('meta.enabled', true)->assertJsonPath('meta.rate', 0.15);
+    }
+
+    public function test_anyone_who_sees_the_merchants_can_send_the_invitation(): void
+    {
+        config(['platform.domain' => 'jibiat.test']);
+        $short = "https://{$this->company->slug}.jibiat.test/inviter";
+
+        $api = "http://{$this->company->slug}.jibiat.test/api/v1/jibiat-marchand/invitation";
+
+        Sanctum::actingAs($this->dispatcher);
+        $this->assertTrue($this->dispatcher->can('merchants.view'));
+        $data = $this->postJson($api, ['phone' => '07 08 09 10 11'])->assertOk()
+            ->assertJsonPath('data.url', $short)->json('data');
+        $this->assertStringStartsWith('https://wa.me/2250708091011?text=', $data['whatsapp_link']);
+        $this->assertStringContainsString($short, $data['text']);
+        $this->assertStringContainsString('un mois d\'essai en plus', $data['text']);
+        $this->assertStringContainsString(rawurlencode($short), $data['whatsapp_link']);
+
+        // Sans numéro : WhatsApp laisse choisir le contact
+        $this->assertStringStartsWith('https://wa.me/?text=', $this->postJson($api)->assertOk()->json('data.whatsapp_link'));
+        $this->postJson($api, ['phone' => '12'])->assertUnprocessable()->assertJsonValidationErrors('phone');
+
+        Sanctum::actingAs($this->merchantUser);
+        $this->postJson($api)->assertForbidden();
+    }
+
+    public function test_the_short_link_of_the_company_leads_to_its_invitation(): void
+    {
+        config(['platform.domain' => 'jibiat.test']);
+        $this->withoutVite();
+        $this->get("http://{$this->company->slug}.jibiat.test/inviter")
+            ->assertRedirect('https://jibiat-marchand.com/creer-ma-boutique?partenaire='.$this->company->slug);
+        $this->get('http://jibiat.test/inviter')->assertNotFound();
     }
 
     public function test_the_merchant_is_invited_to_jibiat_marchand_until_he_joins(): void

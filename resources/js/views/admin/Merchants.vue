@@ -5,7 +5,10 @@
         <h1 class="text-xl font-bold">E-commerçants</h1>
         <p class="text-sm text-slate-600">Cliquez sur un e-commerçant pour ouvrir sa fiche : informations, compte de connexion, paiement.</p>
       </div>
-      <button v-if="auth.can('merchants.manage')" type="button" class="btn-primary" @click="openNew">+ Nouvel e-commerçant</button>
+      <div class="flex flex-wrap gap-2">
+        <button v-if="auth.user?.company?.jibiat_marchand_url" type="button" class="btn-secondary" @click="openInvite">Inviter sur Jibiat Marchand</button>
+        <button v-if="auth.can('merchants.manage')" type="button" class="btn-primary" @click="openNew">+ Nouvel e-commerçant</button>
+      </div>
     </div>
 
     <SettingsShortcut :blocks="['merchantSignup', 'directory']" title="E-commerçants" intro="Comment les e-commerçants rejoignent votre entreprise." more="/admin/reglages/e-commercants" />
@@ -224,6 +227,7 @@ import http, { apiErrorMessage } from '../../bootstrap/axios'
 import ConnectRequests from '../../components/ConnectRequests.vue'
 import LocationPicker from '../../components/LocationPicker.vue'
 import Modal from '../../components/Modal.vue'
+import { openInvite } from '../../composables/useInviteMerchant'
 import Pagination from '../../components/Pagination.vue'
 import SearchSelect from '../../components/SearchSelect.vue'
 import MerchantAccounts from '../../components/merchant/MerchantAccounts.vue'

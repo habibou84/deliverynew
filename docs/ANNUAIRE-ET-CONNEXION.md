@@ -5,7 +5,9 @@ de nouveaux clients. Contrat partagé avec Jibiat Marchand : `habibou84/socle`, 
 
 ## Annuaire
 
-- L'entreprise choisit d'y figurer : Réglages › E-commerçants › « Figurer dans l'annuaire », avec une phrase de présentation.
+- Toute entreprise y figure d'office dès qu'elle a des zones et des tarifs ; elle peut s'en retirer dans Réglages ›
+  E-commerçants › « Figurer dans l'annuaire », et y écrit sa phrase de présentation. Son lien d'invitation ne dépend
+  pas de l'annuaire.
 - Ouvert à toutes les formules : la clé remise à Jibiat Marchand par la connexion en un clic (`api_keys.client`) ouvre l'API publique et les webhooks même sans le module Intégrations ; les clés créées à la main restent réservées à ce module.
 - Publié sur `jibiat.com/annuaire` et en JSON sur `GET https://jibiat.com/api/public/directory` (lu par Jibiat Marchand).
 - Chiffres calculés par l'application sur 90 jours, hors courses d'essai : colis livrés, part de réussite
@@ -32,12 +34,25 @@ Applications autorisées et adresses de retour : `config/connect.php` (`CONNECT_
 - Accepter crée la boutique et le compte du gérant avec le mot de passe qu'il a choisi ; il peut se connecter aussitôt
   et relancer « Connecter » depuis Jibiat Marchand. Refuser clôt la demande. Le mot de passe haché est effacé dans les deux cas.
 
-## Inviter ses e-commerçants sur Jibiat Marchand
+## Inviter ses e-commerçants sur Jibiat Marchand (contrat 1.25)
 
-Réglages › E-commerçants donne à l'entreprise son lien d'invitation :
-`https://jibiat-marchand.com/creer-ma-boutique?partenaire=<identifiant de l'entreprise>` (adresse de Jibiat Marchand
-réglable par `JIBIAT_MARCHAND_URL`). Si l'entreprise figure dans l'annuaire, Jibiat Marchand offre un mois d'essai en
-plus à l'e-commerçant invité et garde l'entreprise comme parrain. Le lien se copie ou s'envoie par WhatsApp.
+- **Le lien** : `https://jibiat-marchand.com/creer-ma-boutique?partenaire=<identifiant de l'entreprise>` (adresse de
+  Jibiat Marchand réglable par `JIBIAT_MARCHAND_URL`), et son lien court `{entreprise}.jibiat.com/inviter`, qui y
+  renvoie. Il marche pour toute entreprise active, **dans l'annuaire ou non** : Jibiat Marchand lit sa fiche courte
+  sur `GET https://jibiat.com/api/public/directory/{slug}` (`directory-company`).
+- **Toujours sous la main** : bouton « Inviter un e-commerçant » du menu de l'équipe (en-tête sur téléphone), pour
+  tous ceux qui voient les e-commerçants. Numéro saisi → WhatsApp s'ouvre sur sa conversation, message prêt ; sinon
+  copie, partage du téléphone ou QR code à montrer au ramassage. Aussi dans E-commerçants et Réglages clients.
+- **Relié sans validation** : dès que la boutique est créée avec le lien, Jibiat Marchand envoie la connexion directe
+  avec `invited` à `true`. Le compte est ouvert tout de suite, même avec les inscriptions sur demande, et un numéro
+  déjà client est rattaché sans confirmation sur WhatsApp. L'équipe reçoit « X vous a rejoint sur Jibiat Marchand ».
+  Seuls refus : le numéro d'un membre de l'équipe, un compte que l'entreprise a suspendu.
+- **Mois d'essai en plus** pour l'e-commerçant invité, et l'entreprise reste son entreprise attitrée.
+- **Part de l'abonnement** : décidée dans la console de Jibiat Marchand (Parrainage), qui peut la verser ou la
+  couper. Jibiat la lit sur `GET {API de Jibiat Marchand}/api/partners/v1/referral-terms` (`ReferralTerms`, gardée
+  dix minutes ; injoignable, la dernière réponse sert, puis `JIBIAT_MARCHAND_REFERRAL_RATE` et
+  `JIBIAT_MARCHAND_REFERRAL_MONTHS`). Coupée : plus aucune phrase ni chiffre d'argent côté entreprise, sauf des parts
+  déjà gagnées, qui restent dues.
 
 ## Tarifs visibles avant la connexion et point de départ (contrat 1.24)
 
