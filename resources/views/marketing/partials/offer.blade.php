@@ -33,10 +33,17 @@
         <h3 class="text-lg font-semibold">Pro</h3>
         <p class="mt-1 text-sm text-slate-600">Jibiat travaille à votre place. Payé seulement à la course livrée.</p>
         @if ($delivery['packs'])
-            <p class="mt-5 flex items-baseline gap-1">
-                <span class="text-4xl font-bold tracking-tight">{{ number_format($delivery['packs'][0]['price'], 0, ',', ' ') }}</span>
-                <span class="text-sm font-medium text-slate-500">F CFA les {{ number_format($delivery['packs'][0]['deliveries'], 0, ',', ' ') }} courses livrées</span>
-            </p>
+            {{-- Les packs en chiffres : prix, courses, prix de la course --}}
+            <div class="mt-5 grid grid-cols-3 gap-2">
+                @foreach ($delivery['packs'] as $pack)
+                    <div class="rounded-2xl bg-brand-50 px-2 py-3 text-center ring-1 ring-brand-200">
+                        <p class="text-lg font-bold tracking-tight whitespace-nowrap sm:text-xl">{{ number_format($pack['price'], 0, ',', ' ') }} F</p>
+                        <p class="text-xs text-brand-900">{{ number_format($pack['deliveries'], 0, ',', ' ') }} courses</p>
+                        <p class="text-xs text-slate-600">{{ (int) ceil($pack['price'] / max(1, $pack['deliveries'])) }} F la course</p>
+                    </div>
+                @endforeach
+            </div>
+            <p class="mt-2 text-xs text-slate-500">Vous rechargez quand vous voulez, par Wave.</p>
         @endif
         <ul class="mt-6 space-y-3 text-sm text-slate-700">
             @foreach ([
@@ -49,10 +56,6 @@
             ] as $line)
                 <li class="flex gap-2"><x-marketing.icon name="check" class="mt-0.5 size-4 shrink-0 text-brand-600" /><span>{{ $line }}</span></li>
             @endforeach
-            @if (count($delivery['packs']) > 1)
-                <li class="flex gap-2"><x-marketing.icon name="check" class="mt-0.5 size-4 shrink-0 text-brand-600" />
-                    <span>Packs : {{ collect($delivery['packs'])->map(fn ($p) => number_format($p['deliveries'], 0, ',', ' ').' courses pour '.number_format($p['price'], 0, ',', ' ').' F')->join(' · ') }}</span></li>
-            @endif
             <li class="flex gap-2"><x-marketing.icon name="check" class="mt-0.5 size-4 shrink-0 text-brand-600" /><span>Une course annulée ou échouée ne coûte rien</span></li>
         </ul>
         @if ($delivery['welcome'] > 0)

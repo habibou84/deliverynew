@@ -39,7 +39,7 @@
 
             <div class="hidden items-center gap-8 text-sm font-medium text-slate-300 md:flex">
                 <a href="/fonctionnalites" class="hover:text-white">Fonctionnalités</a>
-                <a href="/#applications" class="hover:text-white">Applications</a>
+                <a href="/#annuaire" class="hover:text-white">Trouver des clients</a>
                 <a href="/tarifs" class="hover:text-white">Tarifs</a>
                 <a href="/annuaire" class="hover:text-white">Annuaire</a>
                 <a href="/#questions" class="hover:text-white">Questions</a>
@@ -58,7 +58,7 @@
                     </summary>
                     <div class="absolute right-0 mt-2 w-56 rounded-2xl bg-white p-2 text-sm font-medium text-slate-700 shadow-xl ring-1 ring-slate-200">
                         <a href="/fonctionnalites" class="block rounded-lg px-3 py-2 hover:bg-slate-50">Fonctionnalités</a>
-                        <a href="/#applications" class="block rounded-lg px-3 py-2 hover:bg-slate-50">Applications</a>
+                        <a href="/#annuaire" class="block rounded-lg px-3 py-2 hover:bg-slate-50">Trouver des clients</a>
                         <a href="/tarifs" class="block rounded-lg px-3 py-2 hover:bg-slate-50">Tarifs</a>
                         <a href="/annuaire" class="block rounded-lg px-3 py-2 hover:bg-slate-50">Annuaire des livreurs</a>
                         <a href="/#questions" class="block rounded-lg px-3 py-2 hover:bg-slate-50">Questions</a>
