@@ -70,6 +70,46 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Zone' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /tariffs:
+    get:
+      tags: [Référentiels]
+      summary: Vos prix depuis un point de départ
+      description: |
+        Une ligne par destination, au prix qu'une course vous coûtera depuis `pickup_place` (code de lieu) ; sans lui,
+        depuis votre lieu de ramassage habituel. `pickup.covered` à `false` : l'entreprise ne ramasse pas là.
+        `price` à `null` : pas de prix défini pour ce trajet.
+      parameters:
+        - { name: pickup_place, in: query, schema: { type: string, example: abidjan-cocody-angre } }
+      responses:
+        '200':
+          description: Tarifs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      defined: { type: boolean }
+                      pickup:
+                        type: object
+                        nullable: true
+                        properties:
+                          place: { type: string, nullable: true }
+                          zone: { type: string, nullable: true }
+                          covered: { type: boolean }
+                          message: { type: string, nullable: true }
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            zone: { type: string, example: Yopougon }
+                            place: { type: string, nullable: true }
+                            price: { type: integer, nullable: true, example: 1500 }
+                            is_shipping: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /delivery-day:
     get:
       tags: [Référentiels]
@@ -132,6 +172,8 @@ paths:
                 delivery_zone: { type: string, example: Cocody Angré, description: 'Nom de la zone, si vous ne connaissez pas son identifiant' }
                 pickup_zone_id: { type: integer, description: 'Par défaut, la zone de ramassage du marchand' }
                 pickup_zone: { type: string, description: 'Nom de la zone de ramassage' }
+                pickup_place: { type: string, example: abidjan-cocody-angre, description: 'Code du lieu de départ ; 422 si l''entreprise n''y ramasse pas' }
+                delivery_place: { type: string, description: 'Code du lieu de livraison' }
                 is_express: { type: boolean }
                 is_fragile: { type: boolean }
                 weight_kg: { type: number }

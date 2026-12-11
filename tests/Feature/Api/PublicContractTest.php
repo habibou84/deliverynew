@@ -421,6 +421,33 @@ class PublicContractTest extends TestCase
         return array_values(array_unique($fields));
     }
 
+    public function test_tariffs_and_a_quote_from_a_departure_place_follow_the_contract(): void
+    {
+        $this->cocody->update(['place_code' => 'abidjan-cocody']);
+        $this->yopougon->update(['place_code' => 'abidjan-yopougon']);
+
+        // Sans point de départ : depuis le lieu de ramassage du marchand
+        $response = $this->api('GET', 'tariffs')->assertOk();
+        $this->assertSame([], Contract::validate('tariffs', $response->json()));
+        $response->assertJsonPath('data.defined', true)->assertJsonPath('data.pickup.covered', true);
+
+        $response = $this->api('GET', 'tariffs?pickup_place=abidjan-cocody-angre')->assertOk();
+        $this->assertSame([], Contract::validate('tariffs', $response->json()));
+        $this->assertSame(1500, collect($response->json('data.lines'))->firstWhere('zone', 'Yopougon')['price']);
+
+        // Devis depuis un point de départ donné par son code
+        $this->api('POST', 'quotes', ['pickup_place' => 'abidjan-cocody-angre', 'delivery_place' => 'abidjan-yopougon'])
+            ->assertOk()->assertJsonPath('data.total', 1500);
+
+        // L'entreprise ne ramasse pas là : refus sur le point de départ
+        $this->api('POST', 'quotes', ['pickup_place' => 'abidjan-marcory', 'delivery_place' => 'abidjan-yopougon'])
+            ->assertStatus(422)->assertJsonValidationErrors('pickup_place');
+        $this->cocody->update(['is_pickup' => false]);
+        $this->api('POST', 'quotes', ['pickup_place' => 'abidjan-cocody-angre', 'delivery_place' => 'abidjan-yopougon'])
+            ->assertStatus(422)->assertJsonValidationErrors('pickup_place');
+        $this->api('GET', 'tariffs?pickup_place=abidjan-cocody-angre')->assertOk()->assertJsonPath('data.pickup.covered', false);
+    }
+
     public function test_webhooks_sent_follow_the_contract(): void
     {
         $hooks = $this->captureWebhooks(Contract::ORDER_EVENTS);

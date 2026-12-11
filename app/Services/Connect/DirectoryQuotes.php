@@ -25,7 +25,7 @@ class DirectoryQuotes
 
     /**
      * @param  array{delivery_place: string, pickup_place?: string|null, weight_kg?: float|null, fragile?: bool|null, slugs?: list<string>|null}  $data
-     * @return list<array{slug: string, covered: bool, total: int|null, zone: string|null, earliest_date: string|null, message: string|null}>
+     * @return list<array{slug: string, covered: bool, total: int|null, zone: string|null, earliest_date: string|null, message: string|null, pickup_covered: bool|null}>
      */
     public function for(array $data): array
     {
@@ -42,18 +42,28 @@ class DirectoryQuotes
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array{slug: string, covered: bool, total: int|null, zone: string|null, earliest_date: string|null, message: string|null}
+     * @return array{slug: string, covered: bool, total: int|null, zone: string|null, earliest_date: string|null, message: string|null, pickup_covered: bool|null}
      */
     private function quote(Company $company, array $data): array
     {
-        $none = fn (string $message) => ['slug' => $company->slug, 'covered' => false, 'total' => null, 'zone' => null, 'earliest_date' => null, 'message' => $message];
+        $none = fn (string $message, ?bool $pickupCovered = null, ?string $zone = null) => [
+            'slug' => $company->slug, 'covered' => false, 'total' => null, 'zone' => $zone, 'earliest_date' => null,
+            'message' => $message, 'pickup_covered' => $pickupCovered,
+        ];
 
         $delivery = $this->zones->zoneForPlace($company->id, $data['delivery_place']);
         if ($delivery === null) {
             return $none('Ne livre pas ce lieu.');
         }
-        // Lieu de ramassage inconnu ou pas desservi : même zone que la livraison (prix de la zone)
-        $pickup = $this->zones->zoneForPlace($company->id, $data['pickup_place'] ?? null) ?? $delivery;
+        // Point de départ donné (contrat 1.24) : l'entreprise doit y ramasser. Sans lui, ou lieu inconnu de la liste
+        // commune : prix de la zone de livraison.
+        $from = $data['pickup_place'] ?? null;
+        $known = $from !== null && Places::find($from) !== null;
+        $pickup = $this->zones->zoneForPlace($company->id, $from)?->load('parent');
+        if ($known && ($pickup === null || ! $pickup->acceptsPickup())) {
+            return $none('Ne ramasse pas à '.($pickup?->fullName() ?? Places::label($from)).'.', false, $delivery->fullName());
+        }
+        $pickup ??= $delivery;
 
         // Nouveau marchand : ni grille négociée ni niveau Premium
         $merchant = new Merchant;
@@ -77,6 +87,7 @@ class DirectoryQuotes
             'zone' => $delivery->fullName(),
             'earliest_date' => $day['closed'] ? $day['next_day'] : $day['today'],
             'message' => null,
+            'pickup_covered' => $known ? true : null,
         ];
     }
 }

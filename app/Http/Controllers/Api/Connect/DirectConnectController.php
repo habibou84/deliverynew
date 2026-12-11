@@ -2,15 +2,21 @@
 
 namespace App\Http\Controllers\Api\Connect;
 
+use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\ConnectRequest;
+use App\Models\User;
+use App\Notifications\TariffsRequested;
 use App\Rules\PhoneNumber;
 use App\Services\Connect\DirectConnect;
 use App\Support\Branding;
 use App\Support\PhoneNumber as Phone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Notification;
+use Jibiat\Socle\Places\Places;
 
 /**
  * Connexion directe de Jibiat Marchand (contrat socle 1.12), de serveur à serveur, sur l'adresse de l'entreprise :
@@ -66,6 +72,40 @@ class DirectConnectController extends Controller
     public function destroy(string $requestId): JsonResponse
     {
         return response()->json(['data' => $this->direct->present($this->direct->cancel($this->find($requestId)))]);
+    }
+
+    /**
+     * Demande de tarifs d'une boutique (contrat socle 1.24) : l'agence est prévenue, une fois par jour au plus pour
+     * la même boutique.
+     */
+    public function tariffRequest(Request $request): JsonResponse
+    {
+        $company = $this->company();
+        if (is_string($request->input('phone'))) {
+            $request->merge(['phone' => Phone::normalize($request->input('phone')) ?? $request->input('phone')]);
+        }
+
+        $data = $request->validate([
+            'client_id' => ['required', 'string', 'in:'.DirectConnect::CLIENT],
+            'store' => ['required', 'array'],
+            'store.reference' => ['required', 'string', 'max:60'],
+            'store.name' => ['required', 'string', 'max:255'],
+            'store.city' => ['nullable', 'string', 'max:120'],
+            'phone' => ['required', 'string', new PhoneNumber],
+            'pickup_place' => ['nullable', 'string', 'max:120'],
+            'message' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        if (Cache::add("tariff-request:{$company->id}:".md5($data['store']['reference']), true, now()->addDay())) {
+            $staff = User::forCompany($company->id)->where('status', 'active')->whereNull('merchant_id')
+                ->role([Role::Admin->value, Role::Dispatcher->value])->get();
+            Notification::send($staff, new TariffsRequested(
+                $data['store']['name'], $data['phone'],
+                isset($data['pickup_place']) ? Places::label($data['pickup_place']) : null, $data['message'] ?? null,
+            ));
+        }
+
+        return response()->json(['data' => ['received' => true, 'message' => "Demande transmise à {$company->name}."]]);
     }
 
     private function find(string $requestId): ConnectRequest
