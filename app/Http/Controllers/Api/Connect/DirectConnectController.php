@@ -51,6 +51,8 @@ class DirectConnectController extends Controller
             'pickup.place' => ['nullable', 'string', 'max:120'],
             'pickup.address' => ['nullable', 'string', 'max:500'],
             'consent_at' => ['required', 'date'],
+            // Contrat 1.25 : boutique inscrite avec le lien d'invitation de l'entreprise
+            'invited' => ['sometimes', 'boolean'],
             'waiting_orders' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'decide_before' => ['nullable', 'date'],
             'activity' => ['nullable', 'array'],

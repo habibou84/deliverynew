@@ -368,11 +368,19 @@ class Company extends Model
 
     /**
      * Lien d'invitation sur Jibiat Marchand : l'e-commerçant qui s'inscrit par ce lien est parrainé par l'entreprise
-     * (mois d'essai en plus pour lui, part de son abonnement pour l'entreprise), si elle figure dans l'annuaire.
+     * (mois d'essai en plus pour lui, entreprise déjà connectée à sa boutique), qu'elle figure ou non dans l'annuaire.
      */
     public function jibiatMarchandInviteUrl(): string
     {
         return app(MarchandLink::class)->url().'/creer-ma-boutique?partenaire='.rawurlencode((string) $this->slug);
+    }
+
+    /**
+     * Lien court de la même invitation, sur l'adresse de l'entreprise : facile à dicter, il renvoie vers Jibiat Marchand.
+     */
+    public function jibiatMarchandShortInviteUrl(): string
+    {
+        return $this->url('/inviter');
     }
 
     /**

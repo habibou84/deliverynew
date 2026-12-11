@@ -19,7 +19,12 @@ class MerchantSignedUp extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public Merchant $merchant, public ?string $fromApp = null) {}
+    public function __construct(
+        public Merchant $merchant,
+        public ?string $fromApp = null,
+        public bool $invited = false,
+        public bool $existing = false,
+    ) {}
 
     /**
      * @return list<string>
@@ -39,6 +44,18 @@ class MerchantSignedUp extends Notification implements ShouldQueue
      */
     public function toArray(object $notifiable): array
     {
+        // Invité avec le lien de l'entreprise : sur Jibiat Marchand, relié sans rien à valider
+        if ($this->invited) {
+            return [
+                'kind' => 'merchant_signup',
+                'title' => "{$this->merchant->business_name} vous a rejoint sur Jibiat Marchand",
+                'body' => trim("{$this->merchant->contact_name} · ".PhoneNumber::display($this->merchant->phone)
+                    .($this->existing ? ' · inscrit avec votre lien, son compte est relié.' : ' · inscrit avec votre lien, compte ouvert et actif.')),
+                'merchant_id' => $this->merchant->id,
+                'href' => '/admin/marchands?nouveaux=1',
+            ];
+        }
+
         return [
             'kind' => 'merchant_signup',
             'title' => "Nouvel e-commerçant : {$this->merchant->business_name}".($this->fromApp ? " (depuis {$this->fromApp})" : ''),

@@ -37,10 +37,10 @@
           <p class="text-2xl font-bold text-blue-700 tabular-nums">{{ data.referrals.stores }}</p>
           <p class="text-xs text-slate-600">{{ data.referrals.paying }} avec un abonnement payé</p>
         </div>
-        <div class="card p-4">
+        <div v-if="data.referrals.enabled || data.referrals.earned_total > 0" class="card p-4">
           <p class="text-sm text-slate-600">Vos parts gagnées</p>
           <p class="text-2xl font-bold text-violet-700 tabular-nums">{{ money(data.referrals.earned_total) }}</p>
-          <p class="text-xs text-slate-600">{{ pct(data.referrals.rate) }} des abonnements pendant {{ data.referrals.months }} mois</p>
+          <p v-if="data.referrals.enabled" class="text-xs text-slate-600">{{ pct(data.referrals.rate) }} des abonnements pendant {{ data.referrals.months }} mois</p>
         </div>
       </div>
 
@@ -121,7 +121,7 @@
           <li>📈 Avec leur boutique en ligne, vos e-commerçants vendent plus : vous livrez plus.</li>
           <li>🤝 Une carte offerte par vous : ils restent chez vous.</li>
           <li>📋 Leurs commandes arrivent propres : bonne adresse, bon numéro.</li>
-          <li>💰 Vous touchez {{ pct(data.referrals.rate) }} de leur abonnement pendant {{ data.referrals.months }} mois.</li>
+          <li v-if="data.referrals.enabled">💰 Vous touchez {{ pct(data.referrals.rate) }} de leur abonnement pendant {{ data.referrals.months }} mois.</li>
         </ul>
       </section>
     </template>

@@ -34,7 +34,7 @@ class ConnectRequest extends Model
     protected $fillable = [
         'company_id', 'client_id', 'business_name', 'contact_name', 'phone', 'email', 'pickup_zone_id', 'pickup_address', 'message',
         'password_hash', 'status', 'merchant_id', 'decided_by', 'decided_at', 'request_id', 'kind', 'store_reference', 'store_url',
-        'pickup_place', 'phone_verified_at', 'consent_at', 'waiting_orders', 'decide_before', 'activity', 'decline_reason',
+        'pickup_place', 'phone_verified_at', 'consent_at', 'waiting_orders', 'decide_before', 'activity', 'decline_reason', 'invited',
     ];
 
     protected $hidden = ['password_hash', 'pending_key'];
@@ -44,6 +44,7 @@ class ConnectRequest extends Model
     protected function casts(): array
     {
         return [
+            'invited' => 'boolean',
             'decided_at' => 'datetime',
             'phone_verified_at' => 'datetime',
             'consent_at' => 'datetime',
