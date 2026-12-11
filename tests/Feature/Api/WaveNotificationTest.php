@@ -3,16 +3,21 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\Role;
+use App\Jobs\AlertWaveValidator;
 use App\Models\PlatformInvoice;
 use App\Models\PlatformSetting;
 use App\Models\PlatformWaveNotification;
 use App\Models\PlatformWavePayment;
 use App\Models\User;
 use App\Notifications\WavePaymentAutoValidated;
+use App\Notifications\WavePaymentDecided;
+use App\Notifications\WavePaymentReceived;
 use App\Services\Platform\WaveNotifications;
+use App\Services\Platform\WavePayments;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\BuildsDeliveryWorld;
 use Tests\TestCase;
@@ -99,6 +104,56 @@ class WaveNotificationTest extends TestCase
         $this->getJson('/api/v1/console/wave/notifications')->assertOk()->assertJsonPath('data.0.outcome', 'matched')->assertJsonPath('data.0.invoice.number', 'FAC-202610-0001')
             ->assertJsonPath('data.0.payer_phone', '07 09 98 08 85')->assertJsonPath('data.0.payer_name', 'Mahamadou Adamu');
         $this->getJson('/api/v1/console/wave')->assertJsonPath('data.gateway.linked', true)->assertJsonPath('data.gateway.seen_at', fn ($v) => $v !== null);
+    }
+
+    public function test_the_validator_is_only_told_when_a_declared_payment_is_still_waiting_a_minute_later(): void
+    {
+        Queue::fake();
+        $invoice = $this->invoice('FAC-202610-0001');
+        $id = $this->announce($invoice);
+        // Annoncé : personne n'est dérangé, le téléphone validera
+        Notification::assertNothingSent();
+
+        // « J'ai payé » : l'écran passe en vérification, le validateur sera prévenu dans une minute si rien n'arrive
+        $this->postJson("/api/v1/subscription/wave-payments/{$id}/paid")->assertOk()->assertJsonPath('data.claimed_at', fn ($v) => $v !== null);
+        Notification::assertNothingSent();
+        Queue::assertPushed(AlertWaveValidator::class, fn (AlertWaveValidator $job) => $job->paymentId === $id && $job->delay !== null);
+
+        // Une minute plus tard, toujours rien : une alerte, une seule
+        app(WavePayments::class)->alertIfStillPending($id);
+        app(WavePayments::class)->alertIfStillPending($id);
+        Notification::assertSentToTimes($this->root, WavePaymentReceived::class, 1);
+
+        // Validé entre-temps par la notification de Wave : pas d'alerte, et l'entreprise est prévenue par sa cloche
+        $second = $this->invoice('FAC-202610-0002', 6000);
+        $other = $this->announce($second);
+        $this->postJson("/api/v1/subscription/wave-payments/{$other}/paid")->assertOk();
+        $this->notify(self::text('6 000F'), ['key' => 'k2'])->assertOk()->assertJsonPath('data.outcome', 'matched');
+        app(WavePayments::class)->alertIfStillPending($other);
+        Notification::assertSentToTimes($this->root, WavePaymentReceived::class, 1);
+        Notification::assertSentTo($this->admin, WavePaymentDecided::class, fn (WavePaymentDecided $n) => $n->payment->id === $other && str_starts_with($n->toArray($this->admin)['title'], 'Paiement confirmé'));
+    }
+
+    public function test_a_purchase_can_be_cancelled_until_the_payment_is_declared_paid(): void
+    {
+        Queue::fake();
+        $pack = fn (string $number) => tap($this->invoice($number, 2500), fn (PlatformInvoice $i) => $i->forceFill(['kind' => PlatformInvoice::PRO_PACK, 'purchase' => ['quantity' => 100]])->save());
+
+        // Annoncé puis abandonné : l'achat s'annule et le paiement n'attend plus rien
+        $abandoned = $pack('FAC-202610-0001');
+        $id = $this->announce($abandoned);
+        $this->deleteJson("/api/v1/subscription/purchases/{$abandoned->id}")->assertOk();
+        $this->assertSame(PlatformInvoice::VOID, $abandoned->fresh()->status);
+        $this->assertSame(PlatformWavePayment::MISSING, PlatformWavePayment::find($id)->status);
+        // Sa notification arrivée après coup ne valide rien
+        $this->notify(self::text('2 500F'))->assertOk()->assertJsonPath('data.outcome', 'unmatched');
+
+        // Déclaré payé : en vérification, plus d'annulation
+        $paid = $pack('FAC-202610-0002');
+        $id = $this->announce($paid);
+        $this->postJson("/api/v1/subscription/wave-payments/{$id}/paid")->assertOk();
+        $this->deleteJson("/api/v1/subscription/purchases/{$paid->id}")->assertJsonValidationErrors(['invoice' => 'Votre paiement est en vérification']);
+        $this->assertSame(PlatformInvoice::OPEN, $paid->fresh()->status);
     }
 
     public function test_nothing_is_validated_when_the_number_or_the_amount_differs(): void

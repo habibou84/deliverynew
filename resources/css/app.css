@@ -115,6 +115,20 @@
     /* min-w-0 : dans une grille, une carte ne s'élargit pas au-delà de l'écran (graphique, tableau) */
     @apply min-w-0 rounded-xl bg-white shadow-carte border border-bordure;
 }
+/* Titre d'un cadre, au-dessus de lui (Mon abonnement) */
+@utility section-label {
+  @apply px-1 text-xs font-semibold uppercase tracking-wide text-slate-600;
+}
+/* Étapes d'un parcours : faite, en cours, à venir */
+@utility step-done {
+  @apply grid h-6 w-6 flex-none place-items-center rounded-full bg-emerald-600 text-xs font-bold text-white;
+}
+@utility step-now {
+  @apply grid h-6 w-6 flex-none place-items-center rounded-full bg-sky-600 text-xs font-bold text-white;
+}
+@utility step-todo {
+  @apply grid h-6 w-6 flex-none place-items-center rounded-full bg-slate-200 text-xs font-bold text-slate-600;
+}
 @utility field-error {
     @apply mt-1 text-sm text-critique;
 }
