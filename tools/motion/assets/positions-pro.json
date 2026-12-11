@@ -1,0 +1,212 @@
+{
+ "pro-mission": {
+  "appels notés": {
+   "x": 32,
+   "y": 306,
+   "w": 326,
+   "h": 44
+  },
+  "À encaisser": {
+   "x": 32,
+   "y": 404,
+   "w": 89,
+   "h": 24
+  },
+  "Le client a prévu": {
+   "x": 72,
+   "y": 454,
+   "w": 274,
+   "h": 48
+  },
+  "Colis livré": {
+   "x": 12,
+   "y": 624,
+   "w": 366,
+   "h": 68
+  },
+  "Appeler": {
+   "x": 32,
+   "y": 224,
+   "w": 103,
+   "h": 74
+  }
+ },
+ "pro-livre": {
+  "Faire payer par Wave": {
+   "x": 20,
+   "y": 269,
+   "w": 350,
+   "h": 56
+  },
+  "Faire payer par Orange Money": {
+   "x": 20,
+   "y": 341,
+   "w": 350,
+   "h": 56
+  },
+  "Montant encaissé": {
+   "x": 20,
+   "y": 162,
+   "w": 350,
+   "h": 23
+  }
+ },
+ "pro-orange": {
+  "au numéro de l'agence": {
+   "x": 20,
+   "y": 484,
+   "w": 350,
+   "h": 24
+  },
+  "En attente du paiement": {
+   "x": 20,
+   "y": 648,
+   "w": 350,
+   "h": 68
+  }
+ },
+ "pro-wave": {
+  "Le client scanne": {
+   "x": 20,
+   "y": 292,
+   "w": 350,
+   "h": 24
+  },
+  "En attente du paiement": {
+   "x": 20,
+   "y": 648,
+   "w": 350,
+   "h": 68
+  },
+  "css": null
+ },
+ "pro-wave-recu": {
+  "reçu": {
+   "x": 60,
+   "y": 652,
+   "w": 298,
+   "h": 72
+  },
+  "Valider": null,
+  "Confirmer": {
+   "x": 20,
+   "y": 752,
+   "w": 350,
+   "h": 68
+  }
+ },
+ "pro-sans-appel": {
+  "injoignable": {
+   "x": 20,
+   "y": 162,
+   "w": 350,
+   "h": 48
+  },
+  "appel": {
+   "x": 32,
+   "y": 731,
+   "w": 273,
+   "h": 41
+  }
+ },
+ "pro-course": {
+  "Appels du livreur": {
+   "x": 64,
+   "y": 170,
+   "w": 125,
+   "h": 19
+  },
+  "Wave": {
+   "x": 33,
+   "y": 67,
+   "w": 324,
+   "h": 82
+  },
+  "paiera": null,
+  "mobile money": null
+ },
+ "pro-course-sans-appel": {
+  "Appels du livreur": {
+   "x": 64,
+   "y": 170,
+   "w": 125,
+   "h": 19
+  },
+  "aucun appel noté": {
+   "x": 33,
+   "y": 161,
+   "w": 324,
+   "h": 60
+  }
+ },
+ "pro-surveillance": {
+  "Livreurs à regarder": {
+   "x": 32,
+   "y": 170,
+   "w": 141,
+   "h": 22
+  },
+  "sans aucun appel noté": {
+   "x": 32,
+   "y": 316,
+   "w": 141,
+   "h": 44
+  },
+  "Clients dits": {
+   "x": 217,
+   "y": 170,
+   "w": 141,
+   "h": 66
+  }
+ },
+ "pro-surveillance-2": {
+  "Signaux à traiter": {
+   "x": 33,
+   "y": 170,
+   "w": 324,
+   "h": 24
+  },
+  "important": null,
+  "à surveiller": {
+   "x": 33,
+   "y": 238,
+   "w": 85,
+   "h": 22
+  }
+ },
+ "pro-whatsapp": {
+  "Mobile money": {
+   "x": 10,
+   "y": 331,
+   "w": 152,
+   "h": 37
+  },
+  "Comment souhaitez-vous payer": {
+   "x": 10,
+   "y": 141,
+   "w": 311,
+   "h": 182
+  },
+  "Parfait": null
+ },
+ "pro-whatsapp-2": {
+  "Mobile money": {
+   "x": 10,
+   "y": 331,
+   "w": 152,
+   "h": 37
+  },
+  "Comment souhaitez-vous payer": {
+   "x": 10,
+   "y": 141,
+   "w": 311,
+   "h": 182
+  },
+  "Parfait": {
+   "x": 10,
+   "y": 436,
+   "w": 311,
+   "h": 139
+  }
+ }
+}
