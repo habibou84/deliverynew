@@ -19,6 +19,7 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <env name="JIBIAT_MARCHAND_REFERRAL_TERMS" value="config"/>
         <env name="FEATURES_GRANTED" value="merchant_space"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>

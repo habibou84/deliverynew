@@ -28,7 +28,9 @@ use Jibiat\Socle\Contract\Contract;
  * du compte d'une boutique chez l'entreprise. Ni redirection, ni mot de passe, ni code :
  * - nouveau marchand, inscriptions ouvertes : compte créé et clé d'API rendue tout de suite ;
  * - nouveau marchand, inscriptions sur demande : l'équipe décide, la décision part chez Jibiat Marchand ;
- * - téléphone déjà client : jamais rattaché sans l'accord du marchand, demandé sur WhatsApp.
+ * - téléphone déjà client : jamais rattaché sans l'accord du marchand, demandé sur WhatsApp ;
+ * - boutique inscrite avec le lien d'invitation de l'entreprise (« invited », contrat 1.25) : compte ouvert ou
+ *   rattaché tout de suite, sans validation de l'équipe ni confirmation du marchand.
  * La clé ne passe que de serveur à serveur ; gardée chiffrée le temps de la remettre, 24 h au plus.
  */
 class DirectConnect
@@ -81,6 +83,7 @@ class DirectConnect
             // Un colis attend : l'entreprise a 24 h pour décider, ensuite la commande revient « à assigner »
             'decide_before' => ($data['waiting_orders'] ?? 0) > 0 ? now()->addHours(Contract::CONNECT_DIRECT_WAIT_HOURS) : null,
             'activity' => $data['activity'] ?? null,
+            'invited' => (bool) ($data['invited'] ?? false),
         ];
 
         return DB::transaction(function () use ($company, $base) {
@@ -99,10 +102,11 @@ class DirectConnect
                     return [$this->closed($base + ['merchant_id' => $existing->id], ConnectRequest::DECLINED, 'Votre compte chez cette entreprise est suspendu : contactez-la.'), true];
                 }
 
-                return [$this->askConfirmation($company, $existing, $base), true];
+                // Invité par l'entreprise : son numéro, vérifié par Jibiat Marchand, suffit à rattacher son compte
+                return [$base['invited'] ? $this->attachNow($company, $existing, $base) : $this->askConfirmation($company, $existing, $base), true];
             }
 
-            if ($company->merchantSignupOpen()) {
+            if ($base['invited'] || $company->merchantSignupOpen()) {
                 return [$this->openNow($company, $base), true];
             }
 
@@ -151,7 +155,22 @@ class DirectConnect
         $merchant = $this->connect->createMerchant($request);
 
         $this->grant($request, $merchant, null);
-        DB::afterCommit(fn () => $this->notifyStaff($company, new MerchantSignedUp($merchant, fromApp: 'Jibiat Marchand')));
+        DB::afterCommit(fn () => $this->notifyStaff($company, new MerchantSignedUp($merchant, fromApp: 'Jibiat Marchand', invited: $request->invited)));
+
+        return $request;
+    }
+
+    /**
+     * Compte existant d'un marchand invité par l'entreprise : rattaché tout de suite, l'équipe est prévenue.
+     *
+     * @param  array<string, mixed>  $base
+     */
+    private function attachNow(Company $company, Merchant $merchant, array $base): ConnectRequest
+    {
+        $request = ConnectRequest::create([...$base, 'status' => ConnectRequest::PENDING, 'merchant_id' => $merchant->id]);
+
+        $this->grant($request, $merchant, null);
+        DB::afterCommit(fn () => $this->notifyStaff($company, new MerchantSignedUp($merchant, fromApp: 'Jibiat Marchand', invited: true, existing: true)));
 
         return $request;
     }

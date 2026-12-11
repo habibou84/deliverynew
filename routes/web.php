@@ -42,6 +42,14 @@ Route::post('/paiements-wave/valider/{payment}', [WavePaymentValidationControlle
 Route::get('/marchand/confirmer-connexion/{connectRequest}', [ConnectConfirmController::class, 'show'])->middleware(['signed:relative', 'throttle:20,1'])->whereNumber('connectRequest')->name('connect.confirm');
 Route::post('/marchand/confirmer-connexion/{connectRequest}', [ConnectConfirmController::class, 'decide'])->middleware(['signed:relative', 'throttle:10,1'])->whereNumber('connectRequest');
 
+// Lien court d'invitation des e-commerçants (adresse de l'entreprise) : renvoie vers l'inscription Jibiat Marchand
+Route::get('/inviter', function () {
+    $company = app(Tenancy::class)->company();
+    abort_if($company === null || ! $company->isActive(), 404);
+
+    return redirect()->away($company->jibiatMarchandInviteUrl());
+})->middleware('throttle:120,1')->name('merchant-invite');
+
 // Bascule depuis l'ancienne application : le lien à usage unique ouvre la session sur Jibiat
 Route::get('/bascule/{ticket}', [LegacySwitchController::class, 'open'])->where('ticket', '[A-Za-z0-9]{48}')->middleware('throttle:30,1')->name('legacy-switch.open');
 

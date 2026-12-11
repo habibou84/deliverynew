@@ -328,6 +328,68 @@ class DirectConnectTest extends TestCase
         $this->assertSame(1, ApiKey::withoutGlobalScopes()->where('merchant_id', $this->merchant->id)->count());
     }
 
+    public function test_an_invited_store_is_connected_at_once_even_when_signup_is_on_request(): void
+    {
+        Notification::fake();
+        $this->company->update(['merchant_signup' => false]);
+        $demand = $this->demand(['invited' => true]);
+
+        $response = $this->signed('POST', '/api/public/connect/direct', $demand)->assertCreated();
+        $this->assertSame([], Contract::validate('connect-direct', $response->json()));
+        $response->assertJsonPath('data.status', 'connected');
+
+        $key = ApiKey::findValid($response->json('data.connection.api_key'));
+        $this->assertSame('Awa Mode', Merchant::withoutGlobalScopes()->find($key->merchant_id)->business_name);
+        $this->assertTrue(ConnectRequest::withoutGlobalScopes()->where('request_id', $demand['request_id'])->first()->invited);
+        // L'équipe est prévenue, sans rien avoir à valider
+        Notification::assertSentTo($this->admin, MerchantSignedUp::class, fn ($n) => $n->invited && str_contains($n->toArray($this->admin)['title'], 'vous a rejoint'));
+        Notification::assertNotSentTo($this->admin, ConnectRequestReceived::class);
+        Sanctum::actingAs($this->admin);
+        $this->getJson($this->at('rapide', '/api/v1/connect-requests'))->assertJsonPath('pending', 0);
+    }
+
+    public function test_an_invited_store_of_an_existing_merchant_is_attached_without_confirmation(): void
+    {
+        Notification::fake();
+        $demand = $this->demand(['invited' => true, 'owner' => ['phone' => $this->merchant->phone]]);
+
+        $response = $this->signed('POST', '/api/public/connect/direct', $demand)->assertCreated();
+        $this->assertSame([], Contract::validate('connect-direct', $response->json()));
+        $response->assertJsonPath('data.status', 'connected')->assertJsonPath('data.connection.merchant.id', $this->merchant->id);
+        $this->assertSame($this->merchant->id, ApiKey::findValid($response->json('data.connection.api_key'))->merchant_id);
+        $this->assertSame(1, Merchant::withoutGlobalScopes()->where('phone', $this->merchant->phone)->count());
+        Notification::assertSentTo($this->admin, MerchantSignedUp::class, fn ($n) => $n->invited && $n->existing);
+    }
+
+    public function test_an_invitation_never_opens_a_suspended_account_or_a_staff_number(): void
+    {
+        $this->merchant->update(['status' => 'suspended']);
+        $this->signed('POST', '/api/public/connect/direct', $this->demand(['invited' => true, 'owner' => ['phone' => $this->merchant->phone]]))
+            ->assertCreated()->assertJsonPath('data.status', 'declined')->assertJsonPath('data.connection', null);
+
+        $this->signed('POST', '/api/public/connect/direct', $this->demand(['invited' => true, 'owner' => ['phone' => $this->dispatcher->phone]]))
+            ->assertCreated()->assertJsonPath('data.status', 'declined');
+        $this->assertSame(0, ApiKey::withoutGlobalScopes()->where('client', 'jibiat-marchand')->count());
+    }
+
+    public function test_a_company_outside_the_directory_still_has_its_card_for_invitations(): void
+    {
+        $this->getJson($this->at('', '/api/public/directory/rapide'))->assertOk()
+            ->assertJsonPath('data.slug', 'rapide')->assertJsonPath('data.name', 'Rapide Express')
+            ->assertJsonPath('data.direct', true)->assertJsonPath('data.listed', true)
+            ->assertJsonPath('data.connect_url', 'https://rapide.jibiat.test/marchand/connecter');
+
+        // Retirée de l'annuaire : plus dans la liste, mais son lien d'invitation marche toujours
+        $this->company->update(['directory_listed' => false]);
+        $this->getJson($this->at('', '/api/public/directory'))->assertOk()->assertJsonCount(0, 'data');
+        $card = $this->getJson($this->at('', '/api/public/directory/rapide'))->assertOk()->assertJsonPath('data.listed', false);
+        $this->assertSame(['slug', 'name', 'url', 'connect_url', 'logo_url', 'phone', 'direct', 'listed'], array_keys($card->json('data')));
+
+        $this->getJson($this->at('', '/api/public/directory/inconnue'))->assertNotFound();
+        $this->company->update(['status' => 'suspended']);
+        $this->getJson($this->at('', '/api/public/directory/rapide'))->assertNotFound();
+    }
+
     public function test_the_directory_announces_the_direct_connection(): void
     {
         $this->getJson($this->at('', '/api/public/directory'))->assertOk()->assertJsonPath('data.0.direct', true);

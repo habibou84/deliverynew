@@ -8,6 +8,7 @@ use App\Models\Merchant;
 use App\Models\MerchantAppAccount;
 use App\Models\PremiumCard;
 use App\Models\PremiumLevel;
+use App\Services\Platform\ReferralTerms;
 use App\Services\Premium\PremiumCards;
 use App\Services\Premium\PremiumLevels;
 use Illuminate\Http\JsonResponse;
@@ -99,6 +100,7 @@ class PremiumProgramController extends Controller
 
         $settings = $this->premium->settings();
         $cards = PremiumCard::with(['merchant:id,business_name', 'offeredBy:id,name'])->latest('offered_at')->latest('id')->get();
+        $terms = app(ReferralTerms::class)->get();
         $referrals = MerchantAppAccount::query()->where('referred', true)->get(['earned_total', 'earned_month', 'plan_status']);
 
         return response()->json(['data' => [
@@ -126,8 +128,9 @@ class PremiumProgramController extends Controller
                 'paying' => $referrals->where('plan_status', 'active')->count(),
                 'earned_month' => (int) $referrals->sum('earned_month'),
                 'earned_total' => (int) $referrals->sum('earned_total'),
-                'rate' => (float) config('services.jibiat_marchand.referral_rate'),
-                'months' => (int) config('services.jibiat_marchand.referral_months'),
+                'enabled' => $terms['enabled'],
+                'rate' => $terms['rate'],
+                'months' => $terms['months'],
             ],
         ]]);
     }

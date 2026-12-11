@@ -102,6 +102,27 @@ class Directory
         ];
     }
 
+    /**
+     * Fiche courte (directory-company, contrat 1.25) : de quoi nommer l'entreprise et s'y connecter, sans ses chiffres.
+     *
+     * @return array<string, mixed>
+     */
+    public function card(Company $company): array
+    {
+        $logo = Branding::logoUrl($company);
+
+        return [
+            'slug' => $company->slug,
+            'name' => $company->name,
+            'url' => $company->url(),
+            'connect_url' => $company->url('/marchand/connecter'),
+            'logo_url' => $logo ? $company->url($logo) : null,
+            'phone' => $company->phone ?: null,
+            'direct' => true,
+            'listed' => self::listed()->whereKey($company->id)->exists(),
+        ];
+    }
+
     private function priceFrom(Company $company): ?int
     {
         $price = PricingRule::query()
