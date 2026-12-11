@@ -4,9 +4,13 @@ namespace App\Services\Platform;
 
 use App\Enums\PlatformTemplate;
 use App\Enums\Role;
+use App\Enums\UserStatus;
+use App\Jobs\AlertWaveValidator;
 use App\Models\PlatformInvoice;
+use App\Models\PlatformSetting;
 use App\Models\PlatformWavePayment;
 use App\Models\User;
+use App\Notifications\WavePaymentDecided;
 use App\Notifications\WavePaymentReceived;
 use App\Notifications\WavePaymentToValidate;
 use App\Services\Messaging\Gateways\SmsGateway;
@@ -23,10 +27,15 @@ use Throwable;
  * Paiement d'une facture de la plateforme par le lien marchand Wave : l'entreprise annonce le paiement (numéro qui
  * paie), paie dans Wave (lien ou QR code), puis appuie sur « J'ai payé ». Le validateur est prévenu à chaque étape
  * (WhatsApp depuis le numéro de Jibiat d'abord, puis e-mail, puis SMS, et toujours la cloche de la console) et confirme quand le message de Wave arrive : le paiement est
- * alors enregistré sur la facture.
+ * alors enregistré sur la facture. Quand un téléphone transmet les notifications de Wave Business (validation
+ * automatique, voir WaveNotifications), le validateur n'est prévenu que si le paiement déclaré n'a pas été validé seul
+ * au bout d'une minute.
  */
 class WavePayments
 {
+    /** Validation automatique : délai laissé à la notification de Wave Business avant de prévenir le validateur (secondes) */
+    public const AUTO_WAIT = 60;
+
     public function __construct(
         private readonly WaveSettings $settings,
         private readonly Billing $billing,
@@ -50,13 +59,23 @@ class WavePayments
             'payer_phone' => $payerPhone,
             'user_id' => $user->id,
         ]);
-        $this->alert($payment, claimed: false);
+        // Validation automatique en place : personne à prévenir tant que l'entreprise n'a pas déclaré avoir payé
+        if (! $this->automatic()) {
+            $this->alert($payment, claimed: false);
+        }
 
         return $payment->fresh();
     }
 
+    /** Un téléphone relié transmet les notifications de Wave Business : les paiements se valident seuls */
+    public function automatic(): bool
+    {
+        return filled(PlatformSetting::get('wave.gateway_token'));
+    }
+
     /**
-     * « J'ai payé » : seconde alerte, une seule fois par paiement.
+     * « J'ai payé » : alerte du validateur, une seule fois par paiement ; avec la validation automatique, seulement
+     * si le paiement attend encore une minute plus tard.
      */
     public function claim(PlatformWavePayment $payment): PlatformWavePayment
     {
@@ -64,9 +83,24 @@ class WavePayments
             return $payment;
         }
         $payment->update(['claimed_at' => now()]);
-        $this->alert($payment, claimed: true);
+        if ($this->automatic()) {
+            AlertWaveValidator::dispatch($payment->id)->delay(now()->addSeconds(self::AUTO_WAIT));
+        } else {
+            $this->alert($payment, claimed: true);
+        }
 
         return $payment->fresh();
+    }
+
+    /** Paiement déclaré payé et toujours pas validé : au validateur de décider (une seule alerte) */
+    public function alertIfStillPending(int $paymentId): void
+    {
+        $payment = PlatformWavePayment::find($paymentId);
+        if ($payment === null || $payment->status !== PlatformWavePayment::PENDING || $payment->claimed_at === null
+            || collect($payment->alerts ?? [])->contains(fn (array $a) => $a['claimed'] ?? false)) {
+            return;
+        }
+        $this->alert($payment, claimed: true);
     }
 
     /**
@@ -79,7 +113,7 @@ class WavePayments
             return $payment;
         }
 
-        return DB::transaction(function () use ($payment, $received, $actor, $note, $paidOn) {
+        $payment = DB::transaction(function () use ($payment, $received, $actor, $note, $paidOn) {
             $invoice = PlatformInvoice::query()->lockForUpdate()->findOrFail($payment->platform_invoice_id);
             if ($received && $invoice->status === PlatformInvoice::OPEN && $invoice->balance() > 0) {
                 $this->billing->recordPayment($invoice, [
@@ -94,6 +128,20 @@ class WavePayments
 
             return $payment->fresh();
         });
+        $this->tellCompany($payment);
+
+        return $payment;
+    }
+
+    /** Cloche des administrateurs de l'entreprise : paiement confirmé, ou pas retrouvé */
+    private function tellCompany(PlatformWavePayment $payment): void
+    {
+        try {
+            $admins = User::query()->where('company_id', $payment->company_id)->where('status', UserStatus::Active->value)->role(Role::Admin->value)->get();
+            Notification::send($admins, new WavePaymentDecided($payment->loadMissing('invoice')));
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /**

@@ -31,11 +31,13 @@ final class Outbox {
     private static final String JOURNAL = "journal";
     private static final int MAX_QUEUE = 200;
     private static final int MAX_JOURNAL = 40;
-    private static final long RETRY_MS = 60_000;
+    /** Nouveaux essais après un échec : vite d'abord (coupure brève du réseau), puis toutes les minutes */
+    private static final long[] RETRY_MS = {5_000, 15_000, 60_000};
 
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static boolean retryPlanned = false;
+    private static int failures = 0;
 
     private Outbox() {
     }
@@ -122,19 +124,26 @@ final class Outbox {
                 StringBuilder answer = new StringBuilder();
                 int status = post(context, item, answer);
                 if (status == 200) {
+                    failures = 0;
                     remove(context, item);
                     journal(context, outcome(answer.toString()) + " " + shorten(item.optString("text")));
                 } else if (status == 422) {
                     // Notification que le serveur ne peut pas lire : inutile de la renvoyer
                     remove(context, item);
                     journal(context, "Refusée par Jibiat : " + shorten(item.optString("text")));
-                } else {
+                } else if (status == 401) {
+                    // Code refusé : réessayer vite n'y change rien
+                    failures = RETRY_MS.length;
                     journal(context, refusal(status));
+                    retryLater(context);
+                    return;
+                } else {
+                    journal(context, "Jibiat a répondu " + status + ", nouvel essai dans " + nextRetry() + ".");
                     retryLater(context);
                     return;
                 }
             } catch (Exception e) {
-                journal(context, "Serveur injoignable, nouvel essai dans une minute (" + e.getMessage() + ").");
+                journal(context, "Serveur injoignable, nouvel essai dans " + nextRetry() + " (" + e.getMessage() + ").");
                 retryLater(context);
                 return;
             }
@@ -192,7 +201,25 @@ final class Outbox {
         if (status == 401) {
             return "Code de liaison refusé : reliez de nouveau le téléphone depuis la console.";
         }
-        return "Jibiat a répondu " + status + ", nouvel essai dans une minute.";
+        return "Jibiat a répondu " + status + ".";
+    }
+
+    private static long retryDelay() {
+        return RETRY_MS[Math.min(failures, RETRY_MS.length - 1)];
+    }
+
+    private static String nextRetry() {
+        long ms = retryDelay();
+        return ms >= 60_000 ? "une minute" : (ms / 1000) + " secondes";
+    }
+
+    /**
+     * Paiement reçu (« … reçu: Nom (numéro) a payé 200F … ») : le seul texte de Wave que Jibiat utilise. Les autres
+     * notifications du compte (achats, transferts, soldes) restent sur le téléphone.
+     */
+    static boolean isPaymentReceived(String text) {
+        String t = text.toLowerCase(java.util.Locale.ROOT);
+        return (t.contains("reçu") || t.contains("recu")) && (t.contains("a payé") || t.contains("a paye"));
     }
 
     private static synchronized void retryLater(final Context context) {
@@ -200,12 +227,14 @@ final class Outbox {
             return;
         }
         retryPlanned = true;
+        long delay = retryDelay();
+        failures++;
         MAIN.postDelayed(() -> {
             synchronized (Outbox.class) {
                 retryPlanned = false;
             }
             flush(context);
-        }, RETRY_MS);
+        }, delay);
     }
 
     private static synchronized JSONObject first(Context context) {

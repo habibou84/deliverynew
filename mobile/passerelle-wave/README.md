@@ -3,7 +3,9 @@
 Petite application Android (native, sans bibliothèque) à installer sur le téléphone où **Wave Business** reçoit les
 paiements de la plateforme. Elle lit la notification « Paiement réussi! … a payé 200F … » et la transmet à Jibiat
 (`POST /api/webhooks/wave-notifications`), qui valide seul le paiement annoncé du même numéro et du même montant
-(`app/Services/Platform/WaveNotifications.php`). Les notifications des autres applications ne sont pas lues.
+(`app/Services/Platform/WaveNotifications.php`). Les notifications des autres applications ne sont pas lues, et
+seuls les paiements reçus sont transmis : les autres notifications de Wave (achats, transferts, soldes) restent sur le
+téléphone.
 
 ## Installer
 1. Télécharger l'APK : GitHub › Actions › « Passerelle Wave » › dernière exécution › Artifacts.
@@ -20,7 +22,8 @@ paiements de la plateforme. Elle lit la notification « Paiement réussi! … a 
    remarque que l'étape 3 si Android refuse l'autorisation (« paramètre restreint »).
 
 ## À savoir
-- Le téléphone doit rester allumé et connecté. Réseau coupé : les notifications sont gardées et renvoyées.
+- Le téléphone doit rester allumé et connecté. Réseau coupé : les notifications sont gardées et renvoyées (nouvel
+  essai après 5 secondes, 15 secondes, puis toutes les minutes).
 - Les notifications de Wave Business doivent rester activées (l'annonce vocale n'est pas nécessaire).
 - Téléphone perdu ou changé : console › « Délier », ou « Relier un autre téléphone » (l'ancien code ne marche plus).
 - L'APK est signé avec la clé du dépôt (`app/passerelle.keystore`) pour qu'une nouvelle version s'installe par-dessus
