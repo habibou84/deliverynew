@@ -55,7 +55,8 @@ $couriers = Courier::withoutGlobalScopes()->where('company_id', $company->id)->w
 $merchants = Merchant::withoutGlobalScopes()->where('company_id', $company->id)->orderBy('id')->get()->values();
 
 // --- Planning : qui ramasse et qui livre où, avec un remplaçant ; automatismes en marche --------------
-$company->forceFill(['auto_pickup' => Company::AUTO_ON, 'auto_delivery' => true, 'automation_paused_at' => null, 'daily_cutoff_time' => '14:00'])->save();
+// (le colis passe d'un livreur à l'autre sans relais à confirmer : la journée est rejouée d'un trait)
+$company->forceFill(['auto_pickup' => Company::AUTO_ON, 'auto_delivery' => true, 'automation_paused_at' => null, 'daily_cutoff_time' => '14:00', 'relay_required' => false])->save();
 // Tous les livreurs en service ce matin
 $couriers->each(fn (Courier $c) => $c->forceFill(['is_available' => true])->saveQuietly());
 CourierRule::withoutGlobalScopes()->where('company_id', $company->id)->delete();

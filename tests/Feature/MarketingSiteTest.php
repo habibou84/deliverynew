@@ -52,6 +52,9 @@ class MarketingSiteTest extends TestCase
             ->assertSee('Compris dans le gratuit')
             ->assertSee('Comment je recharge mon solde Pro ?')
             ->assertSee('>PRO</span>', false)
+            ->assertSee('src="/marketing/videos/entreprise-paiement-porte-v.mp4"', false)
+            ->assertSee('src="/marketing/videos/entreprise-controle-livreurs-v.mp4"', false)
+            ->assertSee('src="/marketing/videos/entreprise-confirmation-client-v.mp4"', false)
             ->assertDontSee('essai gratuit')
             ->assertDontSee('Essai gratuit')
             ->assertDontSee('?formule=', false);

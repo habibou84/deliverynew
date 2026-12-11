@@ -59,6 +59,9 @@ $admin = User::where('phone', '+2250700000001')->firstOrFail();
 $zones = Zone::forCompany($company->id)->whereNull('parent_id')->where('is_shipping', false)->get()->keyBy('name');
 mt_srand(2026);
 
+// Le mois est rejoué sans les e-commerçants : la remise des retours n'attend pas leur confirmation
+$company->forceFill(['return_confirmation' => false])->save();
+
 // --- E-commerçants -----------------------------------------------------------
 $merchants = [Merchant::withoutGlobalScopes()->where('company_id', $company->id)->where('phone', '+2250500000001')->firstOrFail()];
 foreach ([
