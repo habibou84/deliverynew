@@ -33,6 +33,9 @@ class QuoteController extends Controller
             'merchant_id' => ['nullable', 'integer', Rule::exists('merchants', 'id')->where('company_id', $user->company_id)],
             'pickup_zone_id' => [Rule::requiredIf($user->merchant_id === null && ! $request->filled('merchant_id')), 'nullable', 'integer', $zone],
             'delivery_zone_id' => ['required_without_all:delivery_zone,delivery_place', 'nullable', 'integer', $zone],
+            // Codes de la liste commune (contrat 1.24), déjà traduits en zones ci-dessus
+            'pickup_place' => ['nullable', 'string', 'max:120'],
+            'delivery_place' => ['nullable', 'string', 'max:120'],
             'is_express' => ['sometimes', 'boolean'],
             'is_fragile' => ['sometimes', 'boolean'],
             'weight_kg' => ['nullable', 'numeric', 'min:0'],
@@ -42,6 +45,13 @@ class QuoteController extends Controller
         $merchant = $merchantId ? Merchant::findOrFail($merchantId) : (new Merchant)->forceFill(['company_id' => $user->company_id]);
         $pickupZone = Zone::findOrFail($data['pickup_zone_id'] ?? $merchant->pickup_zone_id);
         $deliveryZone = Zone::findOrFail($data['delivery_zone_id']);
+
+        // Point de départ choisi pour ce devis : l'entreprise doit y ramasser (comme à la création de la course)
+        if (isset($data['pickup_zone_id']) && ! $pickupZone->load('parent')->acceptsPickup()) {
+            throw ValidationException::withMessages([
+                isset($data['pickup_place']) ? 'pickup_place' : 'pickup_zone_id' => "Pas de ramassage à {$pickupZone->fullName()}.",
+            ]);
+        }
 
         return response()->json(['data' => [
             ...$pricing->quote($merchant, $pickupZone, $deliveryZone, $data)->toArray(),

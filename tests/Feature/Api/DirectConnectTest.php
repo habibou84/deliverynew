@@ -5,9 +5,13 @@ namespace Tests\Feature\Api;
 use App\Models\ApiKey;
 use App\Models\ConnectRequest;
 use App\Models\Merchant;
+use App\Models\PricingGrid;
+use App\Models\PricingGroup;
+use App\Models\PricingRule;
 use App\Models\User;
 use App\Notifications\ConnectRequestReceived;
 use App\Notifications\MerchantSignedUp;
+use App\Notifications\TariffsRequested;
 use App\Services\Connect\DirectConnect;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -112,6 +116,75 @@ class DirectConnectTest extends TestCase
         // Une entreprise qui ne figure pas dans l'annuaire n'est pas proposée
         $this->company->update(['directory_listed' => false]);
         $this->postJson($this->at('', '/api/public/directory/quotes'), ['delivery_place' => 'abidjan-yopougon'])->assertJsonCount(0, 'data');
+    }
+
+    public function test_a_company_that_does_not_pick_up_at_the_departure_cannot_be_chosen(): void
+    {
+        // Point de départ desservi : prix du vrai trajet, ramassage confirmé
+        $this->postJson($this->at('', '/api/public/directory/quotes'), ['delivery_place' => 'abidjan-yopougon', 'pickup_place' => 'abidjan-cocody-angre'])
+            ->assertJsonPath('data.0.covered', true)->assertJsonPath('data.0.pickup_covered', true);
+
+        // Sans point de départ : comme avant, rien n'est dit du ramassage
+        $this->postJson($this->at('', '/api/public/directory/quotes'), ['delivery_place' => 'abidjan-yopougon'])
+            ->assertJsonPath('data.0.pickup_covered', null);
+
+        // L'entreprise n'a pas de zone à Marcory : elle n'y ramasse pas
+        $response = $this->postJson($this->at('', '/api/public/directory/quotes'), ['delivery_place' => 'abidjan-yopougon', 'pickup_place' => 'abidjan-marcory'])
+            ->assertJsonPath('data.0.covered', false)->assertJsonPath('data.0.pickup_covered', false)->assertJsonPath('data.0.total', null);
+        $this->assertSame([], Contract::validate('directory-quotes', $response->json()));
+        $this->assertStringContainsString('Ne ramasse pas', $response->json('data.0.message'));
+
+        // Ramassage coupé à Cocody : même refus
+        $this->cocody->update(['is_pickup' => false]);
+        $this->postJson($this->at('', '/api/public/directory/quotes'), ['delivery_place' => 'abidjan-yopougon', 'pickup_place' => 'abidjan-cocody-angre'])
+            ->assertJsonPath('data.0.pickup_covered', false)->assertJsonPath('data.0.message', 'Ne ramasse pas à Cocody.');
+    }
+
+    public function test_tariffs_of_a_company_are_public_from_a_departure_place(): void
+    {
+        // Sans point de départ : on sait seulement si des tarifs existent
+        $this->getJson($this->at('', '/api/public/directory/rapide/tariffs'))->assertOk()
+            ->assertJsonPath('data.defined', true)->assertJsonPath('data.pickup', null)->assertJsonCount(0, 'data.lines');
+
+        $response = $this->getJson($this->at('', '/api/public/directory/rapide/tariffs?pickup_place=abidjan-cocody-angre'))->assertOk();
+        $this->assertSame([], Contract::validate('tariffs', $response->json()));
+        $response->assertJsonPath('data.pickup.covered', true)->assertJsonPath('data.pickup.zone', 'Cocody');
+        $lines = collect($response->json('data.lines'))->keyBy('zone');
+        $this->assertSame(1500, $lines['Yopougon']['price']);
+        $this->assertSame('abidjan-yopougon', $lines['Yopougon']['place']);
+
+        // Elle ne ramasse pas là : dit, sans liste
+        $response = $this->getJson($this->at('', '/api/public/directory/rapide/tariffs?pickup_place=abidjan-marcory'))->assertOk();
+        $this->assertSame([], Contract::validate('tariffs', $response->json()));
+        $response->assertJsonPath('data.pickup.covered', false)->assertJsonCount(0, 'data.lines');
+
+        // Hors annuaire : inconnue
+        $this->getJson($this->at('', '/api/public/directory/inconnue/tariffs'))->assertNotFound();
+    }
+
+    public function test_tariffs_not_defined_are_said_so_and_a_store_can_ask_for_them(): void
+    {
+        Notification::fake();
+        PricingRule::query()->delete();
+        PricingGroup::query()->delete();
+        PricingGrid::query()->update(['base_price' => null]);
+
+        $response = $this->getJson($this->at('', '/api/public/directory/rapide/tariffs?pickup_place=abidjan-cocody'))->assertOk();
+        $this->assertSame([], Contract::validate('tariffs', $response->json()));
+        $response->assertJsonPath('data.defined', false)->assertJsonCount(0, 'data.lines');
+
+        // La demande doit être signée
+        $demand = Contract::example('tariff-request');
+        unset($demand['$schema']);
+        $this->postJson($this->at('rapide', '/api/public/connect/direct/tariff-requests'), $demand)->assertStatus(401);
+
+        $response = $this->signed('POST', '/api/public/connect/direct/tariff-requests', $demand)->assertOk();
+        $this->assertSame([], Contract::validate('tariff-request-received', $response->json()));
+        Notification::assertSentTo($this->admin, TariffsRequested::class, fn ($n) => $n->store === 'Awa Mode' && str_contains($n->toArray($this->admin)['body'], '+2250708091011'));
+
+        // Une seule relance par jour pour la même boutique
+        $this->signed('POST', '/api/public/connect/direct/tariff-requests', $demand)->assertOk();
+        Notification::assertSentToTimes($this->admin, TariffsRequested::class, 1);
     }
 
     public function test_an_unsigned_or_badly_signed_call_is_refused(): void
