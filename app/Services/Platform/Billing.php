@@ -15,6 +15,7 @@ use App\Models\Plan;
 use App\Models\PlatformCredit;
 use App\Models\PlatformInvoice;
 use App\Models\PlatformPayment;
+use App\Models\PlatformWavePayment;
 use App\Models\PremiumCard;
 use App\Models\User;
 use App\Notifications\PlatformBillingNotice;
@@ -463,6 +464,13 @@ class Billing
         if (! $invoice->isPurchase()) {
             throw ValidationException::withMessages(['invoice' => 'Seul un achat peut être annulé ici.']);
         }
+        // Paiement Wave déclaré payé, en vérification : l'argent est peut-être parti, on n'annule plus
+        $pending = PlatformWavePayment::query()->where('platform_invoice_id', $invoice->id)->where('status', PlatformWavePayment::PENDING);
+        if ((clone $pending)->whereNotNull('claimed_at')->exists()) {
+            throw ValidationException::withMessages(['invoice' => 'Votre paiement est en vérification : cet achat ne peut plus être annulé. Contactez-nous en cas d\'erreur.']);
+        }
+        // Paiement annoncé puis abandonné : il n'attend plus rien
+        $pending->update(['status' => PlatformWavePayment::MISSING, 'decided_at' => now()]);
         $this->void($invoice, 'Achat annulé par l\'entreprise');
     }
 

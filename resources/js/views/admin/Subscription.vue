@@ -3,6 +3,14 @@
     <h1 class="text-xl font-bold">Mon abonnement</h1>
 
     <template v-if="summary">
+      <!-- Paiement Wave qui vient d'être confirmé -->
+      <div v-if="confirmed" class="card space-y-2 p-5 text-center ring-2 ring-emerald-300" role="status">
+        <p class="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-600 text-3xl text-white" aria-hidden="true">✓</p>
+        <p class="text-lg font-bold">Paiement confirmé</p>
+        <p class="text-sm text-slate-600">{{ confirmed.text }}</p>
+        <button class="btn-primary mx-auto" @click="confirmed = null">Parfait</button>
+      </div>
+
       <!-- Formule à choisir par l'entreprise -->
       <div v-if="summary.plan_offers" class="card space-y-3 p-4 text-sm ring-2 ring-red-300">
         <div>
@@ -38,73 +46,73 @@
         </div>
       </div>
 
-      <!-- À la course livrée : gratuit sans limite, Pro payé d'avance en packs de courses -->
+      <!-- À la course livrée : un cadre par sujet (solde du Pro, recharge, contenu du Pro, gratuit) -->
       <template v-if="perDelivery">
-        <div class="card space-y-3 p-4 text-sm">
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <h2 class="text-base font-semibold">Gratuit, sans limite</h2>
-              <p class="text-slate-600">Courses, livreurs, caisse, reversements, étiquettes et suivi : rien à payer, jamais de blocage.</p>
+        <section class="space-y-1.5">
+          <h2 class="section-label">Mon solde Pro</h2>
+          <div :class="['card space-y-3 p-4 text-sm', pro.active ? '' : 'ring-2 ring-amber-300']">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <p :class="['text-4xl font-extrabold leading-none', pro.credits <= 0 ? 'text-red-700' : pro.low ? 'text-amber-700' : '']">{{ pro.credits.toLocaleString('fr-FR') }}</p>
+                <p class="mt-1 text-slate-600">course{{ Math.abs(pro.credits) > 1 ? 's' : '' }} Pro{{ pro.days_left !== null ? ` · environ ${pro.days_left} jour${pro.days_left > 1 ? 's' : ''}` : '' }}</p>
+              </div>
+              <label class="flex flex-none cursor-pointer items-center gap-2 whitespace-nowrap font-medium">
+                <input type="checkbox" class="h-5 w-5 accent-emerald-700" :checked="pro.enabled" :disabled="savingPro" @change="togglePro($event.target.checked)">
+                {{ pro.enabled ? 'Pro allumé' : 'Pro éteint' }}
+              </label>
             </div>
-            <span class="flex-none whitespace-nowrap rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">Toujours actif</span>
-          </div>
-        </div>
-
-        <div :class="['card space-y-4 p-4 text-sm', pro.active ? '' : 'ring-2 ring-amber-300']">
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <h2 class="text-base font-semibold">Pro</h2>
-              <p class="text-slate-600">Automatisation, modules avancés et Jibiat IA. Une course est retirée de votre solde seulement quand elle est livrée : annulée, échouée ou retournée, elle ne coûte rien.</p>
-            </div>
-            <label class="flex flex-none cursor-pointer items-center gap-2 whitespace-nowrap font-medium">
-              <input type="checkbox" class="h-5 w-5 accent-emerald-700" :checked="pro.enabled" :disabled="savingPro" @change="togglePro($event.target.checked)">
-              {{ pro.enabled ? 'Pro allumé' : 'Pro éteint' }}
-            </label>
-          </div>
-
-          <div class="grid gap-3 sm:grid-cols-3">
-            <div class="rounded-lg bg-slate-50 p-3">
-              <p class="text-slate-600">Solde</p>
-              <p :class="['text-2xl font-bold', pro.credits <= 0 ? 'text-red-700' : pro.low ? 'text-amber-700' : '']">{{ pro.credits.toLocaleString('fr-FR') }}</p>
-              <p class="text-xs text-slate-600">course{{ Math.abs(pro.credits) > 1 ? 's' : '' }} Pro{{ pro.days_left !== null ? ` · environ ${pro.days_left} jour${pro.days_left > 1 ? 's' : ''}` : '' }}</p>
-            </div>
-            <div class="rounded-lg bg-slate-50 p-3">
-              <p class="text-slate-600">Livrées ce mois-ci</p>
-              <p class="text-2xl font-bold">{{ pro.billed_this_month.toLocaleString('fr-FR') }}</p>
-              <p class="text-xs text-slate-600">comptées dans le solde</p>
-            </div>
-            <div class="rounded-lg bg-slate-50 p-3">
-              <p class="text-slate-600">Actions Jibiat IA</p>
-              <p class="text-2xl font-bold">{{ pro.ai_credits.toLocaleString('fr-FR') }}</p>
-              <p class="text-xs text-slate-600">comprises dans vos packs</p>
-            </div>
-          </div>
-
-          <p v-if="!pro.enabled" class="rounded-lg bg-slate-100 p-3">Le Pro est éteint : rien n'est compté et ses modules sont à l'arrêt. Votre solde est gardé.</p>
-          <p v-else-if="pro.active && pro.credits <= 0" class="rounded-lg bg-amber-50 p-3 text-amber-900">Solde épuisé : le Pro reste en service jusqu'à ce soir. Rechargez pour le garder demain ; les courses comptées d'ici là seront reprises sur votre recharge.</p>
-          <p v-else-if="!pro.active" class="rounded-lg bg-amber-50 p-3 text-amber-900">Solde épuisé : le Pro est à l'arrêt. Vos courses continuent normalement. Rechargez pour le remettre en service.</p>
-          <p v-else-if="pro.low" class="rounded-lg bg-amber-50 p-3 text-amber-900">Solde bas : pensez à recharger.</p>
-
-          <div>
-            <h3 class="mb-2 font-semibold">Recharger</h3>
-            <div class="grid gap-2 sm:grid-cols-3">
-              <div v-for="p in summary.prepaid.purchases" :key="p.quantity" class="flex flex-col gap-1 rounded-lg border p-3">
-                <p class="font-medium">{{ p.quantity.toLocaleString('fr-FR') }} courses</p>
-                <p class="text-lg font-bold">{{ money(p.total) }}</p>
-                <p class="flex-1 text-xs text-slate-600">{{ money(p.unit_price) }} par course livrée · {{ p.quantity.toLocaleString('fr-FR') }} actions Jibiat IA comprises</p>
-                <button class="btn-primary !py-1" :disabled="buying" @click="buy(p)">Acheter et payer</button>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="rounded-lg bg-slate-50 p-2.5">
+                <p class="text-lg font-bold">{{ pro.billed_this_month.toLocaleString('fr-FR') }}</p>
+                <p class="text-xs text-slate-600">livrées ce mois-ci, comptées dans le solde</p>
+              </div>
+              <div class="rounded-lg bg-slate-50 p-2.5">
+                <p class="text-lg font-bold">{{ pro.ai_credits.toLocaleString('fr-FR') }}</p>
+                <p class="text-xs text-slate-600">actions Jibiat IA, comprises dans vos packs</p>
               </div>
             </div>
-            <p class="mt-2 text-xs text-slate-600">Sans date limite. Le pack est ajouté à votre solde dès que le paiement est confirmé.</p>
+            <p v-if="!pro.enabled" class="rounded-lg bg-slate-100 p-3">Le Pro est éteint : rien n'est compté et ses modules sont à l'arrêt. Votre solde est gardé.</p>
+            <p v-else-if="pro.active && pro.credits <= 0" class="rounded-lg bg-amber-50 p-3 text-amber-900">Solde épuisé : le Pro reste en service jusqu'à ce soir. Rechargez pour le garder demain ; les courses comptées d'ici là seront reprises sur votre recharge.</p>
+            <p v-else-if="!pro.active" class="rounded-lg bg-amber-50 p-3 text-amber-900">Solde épuisé : le Pro est à l'arrêt. Vos courses continuent normalement. Rechargez pour le remettre en service.</p>
+            <p v-else-if="pro.low" class="rounded-lg bg-amber-50 p-3 text-amber-900">Solde bas : pensez à recharger.</p>
+            <p class="text-xs text-slate-600">Une course est retirée du solde seulement quand elle est livrée : annulée, échouée ou retournée, elle ne coûte rien.</p>
           </div>
+        </section>
 
-          <div>
-            <h3 class="mb-1 font-semibold">Compris dans le Pro</h3>
+        <section class="space-y-1.5">
+          <h2 class="section-label">Recharger mon solde</h2>
+          <div class="card space-y-2 p-4 text-sm">
+            <p class="text-slate-600">Paiement en une fois, sans date limite. Ce n'est pas un abonnement : vous rechargez quand vous voulez.</p>
+            <div v-for="p in summary.prepaid.purchases" :key="p.quantity" class="flex items-center justify-between gap-3 rounded-lg border p-3">
+              <div class="min-w-0">
+                <p class="font-semibold">+ {{ p.quantity.toLocaleString('fr-FR') }} courses</p>
+                <p class="text-xs text-slate-600">{{ money(p.unit_price) }} par course livrée · {{ p.quantity.toLocaleString('fr-FR') }} actions Jibiat IA</p>
+              </div>
+              <div class="flex flex-none items-center gap-3">
+                <p class="text-base font-bold">{{ money(p.total) }}</p>
+                <button class="btn-primary !py-1" :disabled="buying" @click="buy(p)">Acheter</button>
+              </div>
+            </div>
+            <p class="text-xs text-slate-600">Les courses sont ajoutées à votre solde dès que le paiement est confirmé.</p>
+          </div>
+        </section>
+
+        <section class="space-y-1.5">
+          <h2 class="section-label">Ce que le Pro comprend</h2>
+          <div class="card p-4 text-sm">
             <ul class="grid gap-x-4 gap-y-1 sm:grid-cols-2">
               <li v-for="f in summary.features" :key="f.key" :class="f.included ? '' : 'text-slate-600'">{{ f.included ? '✓' : '○' }} {{ f.label }}</li>
             </ul>
           </div>
-        </div>
+        </section>
+
+        <section class="space-y-1.5">
+          <h2 class="section-label">Gratuit, sans limite</h2>
+          <div class="card flex items-start justify-between gap-3 p-4 text-sm">
+            <p class="text-slate-600">Courses, livreurs, caisse, reversements, étiquettes et suivi : rien à payer, jamais de blocage.</p>
+            <span class="flex-none whitespace-nowrap rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">Toujours actif</span>
+          </div>
+        </section>
       </template>
 
       <div v-else class="card p-4">
@@ -240,32 +248,37 @@
         <p class="text-xs text-slate-600">Seules les courses prises en charge sont facturées : ramassées par un livreur ou préparées à l'entrepôt. Une course annulée, refusée ou jamais traitée n'est pas comptée.</p>
       </div>
 
-      <div class="card overflow-x-auto">
-        <h2 class="font-semibold p-4 pb-2">Factures</h2>
-        <table class="w-full text-sm">
-          <thead class="bg-slate-50 text-left text-slate-600">
-            <tr><th class="p-2">Facture</th><th class="p-2">Période</th><th class="p-2 text-right">Total</th><th class="p-2 text-right">Reste</th><th class="p-2">Échéance</th><th class="p-2">Statut</th><th class="p-2" /></tr>
-          </thead>
-          <tbody class="divide-y">
-            <tr v-for="i in summary.invoices" :key="i.id">
-              <td class="p-2 font-mono"><RouterLink :to="`/admin/abonnement/factures/${i.id}`" class="text-blue-600">{{ i.number }}</RouterLink></td>
-              <td class="p-2">{{ i.period_label || i.period }}</td>
-              <td class="p-2 text-right">{{ money(i.total) }}</td>
-              <td class="p-2 text-right">{{ money(i.balance) }}</td>
-              <td class="p-2">{{ date(i.due_at) }}</td>
-              <td class="p-2"><InvoiceStatus :invoice="i" /></td>
-              <td class="p-2 text-right whitespace-nowrap">
-                <template v-if="summary.wave && i.status === 'open' && i.balance > 0">
-                  <span v-if="pendingFor(i)?.claimed_at" class="text-xs text-slate-600">Paiement Wave en vérification</span>
-                  <button v-else class="btn-primary !py-1" @click="openWave(i)">Payer avec Wave</button>
-                </template>
-                <button v-if="i.kind !== 'subscription' && i.status === 'open' && !i.amount_paid && !pendingFor(i)?.claimed_at" class="ml-1 text-xs font-semibold text-red-700" @click="cancelPurchase(i)">Annuler</button>
-              </td>
-            </tr>
-            <tr v-if="!summary.invoices.length"><td colspan="7" class="p-4 text-center text-slate-600">Aucune facture pour l'instant.</td></tr>
-          </tbody>
-        </table>
-      </div>
+      <section class="space-y-1.5">
+        <h2 class="section-label">Factures</h2>
+        <div class="card divide-y text-sm">
+          <div v-for="i in summary.invoices" :key="i.id" class="space-y-2 p-3">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="font-semibold">{{ i.period_label || i.period }}</p>
+                <p class="text-xs text-slate-600">
+                  <RouterLink :to="`/admin/abonnement/factures/${i.id}`" class="font-mono text-blue-600">{{ i.number }}</RouterLink>
+                  · {{ money(i.total) }}<template v-if="i.balance && i.balance !== i.total"> · reste {{ money(i.balance) }}</template>
+                  <template v-if="i.status === 'open'"> · échéance {{ date(i.due_at) }}</template>
+                </p>
+              </div>
+              <!-- Déclaré payé : en vérification, plus rien à faire ni à annuler -->
+              <span v-if="i.status === 'open' && pendingFor(i)?.claimed_at" class="flex-none whitespace-nowrap rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800">En vérification</span>
+              <InvoiceStatus v-else :invoice="i" class="flex-none" />
+            </div>
+            <template v-if="i.status === 'open' && i.balance > 0">
+              <p v-if="pendingFor(i)?.claimed_at" class="text-xs text-slate-600">
+                Payé depuis le {{ pendingFor(i).payer_phone }} à {{ time(pendingFor(i).claimed_at) }}. Nous vérifions la réception : vous serez prévenu.
+              </p>
+              <div v-else class="flex flex-wrap items-center gap-3">
+                <button v-if="summary.wave" class="btn-primary !py-1" @click="openWave(i)">{{ pendingFor(i) ? 'Reprendre le paiement' : 'Payer avec Wave' }}</button>
+                <!-- Annulable seulement tant qu'aucun paiement n'est lancé -->
+                <button v-if="cancellable(i) && !pendingFor(i)" class="text-xs font-semibold text-slate-600 underline" @click="cancelPurchase(i)">Annuler cet achat</button>
+              </div>
+            </template>
+          </div>
+          <p v-if="!summary.invoices.length" class="p-4 text-center text-slate-600">Aucune facture pour l'instant.</p>
+        </div>
+      </section>
     </template>
     <p v-else class="text-slate-600">Chargement…</p>
 
@@ -279,32 +292,47 @@
         <p v-if="wave.error" class="field-error">{{ wave.error }}</p>
         <button class="btn-primary w-full" :disabled="wave.busy">{{ wave.busy ? 'Un instant…' : 'Continuer' }}</button>
       </form>
-      <div v-else class="space-y-5 text-sm">
+      <!-- Déclaré payé : vérification en cours, la fenêtre se ferme seule à la confirmation -->
+      <div v-else-if="wave.payment.claimed_at" class="space-y-4 text-sm">
+        <div class="rounded-lg bg-slate-50 p-4 text-center" role="status">
+          <span class="mx-auto mb-2 block h-10 w-10 animate-spin rounded-full border-4 border-sky-200 border-t-sky-600" aria-hidden="true" />
+          <p class="text-lg font-bold">Nous vérifions votre paiement…</p>
+          <p class="mt-1 text-slate-600">{{ money(wave.payment.amount) }} · en général moins d'une minute</p>
+        </div>
+        <ol class="space-y-2">
+          <li class="flex items-center gap-2"><span class="step-done">✓</span>Paiement annoncé</li>
+          <li class="flex items-center gap-2"><span class="step-done">✓</span>Paiement fait dans Wave</li>
+          <li class="flex items-start gap-2"><span class="step-now">3</span><span><b>Vérification en cours</b><span class="block text-xs text-slate-600">Rien à faire : cette page se met à jour toute seule.</span></span></li>
+        </ol>
+        <p v-if="waveSlow" class="rounded-lg bg-amber-50 p-3 text-amber-900">
+          La vérification prend plus de temps que d'habitude. Notre équipe s'en occupe : vous recevrez une notification dès que c'est confirmé. Vous pouvez fermer cette fenêtre.
+        </p>
+        <button class="btn-secondary w-full" @click="wave.open = false">Fermer, je serai prévenu</button>
+      </div>
+      <div v-else class="space-y-4 text-sm">
         <div class="rounded-lg bg-slate-50 p-4 text-center">
-          <p class="text-2xl font-bold">{{ money(wave.payment.amount) }} à payer</p>
-          <p class="mt-1 text-slate-600">Depuis le numéro Wave {{ wave.payment.payer_phone }}</p>
-          <p class="mt-1 text-xs text-slate-600">Facture {{ wave.invoice?.number }} · {{ wave.invoice?.period_label }}</p>
+          <p class="text-2xl font-bold">{{ money(wave.payment.amount) }}</p>
+          <p class="mt-1 text-slate-600">{{ wave.invoice?.period_label }} · depuis le {{ wave.payment.payer_phone }}</p>
         </div>
 
-        <section class="space-y-3">
-          <h3 class="flex items-center gap-2 font-semibold"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-sky-600 text-xs text-white">1</span>Payez avec Wave</h3>
-          <!-- Téléphone : le bouton d'abord ; ordinateur : le code QR d'abord (on paie avec son téléphone) -->
-          <div class="flex flex-col gap-3">
-            <a v-if="wave.payment.link" :href="wave.payment.link" target="_blank" rel="noopener" class="order-1 flex w-full justify-center rounded-lg bg-sky-600 px-4 py-3 font-semibold text-white hover:bg-sky-700 md:order-2">Cliquez ici pour payer avec Wave</a>
-            <div v-if="summary?.wave?.qr_url" class="order-2 flex flex-col items-center gap-2 md:order-1">
-              <p class="text-slate-600">{{ wave.payment.link ? 'ou scannez ce code QR avec l\'application Wave' : 'Scannez ce code QR avec l\'application Wave' }}</p>
-              <img :src="summary.wave.qr_url" alt="Code QR Wave de Jibiat" class="h-52 w-52 rounded bg-white object-contain ring-1 ring-slate-200">
-            </div>
+        <!-- Téléphone : le bouton d'abord ; ordinateur : le code QR d'abord (on paie avec son téléphone) -->
+        <div class="flex flex-col gap-3">
+          <a v-if="wave.payment.link" :href="wave.payment.link" target="_blank" rel="noopener" class="order-1 flex w-full justify-center rounded-lg bg-sky-600 px-4 py-3 font-semibold text-white hover:bg-sky-700 md:order-2">Payer {{ money(wave.payment.amount) }} avec Wave</a>
+          <div v-if="summary?.wave?.qr_url" class="order-2 flex flex-col items-center gap-2 md:order-1">
+            <p class="text-slate-600">{{ wave.payment.link ? 'ou scannez ce code QR avec l\'application Wave' : 'Scannez ce code QR avec l\'application Wave' }}</p>
+            <img :src="summary.wave.qr_url" alt="Code QR Wave de Jibiat" class="h-44 w-44 rounded bg-white object-contain ring-1 ring-slate-200">
           </div>
-        </section>
+        </div>
 
-        <section class="space-y-2 border-t pt-4">
-          <h3 class="flex items-center gap-2 font-semibold"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-700 text-xs text-white">2</span>Confirmez votre paiement</h3>
-          <p class="text-slate-600">Une fois le paiement fait dans Wave :</p>
-          <p v-if="wave.error" class="field-error">{{ wave.error }}</p>
-          <button class="w-full rounded-lg bg-emerald-700 px-4 py-3 font-semibold text-white hover:bg-emerald-800 disabled:opacity-60" :disabled="wave.busy" @click="claimWave">{{ wave.busy ? 'Envoi…' : 'Cliquez ici pour confirmer votre paiement' }}</button>
-          <p class="text-xs text-slate-600">Nous vérifions la réception, puis le paiement est enregistré sur la facture.</p>
-        </section>
+        <ol class="space-y-2 border-t pt-3">
+          <li class="flex items-center gap-2"><span class="step-done">✓</span>Paiement annoncé</li>
+          <li class="flex items-start gap-2"><span class="step-now">2</span><span><b>En attente de votre paiement</b><span class="block text-xs text-slate-600">Payez dans Wave, puis revenez ici et appuyez sur « J'ai payé ».</span></span></li>
+          <li class="flex items-center gap-2 text-slate-500"><span class="step-todo">3</span>Vérification, en général moins d'une minute</li>
+        </ol>
+
+        <p v-if="wave.error" class="field-error">{{ wave.error }}</p>
+        <button class="w-full rounded-lg bg-emerald-700 px-4 py-3 font-semibold text-white hover:bg-emerald-800 disabled:opacity-60" :disabled="wave.busy" @click="claimWave">{{ wave.busy ? 'Envoi…' : 'J\'ai payé' }}</button>
+        <button v-if="wave.invoice && cancellable(wave.invoice)" type="button" class="block w-full text-center text-xs text-slate-600 underline" :disabled="wave.busy" @click="cancelPurchase(wave.invoice)">Je ne veux plus payer : annuler cet achat</button>
       </div>
     </Modal>
 
@@ -526,10 +554,15 @@ async function choosePlan(offer) {
   }
 }
 
+// Un achat (pack, livreur en plus…) s'annule tant qu'il n'est pas payé, même en partie ; une facture d'abonnement, jamais
+const cancellable = (invoice) => invoice.kind !== 'subscription' && invoice.status === 'open' && !invoice.amount_paid
+const time = (iso) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+
 async function cancelPurchase(invoice) {
-  if (!await confirmDialog(`Annuler l'achat ${invoice.number} ?`)) return
+  if (!await confirmDialog(`Annuler l'achat ${invoice.number} ? Si vous avez déjà payé dans Wave, n'annulez pas : appuyez sur « J'ai payé ».`)) return
   try {
     await http.delete(`/subscription/purchases/${invoice.id}`)
+    if (wave.invoice?.id === invoice.id) wave.open = false
     await load()
   } catch (e) {
     toasts.error(apiErrorMessage(e))
@@ -562,9 +595,14 @@ async function startWave() {
 // retour de l'application Wave.
 let waveTimer = null
 let waveChecking = false
+// Paiement qui vient d'être confirmé (carte en tête de page) ; heure courante, pour dire quand la vérification tarde
+const confirmed = ref(null)
+const clock = ref(Date.now())
+const waveSlow = computed(() => !!wave.payment?.claimed_at && clock.value - new Date(wave.payment.claimed_at).getTime() > 60000)
 const waveWatched = () => [...(summary.value?.wave_pending ?? []).map((p) => p.id), ...(wave.open && wave.payment ? [wave.payment.id] : [])]
 
 async function checkWave() {
+  clock.value = Date.now()
   const watched = waveWatched()
   if (!watched.length || waveChecking || document.hidden) return
   waveChecking = true
@@ -574,9 +612,20 @@ async function checkWave() {
     if (!decided.length) return
     const received = decided.find((s) => s.status === 'received')
     if (wave.open && decided.some((s) => s.id === wave.payment?.id)) wave.open = false
+    const before = summary.value?.pro?.credits
+    const invoice = received && summary.value?.invoices?.find((i) => i.id === received.invoice_id)
     await Promise.all([load(), useAuthStore().fetchUser().catch(() => {})])
-    if (received) toasts.success('Paiement reçu : votre facture est payée. Merci !')
-    else toasts.error('Votre paiement Wave n\'a pas été retrouvé. Vérifiez dans Wave, puis réessayez ou contactez-nous.')
+    if (received) {
+      // Pack de courses : ce qui a été ajouté et le nouveau solde
+      const after = summary.value?.pro?.credits
+      const added = before !== undefined && after !== undefined ? after - before : 0
+      confirmed.value = {
+        text: added > 0
+          ? `${added.toLocaleString('fr-FR')} courses ajoutées · nouveau solde : ${after.toLocaleString('fr-FR')} courses`
+          : `Votre facture ${invoice?.number ?? ''} est payée. Merci !`,
+      }
+      window.scrollTo?.({ top: 0, behavior: 'smooth' })
+    } else toasts.error('Votre paiement Wave n\'a pas été retrouvé. Vérifiez dans Wave, puis réessayez ou contactez-nous.')
   } catch {
     // Réseau coupé un instant : nouvel essai au prochain tour
   } finally {
@@ -597,9 +646,9 @@ async function claimWave() {
   wave.busy = true
   wave.error = ''
   try {
-    await http.post(`/subscription/wave-payments/${wave.payment.id}/paid`)
-    wave.open = false
-    toasts.success(`Merci ! Nous vérifions votre paiement de ${money(wave.payment.amount)}. Cette page se met à jour dès qu'il est confirmé.`)
+    // La fenêtre reste ouverte sur « vérification en cours » et se ferme seule à la confirmation
+    wave.payment = (await http.post(`/subscription/wave-payments/${wave.payment.id}/paid`)).data.data
+    clock.value = Date.now()
     await load()
   } catch (e) {
     wave.error = apiErrorMessage(e)
