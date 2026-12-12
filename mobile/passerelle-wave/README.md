@@ -21,6 +21,21 @@ téléphone.
    Orange Money (« Transfert de … recu de … ») sont transmis ; les autres SMS ne sont ni lus ni envoyés. Même
    remarque que l'étape 3 si Android refuse l'autorisation (« paramètre restreint »).
 
+8. Étape « Sonnerie des paiements à valider » : autoriser les notifications (et l'affichage plein écran sur
+   Android 14 et plus), puis « Essayer la sonnerie ».
+
+## Téléphone dédié aux paiements (version 2.0)
+- **Écran principal** : il reste allumé. Le dernier paiement reçu s'affiche en grand (vert : validé ; orange : reçu
+  mais aucun paiement annoncé ne correspond), avec un son bref.
+- **Service permanent** (`Watch`) : il repart seul quand le téléphone se rallume. Toutes les 30 secondes il envoie à
+  Jibiat un signe de vie (batterie, branchement, accès aux notifications). Téléphone muet depuis 10 minutes, débranché
+  sous 20 % de batterie ou accès aux notifications retiré : Jibiat prévient par e-mail (et WhatsApp pour la plateforme).
+- **Alarme** (`AlarmActivity`) : un paiement déclaré payé attend une décision (facture de la plateforme, ou paiement à
+  la porte déclaré par un livreur). Le téléphone sonne comme un réveil, au volume maximum du canal « alarme », même en
+  silencieux, et affiche l'écran rouge : **Reçu**, **Non reçu** (à confirmer) ou **Je m'en occupe** (silence de cinq
+  minutes, puis la sonnerie reprend). La réponse est envoyée à Jibiat.
+- Le téléphone doit rester branché : le service empêche le processeur de s'endormir.
+
 ## À savoir
 - Le téléphone doit rester allumé et connecté. Réseau coupé : les notifications sont gardées et renvoyées (nouvel
   essai après 5 secondes, 15 secondes, puis toutes les minutes).

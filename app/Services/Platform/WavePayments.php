@@ -141,6 +141,26 @@ class WavePayments
     }
 
     /**
+     * Ce qui fait sonner le téléphone des paiements de la plateforme : les paiements déclarés payés dont l'alerte est
+     * partie et qui attendent encore la décision.
+     *
+     * @return list<array{id: string, title: string, amount: string, line: string, since: ?string}>
+     */
+    public function alarms(): array
+    {
+        return PlatformWavePayment::query()->where('status', PlatformWavePayment::PENDING)->whereNotNull('claimed_at')
+            ->where('claimed_at', '>=', now()->subMinutes(max(self::REMINDERS) + 10))->with(['invoice:id,number', 'company:id,name'])->oldest('claimed_at')->get()
+            ->filter(fn (PlatformWavePayment $payment) => collect($payment->alerts ?? [])->contains(fn (array $a) => $a['claimed'] ?? false))
+            ->map(fn (PlatformWavePayment $payment) => [
+                'id' => 'p'.$payment->id,
+                'title' => 'Paiement Wave à valider',
+                'amount' => Money::format($payment->amount),
+                'line' => trim(($payment->company?->name ?? '').' · facture '.($payment->invoice?->number ?? '').' · depuis le '.$payment->payer_phone, ' ·'),
+                'since' => $payment->claimed_at?->toIso8601String(),
+            ])->values()->all();
+    }
+
+    /**
      * Décision du validateur : reçu (le paiement est enregistré sur la facture) ou non reçu. $note : validé autrement
      * (notification de Wave Business, voir WaveNotifications), $paidOn : jour du paiement écrit par Wave.
      */

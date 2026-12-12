@@ -10,6 +10,7 @@ use App\Models\WebhookDelivery;
 use App\Services\Connect\DirectConnect;
 use App\Services\Live\LiveStudio;
 use App\Services\Orders\Cancellations;
+use App\Services\Payments\DoorPayments;
 use App\Services\Payments\GatewayHealth;
 use App\Services\Platform\PlatformHealth;
 use App\Services\Platform\WavePayments;
@@ -29,6 +30,8 @@ Schedule::command('platform:health --alert')->everyFifteenMinutes()->withoutOver
 Schedule::command('horizon:snapshot')->everyFiveMinutes();
 // Paiements Wave déclarés payés et toujours pas décidés : relances du validateur (3, 5, 10 min… jusqu'à une heure)
 Schedule::call(fn () => app(WavePayments::class)->remindDue())->everyMinute()->name('wave:remind')->withoutOverlapping();
+// Paiements à la porte déclarés payés par le livreur et sans réponse de l'agence : relances de la caisse
+Schedule::call(fn () => app(DoorPayments::class)->remindDue())->everyMinute()->name('door-payments:remind')->withoutOverlapping();
 // Téléphones des paiements (application Passerelle) : muet, débranché ou sans accès aux notifications
 Schedule::call(fn () => app(GatewayHealth::class)->watch())->everyMinute()->name('gateways:watch')->withoutOverlapping();
 Schedule::command('reports:send')->everyFiveMinutes()->withoutOverlapping();

@@ -3,13 +3,13 @@ package com.jibiat.passerelle;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.app.Activity;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
@@ -25,8 +25,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * Écran unique : état de la passerelle, étapes de mise en route (accès aux notifications, code de liaison de
- * la console Jibiat, batterie, essai, SMS d'Orange Money en option) et journal de ce qui a été transmis.
+ * Écran principal du téléphone des paiements : état de la passerelle, dernier paiement reçu en grand, paiements qui
+ * attendent une décision, étapes de mise en route (accès aux notifications, code de liaison, batterie, essai, SMS
+ * d'Orange Money en option, sonnerie) et journal de ce qui a été transmis. L'écran reste allumé.
  */
 public class MainActivity extends Activity {
 
@@ -41,7 +42,11 @@ public class MainActivity extends Activity {
 
     private TextView stateBadge;
     private TextView stateDetail;
-    private TextView[] marks = new TextView[5];
+    private TextView[] marks = new TextView[6];
+    private LinearLayout lastCard;
+    private TextView lastTitle;
+    private TextView lastText;
+    private Button pending;
     private TextView linkedTo;
     private TextView journal;
     private EditText code;
@@ -55,8 +60,30 @@ public class MainActivity extends Activity {
         root.setFitsSystemWindows(true);
         root.addView(header());
 
+        // Téléphone dédié : l'écran reste allumé
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
         LinearLayout page = column();
         page.setPadding(dp(16), dp(16), dp(16), dp(24));
+
+        // Paiements qui attendent une décision : ouvre l'écran d'alarme
+        pending = button("", v -> startActivity(new Intent(this, AlarmActivity.class)), 0xFFB91C1C, 0, 0xFFFFFFFF);
+        pending.setTextSize(18);
+        pending.setMinHeight(dp(64));
+        pending.setMinimumHeight(dp(64));
+        LinearLayout.LayoutParams pendingParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pendingParams.bottomMargin = dp(12);
+        pending.setLayoutParams(pendingParams);
+        page.addView(pending);
+
+        // Dernier paiement reçu, en grand
+        lastCard = card();
+        lastTitle = label("", 22, 0xFFFFFFFF, true);
+        lastCard.addView(lastTitle);
+        lastText = label("", 16, 0xFFFFFFFF, false);
+        lastText.setLayoutParams(spaced(8));
+        lastCard.addView(lastText);
+        page.addView(lastCard);
 
         // 1. Accès aux notifications
         LinearLayout access = step(0, "Autoriser l'accès aux notifications",
@@ -109,6 +136,29 @@ public class MainActivity extends Activity {
         orange.addView(note("Android refuse ? Même réglage qu'à l'étape 1 : « Autoriser les paramètres restreints », puis recommencer."));
         page.addView(orange);
 
+        // 6. Sonnerie
+        LinearLayout ring = step(5, "Sonnerie des paiements à valider",
+                "Un paiement déclaré payé attend une décision : ce téléphone sonne comme un réveil, même en silencieux, et affiche l'alarme jusqu'à votre réponse.");
+        ring.addView(secondary("Autoriser les notifications", v -> {
+            if (Build.VERSION.SDK_INT >= 33) {
+                requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 2);
+            } else {
+                toast("Déjà autorisé sur cette version d'Android.");
+            }
+        }));
+        if (Build.VERSION.SDK_INT >= 34) {
+            ring.addView(secondary("Autoriser l'affichage plein écran", v -> open(new Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", android.net.Uri.parse("package:" + getPackageName())))));
+        }
+        ring.addView(primary("Essayer la sonnerie (10 secondes)", v -> {
+            if (!Outbox.linked(this)) {
+                toast("Collez d'abord le code de liaison.");
+                return;
+            }
+            Watch.start(this);
+            Watch.test(this);
+        }));
+        page.addView(ring);
+
         // Journal
         LinearLayout log = card();
         log.addView(label("Journal", 16, INK, true));
@@ -137,7 +187,17 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Outbox.flush(this);
+        Watch.start(this);
+        Watch.listen(() -> runOnUiThread(this::refresh));
+        Outbox.listenLast(this::refresh);
         refresh();
+    }
+
+    @Override
+    protected void onPause() {
+        Watch.listen(null);
+        Outbox.listenLast(null);
+        super.onPause();
     }
 
     private void saveCode() {
@@ -148,6 +208,7 @@ public class MainActivity extends Activity {
         code.setText("");
         toast("Code enregistré.");
         Outbox.test(this, this::refresh);
+        Watch.start(this);
         refresh();
     }
 
@@ -166,13 +227,34 @@ public class MainActivity extends Activity {
         stateDetail.setText(!access ? "Autorisez l'accès aux notifications (étape 1)."
                 : !linked ? "Collez le code de liaison (étape 2)."
                 : waiting > 0 ? waiting + " notification(s) en attente d'envoi."
-                : "Les paiements Wave annoncés se valident seuls.");
+                : "Les paiements annoncés se valident seuls. " + (Watch.lastBeatAt() > 0
+                        ? "Jibiat a des nouvelles de ce téléphone (" + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.FRANCE).format(new java.util.Date(Watch.lastBeatAt())) + ")."
+                        : "Premier signe de vie en cours…"));
+
+        int waitingAlarms = Watch.waiting().length();
+        pending.setVisibility(waitingAlarms > 0 ? View.VISIBLE : View.GONE);
+        pending.setText(waitingAlarms > 1 ? "⏰ " + waitingAlarms + " paiements à valider" : "⏰ Un paiement à valider");
+
+        android.content.SharedPreferences prefs = Outbox.prefs(this);
+        long lastAt = prefs.getLong("last_at", 0);
+        lastCard.setVisibility(lastAt > 0 ? View.VISIBLE : View.GONE);
+        if (lastAt > 0) {
+            String outcome = prefs.getString("last_outcome", "");
+            boolean matched = "matched".equals(outcome);
+            lastCard.setBackground(shape(matched ? GREEN : AMBER, 0, 16));
+            lastTitle.setText((matched ? "✓ Paiement validé" : "ambiguous".equals(outcome) ? "Paiement reçu : à attribuer" : "Paiement reçu, non attendu")
+                    + " · " + new java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.FRANCE).format(new java.util.Date(lastAt)));
+            lastText.setText(prefs.getString("last_text", ""));
+        }
 
         mark(0, access);
         mark(1, linked);
         mark(2, awake);
         mark(3, linked && tested);
         mark(4, checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED);
+        android.app.NotificationManager notifications = (android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        mark(5, notifications != null && notifications.areNotificationsEnabled()
+                && (Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent()));
 
         linkedTo.setVisibility(linked ? View.VISIBLE : View.GONE);
         linkedTo.setText(linked ? "✓ Relié à " + Outbox.server(this) + ". Un nouveau code remplace l'ancien." : "");
@@ -180,8 +262,7 @@ public class MainActivity extends Activity {
     }
 
     private boolean listening() {
-        String enabled = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
-        return enabled != null && enabled.contains(new ComponentName(this, WaveListener.class).flattenToString());
+        return Watch.listening(this);
     }
 
     private boolean unrestricted() {

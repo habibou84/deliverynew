@@ -241,6 +241,29 @@ class WaveNotificationTest extends TestCase
         $this->deleteJson('/api/v1/console/wave/gateway')->assertOk()->assertJsonPath('data.gateway.health.monitored', false);
     }
 
+    public function test_the_payment_phone_rings_for_a_declared_payment_and_can_answer(): void
+    {
+        Queue::fake();
+        $beat = fn () => $this->notify('', ['heartbeat' => true, 'battery' => 80, 'charging' => true, 'listener' => true])->assertOk();
+        $invoice = $this->invoice('FAC-202610-0001');
+        $id = $this->announce($invoice);
+        $this->postJson("/api/v1/subscription/wave-payments/{$id}/paid")->assertOk();
+
+        // Pas encore alerté : le téléphone ne sonne pas
+        $beat()->assertJsonPath('data.alarms', []);
+        $this->travel(1)->minutes();
+        app(WavePayments::class)->alertIfStillPending($id);
+        $beat()->assertJsonCount(1, 'data.alarms')->assertJsonPath('data.alarms.0.id', "p{$id}")->assertJsonPath('data.alarms.0.amount', '25 000 F')
+            ->assertJsonPath('data.alarms.0.line', fn (string $line) => str_contains($line, 'FAC-202610-0001'));
+
+        // « Reçu » sur le téléphone : la facture est payée, la sonnerie s'arrête
+        $this->notify('', ['decide' => "d{$id}", 'decision' => 'received'])->assertNotFound();
+        $this->notify('', ['decide' => "p{$id}", 'decision' => 'received'])->assertOk()->assertJsonPath('data.status', 'received');
+        $this->assertSame(PlatformInvoice::PAID, $invoice->fresh()->status);
+        $this->assertStringContainsString('téléphone des paiements', $invoice->payments()->sole()->notes);
+        $beat()->assertJsonPath('data.alarms', []);
+    }
+
     public function test_a_purchase_can_be_cancelled_until_the_payment_is_declared_paid(): void
     {
         Queue::fake();

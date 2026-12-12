@@ -454,6 +454,19 @@ heures, puis message au retour (`gateways:watch`, chaque minute). Plateforme : W
 de la console ; agence : cloche et e-mail de ses administrateurs. Une ancienne version de l'application (sans signe de
 vie) n'est pas surveillée. Code : `App\Services\Payments\GatewayHealth`.
 
+**« Le client a payé mais rien ne s'affiche »** : le livreur le déclare (`POST orders/{order}/door-payment/claim`).
+Une minute plus tard si la confirmation n'est toujours pas arrivée (tout de suite sans téléphone relié), la caisse et
+les administrateurs de l'agence sont alertés (cloche avec son d'alerte, e-mail, `DoorPaymentToCheck`), puis relancés
+3, 5, 10, 15, 20, 30 et 40 minutes après (`door-payments:remind`, `DoorPayments::REMINDERS`) tant que la course est en
+livraison. Ils répondent dans Caisse › Paiements à vérifier (`/admin/paiements-porte`, `GET door-payments/pending`,
+`POST door-payments/{payment}/decide`, droit `finance.manage`) : **Reçu**, l'écran du livreur passe au vert comme avec
+la confirmation automatique ; **Non reçu** (`missing`), le livreur redemande le paiement ou encaisse autrement.
+
+**Téléphone des paiements qui sonne** (application Passerelle 2.0, plateforme et agences) : la réponse au signe de vie
+porte les paiements qui attendent une décision (`alarms` : `p<id>` facture de la plateforme, `d<id>` paiement à la
+porte). Le téléphone sonne comme un réveil et affiche l'alarme ; la réponse donnée dessus part sur le même webhook
+(`decide`, `decision`).
+
 **Relances du validateur** (factures de la plateforme) : un paiement déclaré payé et toujours pas décidé est relancé
 3, 5, 10, 15, 20, 25, 30, 40, 50 et 60 minutes après « J'ai payé » (`wave:remind`, chaque minute,
 `WavePayments::REMINDERS`) : WhatsApp et e-mail à chaque fois, SMS aux deux premières relances, cloche de la console.

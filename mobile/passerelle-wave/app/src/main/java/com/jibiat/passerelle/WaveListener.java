@@ -17,6 +17,7 @@ public class WaveListener extends NotificationListenerService {
     public void onListenerConnected() {
         // Reprise des envois restés en attente (téléphone redémarré, réseau revenu)
         Outbox.flush(this);
+        Watch.start(this);
     }
 
     @Override

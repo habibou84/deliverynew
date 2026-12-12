@@ -2,15 +2,19 @@
 
 namespace Tests\Feature\Api;
 
+use App\Jobs\AlertDoorPayment;
 use App\Models\CashCollection;
 use App\Models\DoorPayment;
 use App\Models\Order;
 use App\Models\Plan;
+use App\Notifications\DoorPaymentToCheck;
 use App\Notifications\GatewayPhoneAlert;
+use App\Services\Payments\DoorPayments;
 use App\Services\Payments\GatewayHealth;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\BuildsDeliveryWorld;
 use Tests\TestCase;
@@ -153,6 +157,103 @@ class DoorPaymentTest extends TestCase
         // Autre téléphone relié : on repart de zéro
         Sanctum::actingAs($this->admin);
         $this->postJson('/api/v1/door-payments/gateway')->assertOk()->assertJsonPath('data.health.monitored', false);
+    }
+
+    public function test_the_courier_says_the_client_paid_and_the_cash_desk_answers(): void
+    {
+        Notification::fake();
+        Queue::fake();
+        $door = app(DoorPayments::class);
+        $beat = fn () => $this->withToken($this->token)->postJson('/api/webhooks/wave-notifications', ['heartbeat' => true, 'battery' => 90, 'charging' => true, 'listener' => true])->assertOk();
+        $order = $this->out(['items_amount' => 12000]);
+
+        // « Le client a payé mais rien ne s'affiche » : une minute est laissée à la confirmation automatique
+        Sanctum::actingAs($this->courierB->user);
+        $id = $this->postJson("/api/v1/orders/{$order->id}/door-payment")->assertCreated()->assertJsonPath('data.claimed_at', null)->json('data.id');
+        $this->postJson("/api/v1/orders/{$order->id}/door-payment/claim")->assertOk()->assertJsonPath('data.claimed_at', fn ($v) => $v !== null);
+        $this->postJson("/api/v1/orders/{$order->id}/door-payment/claim")->assertOk();
+        Queue::assertPushed(AlertDoorPayment::class, 1);
+        Queue::assertPushed(AlertDoorPayment::class, fn (AlertDoorPayment $job) => $job->paymentId === $id && $job->delay !== null);
+        Notification::assertSentTimes(DoorPaymentToCheck::class, 0);
+        $beat()->assertJsonPath('data.alarms', []);
+
+        // Toujours rien : cloche et e-mail des administrateurs, une fois ; le téléphone des paiements sonne
+        Carbon::setTestNow(now()->addMinute());
+        $door->alertIfStillPending($id);
+        $door->alertIfStillPending($id);
+        Notification::assertSentToTimes($this->admin, DoorPaymentToCheck::class, 1);
+        Notification::assertSentTo($this->admin, DoorPaymentToCheck::class, fn (DoorPaymentToCheck $n, array $channels) => in_array('mail', $channels, true)
+            && str_contains($n->toArray($this->admin)['title'], 'Paiement Wave à vérifier') && str_contains($n->toArray($this->admin)['body'], $order->tracking_code)
+            && $n->toArray($this->admin)['severity'] === 'alert');
+        Notification::assertNotSentTo($this->courierB->user, DoorPaymentToCheck::class);
+        $beat()->assertJsonCount(1, 'data.alarms')->assertJsonPath('data.alarms.0.id', "d{$id}")->assertJsonPath('data.alarms.0.title', 'Paiement Wave à vérifier');
+
+        // Relances : 3 minutes, puis seulement la dernière due
+        Carbon::setTestNow(now()->addMinutes(2));
+        $this->assertSame(1, $door->remindDue());
+        $this->assertSame(0, $door->remindDue());
+        Carbon::setTestNow(now()->addMinutes(8));
+        $this->assertSame(1, $door->remindDue());
+        Notification::assertSentTo($this->admin, DoorPaymentToCheck::class, fn (DoorPaymentToCheck $n) => $n->reminder === 3 && str_starts_with($n->title(), '⏰ Rappel 3'));
+
+        // La caisse : le paiement à vérifier, puis « Reçu » ; l'écran du livreur passe au vert, plus de relance ni de sonnerie
+        Sanctum::actingAs($this->courierB->user);
+        $this->getJson('/api/v1/door-payments/pending')->assertForbidden();
+        $this->postJson("/api/v1/door-payments/{$id}/decide", ['decision' => 'received'])->assertForbidden();
+        Sanctum::actingAs($this->admin);
+        $this->getJson('/api/v1/door-payments/pending')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $id)
+            ->assertJsonPath('data.0.order.tracking_code', $order->tracking_code)->assertJsonPath('data.0.courier', $this->courierB->user->name);
+        $this->postJson("/api/v1/door-payments/{$id}/decide", ['decision' => 'received'])->assertOk()->assertJsonPath('data.status', 'received');
+        $this->getJson('/api/v1/door-payments/pending')->assertJsonCount(0, 'data');
+        $payment = DoorPayment::withoutGlobalScopes()->find($id);
+        $this->assertSame([$this->admin->id, true], [$payment->decided_by, $payment->paid_at !== null]);
+        Sanctum::actingAs($this->courierB->user);
+        $this->getJson("/api/v1/orders/{$order->id}/door-payment")->assertJsonPath('data.status', 'received')->assertJsonPath('data.reference', "WAVE-{$id}");
+        Carbon::setTestNow(now()->addMinutes(10));
+        $this->assertSame(0, $door->remindDue());
+        $beat()->assertJsonPath('data.alarms', []);
+    }
+
+    public function test_the_payment_phone_answers_not_received_and_without_a_phone_the_agency_is_told_at_once(): void
+    {
+        Notification::fake();
+        Queue::fake();
+        $door = app(DoorPayments::class);
+        $order = $this->out(['items_amount' => 12000]);
+        Sanctum::actingAs($this->courierB->user);
+        $id = $this->postJson("/api/v1/orders/{$order->id}/door-payment")->assertCreated()->json('data.id');
+        $this->postJson("/api/v1/orders/{$order->id}/door-payment/claim")->assertOk();
+        Carbon::setTestNow(now()->addMinutes(2));
+        // La tâche différée s'est perdue : le planificateur rattrape la première alerte
+        $this->assertSame(1, $door->remindDue());
+
+        // Réponse sur le téléphone des paiements : le jeton d'une autre agence ou un mauvais numéro ne décident rien
+        $decide = fn (string $what, ?string $token = null) => $this->withToken($token ?? $this->token)->postJson('/api/webhooks/wave-notifications', ['decide' => $what, 'decision' => 'missing']);
+        $decide("d{$id}", 'faux')->assertUnauthorized();
+        $decide("p{$id}")->assertNotFound();
+        $decide('d999999')->assertNotFound();
+        $decide("d{$id}")->assertOk()->assertJsonPath('data.outcome', 'decided')->assertJsonPath('data.status', 'missing');
+
+        // Le livreur le voit et peut redemander le paiement
+        Sanctum::actingAs($this->courierB->user);
+        $this->getJson("/api/v1/orders/{$order->id}/door-payment")->assertJsonPath('data.status', 'missing');
+        $again = $this->postJson("/api/v1/orders/{$order->id}/door-payment")->assertCreated()->json('data.id');
+        $this->assertNotSame($id, $again);
+
+        // Aucun téléphone relié : l'agence est prévenue dès la déclaration du livreur
+        Sanctum::actingAs($this->admin);
+        $this->deleteJson('/api/v1/door-payments/gateway')->assertOk();
+        Notification::fake();
+        Sanctum::actingAs($this->courierB->user);
+        $this->postJson("/api/v1/orders/{$order->id}/door-payment/claim")->assertOk();
+        Notification::assertSentToTimes($this->admin, DoorPaymentToCheck::class, 1);
+
+        // Course livrée entre-temps (référence saisie à la main) : plus de relance, la caisse vérifie comme avant
+        Order::withoutGlobalScopes()->whereKey($order->id)->update(['status' => 'delivered']);
+        Carbon::setTestNow(now()->addMinutes(5));
+        $this->assertSame(0, $door->remindDue());
+        Sanctum::actingAs($this->admin);
+        $this->getJson('/api/v1/door-payments/pending')->assertJsonCount(0, 'data');
     }
 
     public function test_it_is_a_module_with_its_own_phone_code(): void
