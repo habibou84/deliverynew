@@ -10,7 +10,9 @@ use App\Models\WebhookDelivery;
 use App\Services\Connect\DirectConnect;
 use App\Services\Live\LiveStudio;
 use App\Services\Orders\Cancellations;
+use App\Services\Payments\GatewayHealth;
 use App\Services\Platform\PlatformHealth;
+use App\Services\Platform\WavePayments;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -25,6 +27,10 @@ Schedule::command('sanctum:prune-expired --hours=24')->daily();
 Schedule::call(fn () => Cache::put(PlatformHealth::HEARTBEAT, now()->toIso8601String(), now()->addDay()))->everyMinute()->name('platform:heartbeat');
 Schedule::command('platform:health --alert')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('horizon:snapshot')->everyFiveMinutes();
+// Paiements Wave déclarés payés et toujours pas décidés : relances du validateur (3, 5, 10 min… jusqu'à une heure)
+Schedule::call(fn () => app(WavePayments::class)->remindDue())->everyMinute()->name('wave:remind')->withoutOverlapping();
+// Téléphones des paiements (application Passerelle) : muet, débranché ou sans accès aux notifications
+Schedule::call(fn () => app(GatewayHealth::class)->watch())->everyMinute()->name('gateways:watch')->withoutOverlapping();
 Schedule::command('reports:send')->everyFiveMinutes()->withoutOverlapping();
 // Référentiel des lieux (socle) : nouveaux quartiers ajoutés aux zones standard des entreprises
 Schedule::command('places:sync')->hourly()->withoutOverlapping();

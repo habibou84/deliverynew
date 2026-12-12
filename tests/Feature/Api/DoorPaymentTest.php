@@ -6,8 +6,11 @@ use App\Models\CashCollection;
 use App\Models\DoorPayment;
 use App\Models\Order;
 use App\Models\Plan;
+use App\Notifications\GatewayPhoneAlert;
+use App\Services\Payments\GatewayHealth;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\BuildsDeliveryWorld;
 use Tests\TestCase;
@@ -119,6 +122,37 @@ class DoorPaymentTest extends TestCase
         // Numéro du client de la seconde course : c'est elle
         $this->wave("Paiement reçu: Y (0708080808) a payé {$amount}F le 06/12/2026 08h42.")->assertJsonPath('data.outcome', 'matched');
         $this->assertSame($b->id, DoorPayment::where('status', 'received')->sole()->order_id);
+    }
+
+    public function test_the_agency_is_told_when_its_payment_phone_goes_wrong(): void
+    {
+        Notification::fake();
+        $health = app(GatewayHealth::class);
+        $beat = fn (array $data) => $this->withToken($this->token)->postJson('/api/webhooks/wave-notifications', ['heartbeat' => true, ...$data])
+            ->assertOk()->assertJsonPath('data.outcome', 'heartbeat');
+
+        $beat(['battery' => 90, 'charging' => true, 'listener' => true, 'sms' => true, 'version' => '2.0']);
+        $this->assertSame(0, $health->watch());
+        Sanctum::actingAs($this->admin);
+        $this->getJson("/api/v1/companies/{$this->company->id}")->assertJsonPath('data.wave_gateway.health.monitored', true)->assertJsonPath('data.wave_gateway.health.sms', true);
+
+        // Accès aux notifications retiré : cloche et e-mail des administrateurs de l'agence
+        $beat(['battery' => 90, 'charging' => true, 'listener' => false]);
+        $this->assertSame(1, $health->watch());
+        Notification::assertSentTo($this->admin, GatewayPhoneAlert::class, fn (GatewayPhoneAlert $n, array $channels) => in_array('mail', $channels, true)
+            && str_contains($n->toArray($this->admin)['body'], 'accès aux notifications') && $n->toArray($this->admin)['href'] === '/admin/reglages/courses');
+        Notification::assertNotSentTo($this->dispatcher, GatewayPhoneAlert::class);
+
+        // Téléphone éteint, puis de retour
+        Carbon::setTestNow(now()->addMinutes(GatewayHealth::SILENT_MINUTES + 1));
+        $this->assertSame(1, $health->watch());
+        $beat(['battery' => 90, 'charging' => true, 'listener' => true]);
+        $this->assertSame(1, $health->watch());
+        $this->assertSame(0, $health->watch());
+
+        // Autre téléphone relié : on repart de zéro
+        Sanctum::actingAs($this->admin);
+        $this->postJson('/api/v1/door-payments/gateway')->assertOk()->assertJsonPath('data.health.monitored', false);
     }
 
     public function test_it_is_a_module_with_its_own_phone_code(): void

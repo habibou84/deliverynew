@@ -447,6 +447,17 @@ vieux de moins de 45 minutes, et dont la référence n'a jamais servi (`provider
 compte personnel est lu ; un nom d'expéditeur de SMS peut être imité, d'où le contrôle du relevé Orange en fin de journée.
 
 
+**Surveillance du téléphone des paiements** (plateforme et agences) : l'application Passerelle envoie un signe de vie
+toutes les quelques minutes sur le même webhook (`heartbeat`, batterie, branchement, accès aux notifications). Muet
+depuis 10 minutes, débranché sous 20 % de batterie ou accès aux notifications retiré : alerte, rappel toutes les
+heures, puis message au retour (`gateways:watch`, chaque minute). Plateforme : WhatsApp et e-mail du validateur, cloche
+de la console ; agence : cloche et e-mail de ses administrateurs. Une ancienne version de l'application (sans signe de
+vie) n'est pas surveillée. Code : `App\Services\Payments\GatewayHealth`.
+
+**Relances du validateur** (factures de la plateforme) : un paiement déclaré payé et toujours pas décidé est relancé
+3, 5, 10, 15, 20, 25, 30, 40, 50 et 60 minutes après « J'ai payé » (`wave:remind`, chaque minute,
+`WavePayments::REMINDERS`) : WhatsApp et e-mail à chaque fois, SMS aux deux premières relances, cloche de la console.
+
 #### Surveillance des livreurs (module « Surveillance des livreurs », compris dans le Pro)
 
 Statistiques › Surveillance (`GET stats/watch`, `Statistics::watch`) : pour chaque livreur sur la période, les clients

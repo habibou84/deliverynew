@@ -37,6 +37,7 @@
           {{ gateway.linked ? (gateway.seen_at ? `Téléphone relié, vu le ${dateTime(gateway.seen_at)}` : 'Code créé : en attente du téléphone') : 'Aucun téléphone relié' }}
         </span>
       </p>
+      <GatewayHealth class="mt-2" :linked="gateway.linked && !!gateway.seen_at" :health="gateway.health" />
       <div v-if="code" class="mt-2 rounded-lg bg-amber-50 p-2">
         <p class="text-xs text-amber-900">Code de liaison, montré une seule fois : copiez-le dans l'application Passerelle Wave.</p>
         <p class="mt-1 select-all break-all font-mono text-xs">{{ code }}</p>
@@ -51,6 +52,7 @@
 </template>
 
 <script setup>
+import GatewayHealth from '../../GatewayHealth.vue'
 import { computed, ref } from 'vue'
 import SettingsBlock from '../SettingsBlock.vue'
 import http, { apiErrorMessage } from '../../../bootstrap/axios'

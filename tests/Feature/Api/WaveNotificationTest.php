@@ -9,12 +9,16 @@ use App\Models\PlatformSetting;
 use App\Models\PlatformWaveNotification;
 use App\Models\PlatformWavePayment;
 use App\Models\User;
+use App\Notifications\GatewayPhoneAlert;
 use App\Notifications\WavePaymentAutoValidated;
 use App\Notifications\WavePaymentDecided;
 use App\Notifications\WavePaymentReceived;
+use App\Notifications\WavePaymentToValidate;
+use App\Services\Payments\GatewayHealth;
 use App\Services\Platform\WaveNotifications;
 use App\Services\Platform\WavePayments;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -132,6 +136,109 @@ class WaveNotificationTest extends TestCase
         app(WavePayments::class)->alertIfStillPending($other);
         Notification::assertSentToTimes($this->root, WavePaymentReceived::class, 1);
         Notification::assertSentTo($this->admin, WavePaymentDecided::class, fn (WavePaymentDecided $n) => $n->payment->id === $other && str_starts_with($n->toArray($this->admin)['title'], 'Paiement confirmé'));
+    }
+
+    public function test_the_validator_is_reminded_until_the_declared_payment_is_decided(): void
+    {
+        Queue::fake();
+        PlatformSetting::put('wave.validator_email', 'paiements@jibiat.com');
+        PlatformSetting::put('wave.validator_phone', '+2250507016739');
+        $payments = app(WavePayments::class);
+        $id = $this->announce($this->invoice('FAC-202610-0001'));
+        $this->postJson("/api/v1/subscription/wave-payments/{$id}/paid")->assertOk();
+
+        // Une minute : première alerte ; pas encore de relance
+        $this->travel(1)->minutes();
+        $payments->alertIfStillPending($id);
+        $this->assertSame(0, $payments->remindDue());
+
+        // Trois minutes : relance 1, une seule fois, par e-mail et SMS, avec la cloche
+        $this->travel(2)->minutes();
+        $this->assertSame(1, $payments->remindDue());
+        $this->assertSame(0, $payments->remindDue());
+        $alerts = PlatformWavePayment::find($id)->alerts;
+        $this->assertSame([1, 'mail+journal'], [$alerts[1]['reminder'], $alerts[1]['channel']]);
+        Notification::assertSentOnDemand(WavePaymentToValidate::class, fn (WavePaymentToValidate $n, $c, AnonymousNotifiable $to) => str_starts_with($n->toMail($to)->subject, 'Rappel 1 : paiement Wave toujours à valider, depuis 3 min'));
+        Notification::assertSentTo($this->root, WavePaymentReceived::class, fn (WavePaymentReceived $n) => $n->reminder === 1 && $n->toArray($this->root)['severity'] === 'alert');
+
+        // Serveur arrêté sept minutes : seule la dernière relance due part (la 3e), sans SMS
+        $this->travel(7)->minutes();
+        $this->assertSame(1, $payments->remindDue());
+        $alerts = PlatformWavePayment::find($id)->alerts;
+        $this->assertSame([3, 'mail'], [$alerts[2]['reminder'], $alerts[2]['channel']]);
+
+        // Décidé : plus aucune relance
+        Sanctum::actingAs($this->root);
+        $this->postJson("/api/v1/console/wave/payments/{$id}/decide", ['decision' => 'missing'])->assertOk();
+        $this->travel(10)->minutes();
+        $this->assertSame(0, $payments->remindDue());
+    }
+
+    public function test_a_first_alert_lost_with_its_job_is_caught_up_and_reminders_stop_after_an_hour(): void
+    {
+        Queue::fake();
+        $payments = app(WavePayments::class);
+        $id = $this->announce($this->invoice('FAC-202610-0001'));
+        $this->postJson("/api/v1/subscription/wave-payments/{$id}/paid")->assertOk();
+
+        $this->travel(90)->seconds();
+        $this->assertSame(0, $payments->remindDue());
+        $this->travel(40)->seconds();
+        $this->assertSame(1, $payments->remindDue());
+        $this->assertSame(0, PlatformWavePayment::find($id)->alerts[0]['reminder']);
+
+        $this->travel(58)->minutes();
+        $this->assertSame(1, $payments->remindDue());
+        $this->assertSame(10, PlatformWavePayment::find($id)->alerts[1]['reminder']);
+        $this->travel(30)->minutes();
+        $this->assertSame(0, $payments->remindDue());
+    }
+
+    public function test_the_phone_gives_signs_of_life_and_the_validator_is_told_when_it_goes_wrong(): void
+    {
+        PlatformSetting::put('wave.validator_email', 'paiements@jibiat.com');
+        $health = app(GatewayHealth::class);
+        $beat = fn (array $data) => $this->notify('', ['heartbeat' => true, ...$data])->assertOk()->assertJsonPath('data.outcome', 'heartbeat');
+
+        // Ancienne application (aucun signe de vie) : pas surveillée
+        $this->notify(self::text())->assertOk();
+        $this->travel(3)->hours();
+        $this->assertSame(0, $health->watch());
+
+        $beat(['battery' => 80, 'charging' => true, 'listener' => true, 'sms' => false, 'version' => '2.0']);
+        Sanctum::actingAs($this->root);
+        $this->getJson('/api/v1/console/wave')->assertJsonPath('data.gateway.health.monitored', true)->assertJsonPath('data.gateway.health.battery', 80)
+            ->assertJsonPath('data.gateway.health.problems', []);
+        $this->assertSame(0, $health->watch());
+
+        // Débranché, batterie faible : une alerte (e-mail du validateur et cloche), pas deux
+        $beat(['battery' => 12, 'charging' => false, 'listener' => true]);
+        $this->assertSame(1, $health->watch());
+        $this->assertSame(0, $health->watch());
+        Notification::assertSentOnDemand(GatewayPhoneAlert::class, fn (GatewayPhoneAlert $n, $c, AnonymousNotifiable $to) => $to->routes['mail'] === 'paiements@jibiat.com'
+            && str_contains($n->toMail($to)->render(), 'Batterie à 12 %'));
+        Notification::assertSentTo($this->root, GatewayPhoneAlert::class, fn (GatewayPhoneAlert $n) => $n->toArray($this->root)['href'] === '/console/paiements');
+
+        // Plus de nouvelles : nouveau problème, signalé tout de suite ; rappel une heure plus tard
+        $this->travel(GatewayHealth::SILENT_MINUTES + 1)->minutes();
+        $this->assertSame(1, $health->watch());
+        Sanctum::actingAs($this->root);
+        $this->getJson('/api/v1/console/wave')->assertJsonPath('data.gateway.health.problems.0.code', 'silent');
+        $this->travel(30)->minutes();
+        $this->assertSame(0, $health->watch());
+        $this->travel(31)->minutes();
+        $this->assertSame(1, $health->watch());
+
+        // De retour : message, puis plus rien
+        $beat(['battery' => 60, 'charging' => true, 'listener' => true]);
+        $this->assertSame(1, $health->watch());
+        $this->assertSame(0, $health->watch());
+        Notification::assertSentTo($this->root, GatewayPhoneAlert::class, fn (GatewayPhoneAlert $n) => str_contains($n->toArray($this->root)['title'], 'de nouveau en ligne'));
+
+        // Sans jeton : refusé ; téléphone délié : plus surveillé
+        $this->notify('', ['heartbeat' => true], 'faux')->assertUnauthorized();
+        Sanctum::actingAs($this->root);
+        $this->deleteJson('/api/v1/console/wave/gateway')->assertOk()->assertJsonPath('data.gateway.health.monitored', false);
     }
 
     public function test_a_purchase_can_be_cancelled_until_the_payment_is_declared_paid(): void

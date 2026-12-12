@@ -12,7 +12,7 @@ use Illuminate\Notifications\Notification;
  */
 class WavePaymentReceived extends Notification
 {
-    public function __construct(public PlatformWavePayment $payment, public bool $claimed) {}
+    public function __construct(public PlatformWavePayment $payment, public bool $claimed, public int $reminder = 0) {}
 
     /**
      * @return list<string>
@@ -29,7 +29,12 @@ class WavePaymentReceived extends Notification
     {
         return [
             'kind' => 'wave_payment',
-            'title' => ($this->claimed ? 'Paiement Wave déclaré payé : ' : 'Paiement Wave en cours : ').Money::format($this->payment->amount),
+            'title' => match (true) {
+                $this->reminder > 0 => "⏰ Rappel {$this->reminder} · paiement Wave toujours à valider : ",
+                $this->claimed => 'Paiement Wave déclaré payé : ',
+                default => 'Paiement Wave en cours : ',
+            }.Money::format($this->payment->amount),
+            'severity' => $this->reminder > 0 ? 'alert' : 'info',
             'body' => ($this->payment->company?->name ?? 'Entreprise').' · facture '.($this->payment->invoice?->number ?? '').' · depuis le '.$this->payment->payer_phone.'.',
             'href' => '/console/paiements',
         ];

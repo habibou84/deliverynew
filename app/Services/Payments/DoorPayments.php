@@ -66,14 +66,14 @@ class DoorPayments
     public function linkGateway(Company $company): string
     {
         $token = 'ag'.$company->id.'_'.Str::random(48);
-        $company->forceFill(['wave_gateway_token' => hash('sha256', $token), 'wave_gateway_seen_at' => null])->save();
+        $company->forceFill(['wave_gateway_token' => hash('sha256', $token), 'wave_gateway_seen_at' => null, 'wave_gateway_health' => null])->save();
 
         return WavePayments::consoleUrl('/api/webhooks/wave-notifications').'#'.$token;
     }
 
     public function unlinkGateway(Company $company): void
     {
-        $company->forceFill(['wave_gateway_token' => null, 'wave_gateway_seen_at' => null])->save();
+        $company->forceFill(['wave_gateway_token' => null, 'wave_gateway_seen_at' => null, 'wave_gateway_health' => null])->save();
     }
 
     public function companyForToken(?string $token): ?Company
@@ -87,11 +87,11 @@ class DoorPayments
     }
 
     /**
-     * @return array{linked: bool, seen_at: ?string}
+     * @return array{linked: bool, seen_at: ?string, health: array<string, mixed>}
      */
     public function gateway(Company $company): array
     {
-        return ['linked' => filled($company->wave_gateway_token), 'seen_at' => $company->wave_gateway_seen_at?->toIso8601String()];
+        return ['linked' => filled($company->wave_gateway_token), 'seen_at' => $company->wave_gateway_seen_at?->toIso8601String(), 'health' => app(GatewayHealth::class)->state($company)];
     }
 
     // ───────────── À la porte ─────────────

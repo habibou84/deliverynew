@@ -29,12 +29,19 @@ use Throwable;
  * (WhatsApp depuis le numéro de Jibiat d'abord, puis e-mail, puis SMS, et toujours la cloche de la console) et confirme quand le message de Wave arrive : le paiement est
  * alors enregistré sur la facture. Quand un téléphone transmet les notifications de Wave Business (validation
  * automatique, voir WaveNotifications), le validateur n'est prévenu que si le paiement déclaré n'a pas été validé seul
- * au bout d'une minute.
+ * au bout d'une minute. Tant qu'un paiement déclaré payé n'est pas décidé, le validateur est relancé (REMINDERS) :
+ * WhatsApp et e-mail à chaque fois, SMS aux deux premières relances, cloche de la console.
  */
 class WavePayments
 {
     /** Validation automatique : délai laissé à la notification de Wave Business avant de prévenir le validateur (secondes) */
     public const AUTO_WAIT = 60;
+
+    /** Relances d'un paiement déclaré payé et toujours pas décidé : minutes écoulées depuis « J'ai payé » */
+    public const REMINDERS = [3, 5, 10, 15, 20, 25, 30, 40, 50, 60];
+
+    /** Relances accompagnées d'un SMS (les premières) */
+    private const SMS_REMINDERS = 2;
 
     public function __construct(
         private readonly WaveSettings $settings,
@@ -101,6 +108,36 @@ class WavePayments
             return;
         }
         $this->alert($payment, claimed: true);
+    }
+
+    /**
+     * Relances des paiements déclarés payés et toujours pas décidés (planificateur, chaque minute). Une relance manquée
+     * (serveur arrêté) n'est pas rattrapée : seule la dernière due part. Renvoie le nombre de relances parties.
+     */
+    public function remindDue(): int
+    {
+        $sent = 0;
+        PlatformWavePayment::query()->where('status', PlatformWavePayment::PENDING)->whereNotNull('claimed_at')
+            ->where('claimed_at', '>=', now()->subMinutes(max(self::REMINDERS) + 10))->get()
+            ->each(function (PlatformWavePayment $payment) use (&$sent) {
+                $alerts = collect($payment->alerts ?? [])->filter(fn (array $a) => $a['claimed'] ?? false);
+                if ($alerts->isEmpty()) {
+                    // Première alerte : la tâche différée s'en charge ; rattrapage si elle s'est perdue
+                    if ($payment->claimed_at->lte(now()->subSeconds(self::AUTO_WAIT * 2))) {
+                        $this->alert($payment, claimed: true);
+                        $sent++;
+                    }
+
+                    return;
+                }
+                $due = collect(self::REMINDERS)->filter(fn (int $minutes) => $payment->claimed_at->lte(now()->subMinutes($minutes)))->count();
+                if ($due > (int) $alerts->max(fn (array $a) => $a['reminder'] ?? 0)) {
+                    $this->alert($payment, claimed: true, reminder: $due);
+                    $sent++;
+                }
+            });
+
+        return $sent;
     }
 
     /**
@@ -175,7 +212,8 @@ class WavePayments
         return $base.$path;
     }
 
-    private function alert(PlatformWavePayment $payment, bool $claimed): void
+    /** $reminder : numéro de la relance (0 : première alerte) */
+    private function alert(PlatformWavePayment $payment, bool $claimed, int $reminder = 0): void
     {
         $payment->loadMissing(['invoice', 'company']);
         $details = [
@@ -184,27 +222,52 @@ class WavePayments
             'company' => $payment->company?->name ?? '—',
             'number' => $payment->invoice?->number ?? '',
             'claimed' => $claimed,
+            'reminder' => $reminder,
+            'waiting' => $reminder > 0 ? (int) $payment->claimed_at?->diffInMinutes(now()) : 0,
             'validate_url' => self::consoleUrl(URL::temporarySignedRoute('wave-payments.validate', now()->addHours(48), ['payment' => $payment->id], absolute: false)),
             'console_url' => self::consoleUrl('/console/paiements'),
         ];
 
         // WhatsApp d'abord (numéro de Jibiat), puis e-mail, puis SMS (« journal » : le serveur n'envoie pas encore de vrais SMS)
-        $channel = match (true) {
-            $this->whatsApp($details) === null => 'whatsapp',
-            $this->mail($details) === null => 'mail',
-            $this->text($details) === null => $this->settings->smsReady() ? 'sms' : 'journal',
-            default => null,
-        };
-        $payment->update(['alerts' => [...($payment->alerts ?? []), ['at' => now()->toIso8601String(), 'claimed' => $claimed, 'channel' => $channel]]]);
+        if ($reminder === 0) {
+            $channel = match (true) {
+                $this->whatsApp($details) === null => 'whatsapp',
+                $this->mail($details) === null => 'mail',
+                $this->text($details) === null => $this->settings->smsReady() ? 'sms' : 'journal',
+                default => null,
+            };
+        } else {
+            // Relance : WhatsApp et e-mail ensemble ; SMS aux premières relances, ou si rien d'autre n'est parti
+            $channels = array_keys(array_filter(['whatsapp' => $this->whatsApp($details) === null, 'mail' => $this->mail($details) === null]));
+            if (($reminder <= self::SMS_REMINDERS || $channels === []) && $this->text($details) === null) {
+                $channels[] = $this->settings->smsReady() ? 'sms' : 'journal';
+            }
+            $channel = $channels === [] ? null : implode('+', $channels);
+        }
+        $payment->update(['alerts' => [...($payment->alerts ?? []), ['at' => now()->toIso8601String(), 'claimed' => $claimed, 'channel' => $channel, 'reminder' => $reminder]]]);
 
         // Cloche de la console, quoi qu'il arrive
         try {
             // Propriétaires et comptables de la console
             $admins = User::query()->whereNull('company_id')->where('status', 'active')->role([Role::SuperAdmin->value, Role::PlatformAccountant->value])->get();
-            Notification::send($admins, new WavePaymentReceived($payment, $claimed));
+            Notification::send($admins, new WavePaymentReceived($payment, $claimed, $reminder));
         } catch (Throwable $e) {
             report($e);
         }
+    }
+
+    /**
+     * Titre de l'alerte : annoncé, déclaré payé, ou relance (« Rappel 2 : paiement Wave toujours à valider, depuis 5 min »).
+     *
+     * @param  array<string, mixed>  $details
+     */
+    public static function headline(array $details, bool $emoji = false): string
+    {
+        if (($details['reminder'] ?? 0) > 0) {
+            return ($emoji ? '⏰ ' : '')."Rappel {$details['reminder']} : paiement Wave toujours à valider, depuis {$details['waiting']} min";
+        }
+
+        return $details['claimed'] ? ($emoji ? '✅ ' : '').'Paiement Wave déclaré payé' : ($emoji ? '💳 ' : '').'Paiement Wave en cours';
     }
 
     /**
@@ -222,7 +285,7 @@ class WavePayments
         $text = ($details['test'] ?? false)
             ? "Jibiat · Essai : les alertes de paiement Wave arrivent bien sur WhatsApp.\nConsole : {$details['console_url']}"
             : implode("\n", [
-                'Jibiat · '.($details['claimed'] ? '✅ Paiement Wave déclaré payé' : '💳 Paiement Wave en cours'),
+                'Jibiat · '.self::headline($details, emoji: true),
                 "Montant : {$details['amount']}",
                 "Numéro Wave : {$details['payer']}",
                 "Entreprise : {$details['company']}",
@@ -234,7 +297,7 @@ class WavePayments
         try {
             $this->whatsapp->notify($phone, $text, PlatformTemplate::WavePayment, ($details['test'] ?? false)
                 ? ['Essai des alertes de paiement Wave', '0 F', '—', 'Jibiat', 'ESSAI', $details['console_url']]
-                : [$details['claimed'] ? 'Paiement Wave déclaré payé' : 'Paiement Wave en cours', $details['amount'], $details['payer'], $details['company'], $details['number'], $details['validate_url']]);
+                : [self::headline($details), $details['amount'], $details['payer'], $details['company'], $details['number'], $details['validate_url']]);
 
             return null;
         } catch (Throwable $e) {
@@ -279,7 +342,7 @@ class WavePayments
         }
         $text = ($details['test'] ?? false)
             ? 'Jibiat · Essai : les alertes de paiement par SMS fonctionnent.'
-            : 'Jibiat · '.($details['claimed'] ? 'Paiement Wave déclaré payé' : 'Paiement Wave à vérifier')
+            : 'Jibiat · '.(($details['reminder'] ?? 0) > 0 ? self::headline($details) : ($details['claimed'] ? 'Paiement Wave déclaré payé' : 'Paiement Wave à vérifier'))
                 ." : {$details['amount']} depuis le {$details['payer']}. {$details['company']}, facture {$details['number']}. Confirmer : {$details['validate_url']}";
         try {
             $this->sms->send($phone, $text);
