@@ -1,6 +1,7 @@
 package com.jibiat.passerelle;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.Intent;
@@ -10,11 +11,13 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -30,6 +33,7 @@ import java.util.TimeZone;
 /**
  * Écran d'alarme : un paiement attend une décision. Affiché en plein écran, par-dessus l'écran verrouillé, pendant
  * que le téléphone sonne. Trois réponses : Reçu, Non reçu (à confirmer), Je m'en occupe (silence de cinq minutes).
+ * Reçu et Non reçu demandent le code de validation choisi à la mise en route, vérifié par le serveur.
  */
 public class AlarmActivity extends Activity {
 
@@ -164,10 +168,43 @@ public class AlarmActivity extends Activity {
             missing.setText("Confirmer : NON REÇU");
             return;
         }
+        // Avoir le téléphone en main ne suffit pas : le code choisi à la mise en route est demandé
+        if (!Outbox.pinSet(this)) {
+            Toast.makeText(this, "Choisissez d'abord le code de validation (étape 7 de l'application).", Toast.LENGTH_LONG).show();
+            startActivity(new Intent(this, MainActivity.class));
+            return;
+        }
+        final EditText field = new EditText(this);
+        field.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        field.setHint("Code de validation");
+        field.setGravity(Gravity.CENTER);
+        field.setTextSize(24);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(isReceived ? "Confirmer : REÇU" : "Confirmer : NON REÇU")
+                .setMessage(amount.getText() + "\n" + line.getText())
+                .setView(field)
+                .setPositiveButton("Valider", (d, which) -> send(isReceived, field.getText().toString().trim()))
+                .setNegativeButton("Annuler", null)
+                .create();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+        }
+        dialog.show();
+        field.requestFocus();
+    }
+
+    private void send(final boolean isReceived, String pin) {
+        if (busy || current.isEmpty()) {
+            return;
+        }
+        if (pin.isEmpty()) {
+            Toast.makeText(this, "Tapez le code de validation.", Toast.LENGTH_LONG).show();
+            return;
+        }
         busy = true;
         enable(false);
         final String id = current;
-        Outbox.decide(this, id, isReceived, (ok, message) -> main.post(() -> {
+        Outbox.decide(this, id, isReceived, pin, (ok, message) -> main.post(() -> {
             busy = false;
             enable(true);
             Toast.makeText(this, message, Toast.LENGTH_LONG).show();

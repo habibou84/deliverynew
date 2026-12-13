@@ -52,7 +52,11 @@ final class Outbox {
         if (parts.length != 2 || !parts[0].startsWith("https://") || parts[1].trim().length() < 20) {
             return false;
         }
-        prefs(context).edit().putString("url", parts[0].trim()).putString("token", parts[1].trim()).apply();
+        // Nouvelle liaison : nouvelle clé du téléphone, le code de validation et les signatures de Wave repartent de zéro
+        Device.reset();
+        WaveSource.forget(context);
+        prefs(context).edit().putString("url", parts[0].trim()).putString("token", parts[1].trim())
+                .remove("pin_set").remove("clock_offset").apply();
         return true;
     }
 
@@ -102,10 +106,14 @@ final class Outbox {
             try {
                 JSONObject body = new JSONObject();
                 body.put("test", true);
-                int status = post(app, body, null);
-                journal(app, status == 200 ? "Essai réussi : Jibiat reconnaît ce téléphone." : refusal(status));
+                StringBuilder answer = new StringBuilder();
+                int status = post(app, body, answer);
+                if (status == 200) {
+                    notePin(app, answer.toString());
+                }
+                journal(app, status == 200 ? "Essai réussi : Jibiat reconnaît ce téléphone." : refusal(status, answer.toString()));
             } catch (Exception e) {
-                journal(app, "Essai : serveur injoignable (" + e.getMessage() + ").");
+                journal(app, "Essai impossible (" + e.getMessage() + ").");
             }
             MAIN.post(done);
         });
@@ -135,7 +143,7 @@ final class Outbox {
                 } else if (status == 401) {
                     // Code refusé : réessayer vite n'y change rien
                     failures = RETRY_MS.length;
-                    journal(context, refusal(status));
+                    journal(context, refusal(status, answer.toString()));
                     retryLater(context);
                     return;
                 } else {
@@ -151,8 +159,30 @@ final class Outbox {
         }
     }
 
+    /**
+     * Envoi signé par la clé de ce téléphone (heure et contenu). $answer reçoit la réponse du serveur, quel que soit
+     * son statut. Horloge du téléphone décalée (409 avec l'heure du serveur) : l'écart est retenu et l'envoi repart.
+     */
     static int post(Context context, JSONObject body, StringBuilder answer) throws Exception {
+        byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
+        for (int attempt = 0; ; attempt++) {
+            StringBuilder got = new StringBuilder();
+            int status = postOnce(context, bytes, got);
+            if (status == 409 && attempt == 0 && adjustClock(context, got.toString())) {
+                continue;
+            }
+            if (answer != null) {
+                answer.append(got);
+            }
+            return status;
+        }
+    }
+
+    private static int postOnce(Context context, byte[] bytes, StringBuilder answer) throws Exception {
         SharedPreferences prefs = prefs(context);
+        String time = String.valueOf(System.currentTimeMillis() / 1000 + prefs.getLong("clock_offset", 0));
+        String key = Device.publicKey();
+        String signature = Device.sign(time, bytes);
         HttpURLConnection http = (HttpURLConnection) new URL(prefs.getString("url", "")).openConnection();
         try {
             http.setConnectTimeout(15_000);
@@ -160,22 +190,27 @@ final class Outbox {
             http.setRequestMethod("POST");
             http.setDoOutput(true);
             http.setRequestProperty("Authorization", "Bearer " + prefs.getString("token", ""));
+            http.setRequestProperty("X-Passerelle-Time", time);
+            http.setRequestProperty("X-Passerelle-Key", key);
+            http.setRequestProperty("X-Passerelle-Signature", signature);
             http.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             http.setRequestProperty("Accept", "application/json");
             try (OutputStream out = http.getOutputStream()) {
-                out.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                out.write(bytes);
             }
             int status = http.getResponseCode();
-            if (answer != null && status == 200) {
-                try (InputStream in = http.getInputStream()) {
-                    java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            try (InputStream in = status < 400 ? http.getInputStream() : http.getErrorStream()) {
+                if (in != null) {
+                    java.io.ByteArrayOutputStream read = new java.io.ByteArrayOutputStream();
                     byte[] buffer = new byte[4096];
-                    int read;
-                    while ((read = in.read(buffer)) > 0 && bytes.size() < 200_000) {
-                        bytes.write(buffer, 0, read);
+                    int count;
+                    while ((count = in.read(buffer)) > 0 && read.size() < 200_000) {
+                        read.write(buffer, 0, count);
                     }
-                    answer.append(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
+                    answer.append(new String(read.toByteArray(), StandardCharsets.UTF_8));
                 }
+            } catch (Exception ignored) {
+                // Réponse sans contenu lisible : le statut suffit
             }
             return status;
         } finally {
@@ -183,26 +218,95 @@ final class Outbox {
         }
     }
 
-    /** Réponse donnée sur l'écran d'alarme : reçu ou non reçu */
+    /** Le serveur donne son heure quand celle du téléphone est trop décalée pour que la signature soit acceptée */
+    private static boolean adjustClock(Context context, String answer) {
+        try {
+            long server = new JSONObject(answer).optLong("server_time", 0);
+            if (server <= 0) {
+                return false;
+            }
+            prefs(context).edit().putLong("clock_offset", server - System.currentTimeMillis() / 1000).apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Message écrit par le serveur dans un refus (« Code faux. Encore 3 essais. ») */
+    static String message(String answer, String fallback) {
+        try {
+            String message = new JSONObject(answer).optString("message");
+            return message.isEmpty() ? fallback : message;
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    /** Le serveur dit si le code de validation de ce téléphone est choisi (essai, signe de vie) */
+    static void notePin(Context context, String answer) {
+        try {
+            JSONObject data = new JSONObject(answer).getJSONObject("data");
+            if (data.has("pin_set")) {
+                prefs(context).edit().putBoolean("pin_set", data.optBoolean("pin_set")).apply();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    static boolean pinSet(Context context) {
+        return prefs(context).getBoolean("pin_set", false);
+    }
+
+    /** Choisir ou changer le code de validation (4 à 8 chiffres) ; le changer demande l'ancien */
+    static void setPin(Context context, final String pin, final String old, final Answer answer) {
+        final Context app = context.getApplicationContext();
+        WORKER.execute(() -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("set_pin", pin);
+                if (old != null && !old.isEmpty()) {
+                    body.put("old_pin", old);
+                }
+                StringBuilder got = new StringBuilder();
+                int status = post(app, body, got);
+                if (status == 200) {
+                    prefs(app).edit().putBoolean("pin_set", true).apply();
+                    journal(app, "Code de validation enregistré.");
+                    answer.done(true, "Code de validation enregistré.");
+                } else {
+                    answer.done(false, message(got.toString(), status == 422 ? "Le code doit avoir 4 à 8 chiffres." : "Jibiat a répondu " + status + "."));
+                }
+            } catch (Exception e) {
+                answer.done(false, "Serveur injoignable. Vérifiez le réseau, puis réessayez.");
+            }
+        });
+    }
+
+    /** Réponse du serveur à une action faite sur ce téléphone (décision, code de validation) */
     interface Answer {
         void done(boolean ok, String message);
     }
 
-    static void decide(Context context, final String id, final boolean received, final Answer answer) {
+    static void decide(Context context, final String id, final boolean received, final String pin, final Answer answer) {
         final Context app = context.getApplicationContext();
         WORKER.execute(() -> {
             try {
                 JSONObject body = new JSONObject();
                 body.put("decide", id);
                 body.put("decision", received ? "received" : "missing");
-                int status = post(app, body, null);
+                body.put("pin", pin);
+                StringBuilder got = new StringBuilder();
+                int status = post(app, body, got);
                 if (status == 200) {
                     journal(app, received ? "Paiement confirmé sur ce téléphone." : "Paiement déclaré non reçu sur ce téléphone.");
                     answer.done(true, received ? "Paiement confirmé." : "Paiement noté « non reçu ».");
                 } else if (status == 404) {
                     answer.done(true, "Ce paiement n'attend plus de réponse.");
                 } else {
-                    answer.done(false, "Jibiat a répondu " + status + ". Réessayez.");
+                    if (status == 409) {
+                        prefs(app).edit().putBoolean("pin_set", false).apply();
+                    }
+                    answer.done(false, message(got.toString(), "Jibiat a répondu " + status + ". Réessayez."));
                 }
             } catch (Exception e) {
                 answer.done(false, "Serveur injoignable. Vérifiez le réseau, puis réessayez.");
@@ -258,11 +362,8 @@ final class Outbox {
         }
     }
 
-    private static String refusal(int status) {
-        if (status == 401) {
-            return "Code de liaison refusé : reliez de nouveau le téléphone depuis la console.";
-        }
-        return "Jibiat a répondu " + status + ".";
+    static String refusal(int status, String answer) {
+        return message(answer, status == 401 ? "Code de liaison refusé : reliez de nouveau le téléphone depuis la console." : "Jibiat a répondu " + status + ".");
     }
 
     private static long retryDelay() {

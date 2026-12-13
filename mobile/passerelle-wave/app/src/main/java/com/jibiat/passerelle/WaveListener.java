@@ -5,7 +5,6 @@ import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
-import java.util.Locale;
 
 /**
  * Lit les notifications de Wave Business (« Paiement réussi! … a payé 200F … ») et les confie à l'envoi vers Jibiat.
@@ -22,8 +21,8 @@ public class WaveListener extends NotificationListenerService {
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
-        String app = sbn.getPackageName();
-        if (app == null || !app.toLowerCase(Locale.ROOT).contains("wave")) {
+        // Seulement la vraie application Wave (nom exact, signature retenue la première fois)
+        if (!WaveSource.trusted(this, sbn.getPackageName())) {
             return;
         }
         Notification notification = sbn.getNotification();

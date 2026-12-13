@@ -13,6 +13,12 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Vérifier que la notification vient de la vraie application Wave (nom exact et signature) -->
+    <queries>
+        <package android:name="com.wave.business" />
+        <package android:name="com.wave.personal" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_app"
