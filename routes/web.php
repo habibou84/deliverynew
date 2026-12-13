@@ -63,6 +63,8 @@ Route::get('/gmail/callback', [ConsoleGmailController::class, 'callback'])->midd
 // Application Android des livreurs : page de téléchargement et fichier APK (sonnerie des missions)
 Route::get('/app/livreur', [CourierAppController::class, 'page'])->name('courier-app.page');
 Route::get('/app/livreur.apk', [CourierAppController::class, 'download'])->middleware('throttle:30,1')->name('courier-app.download');
+// Application Passerelle (téléphone des paiements), proposée dans la console et les réglages des agences
+Route::get('/app/passerelle.apk', [CourierAppController::class, 'downloadGateway'])->middleware('throttle:30,1')->name('gateway-app.download');
 
 Route::view('/confidentialite', 'legal.privacy')->name('privacy');
 Route::view('/conditions', 'legal.terms')->name('terms');

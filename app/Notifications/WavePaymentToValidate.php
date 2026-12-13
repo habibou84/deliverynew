@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Services\Platform\WavePayments;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -31,8 +32,12 @@ class WavePaymentToValidate extends Notification
         }
 
         return $this->message()
-            ->subject(($d['claimed'] ? 'Paiement Wave déclaré payé' : 'Paiement Wave en cours')." : {$d['amount']} · {$d['number']}")
-            ->greeting($d['claimed'] ? 'L\'entreprise indique avoir payé.' : 'Une entreprise va payer par Wave.')
+            ->subject(WavePayments::headline($d)." : {$d['amount']} · {$d['number']}")
+            ->greeting(match (true) {
+                ($d['reminder'] ?? 0) > 0 => "Ce paiement attend votre décision depuis {$d['waiting']} minutes.",
+                $d['claimed'] => 'L\'entreprise indique avoir payé.',
+                default => 'Une entreprise va payer par Wave.',
+            })
             ->line("Montant : {$d['amount']}")
             ->line("Numéro Wave : {$d['payer']}")
             ->line("Entreprise : {$d['company']}")
