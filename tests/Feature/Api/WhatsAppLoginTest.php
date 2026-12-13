@@ -99,7 +99,7 @@ class WhatsAppLoginTest extends TestCase
 
         // Le message du code demande une confirmation « OUI » : seul, il n'ouvre pas la session
         $this->platformMessage($courier->phone, $text)->assertOk();
-        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/sessions/platform/send') && str_contains($r['text'], 'répondez *OUI*'));
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/sessions/platform/send') && str_contains($r['text'], "*C'est bien vous ? Répondez OUI.*"));
         $this->getJson("/api/v1/verifications/{$token}")->assertJsonPath('data.status', 'pending')->assertJsonMissingPath('session');
         // « OUI » d'un autre numéro : rien
         $this->platformMessage('+2250511111111', 'OUI', 'p-2')->assertOk();
