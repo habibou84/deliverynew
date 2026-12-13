@@ -170,6 +170,7 @@ class Company extends Model
             'reschedule_evening' => 'boolean',
             'payment_ask' => 'boolean',
             'wave_gateway_seen_at' => 'datetime',
+            'wave_gateway_health' => 'array',
             'merchant_whatsapp_events' => 'array',
             'message_settings' => 'array',
             'day_advice' => 'array',
