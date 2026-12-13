@@ -304,9 +304,12 @@ class MerchantSignupTest extends TestCase
 
         // Le message du code demande une confirmation : envoyé à la demande d'un escroc, il n'ouvre rien
         $reply = $this->whatsapp($this->merchantUser->phone, $response->json('data.whatsapp.text'));
-        $this->assertStringContainsString('répondez *OUI*', $reply);
+        $this->assertStringContainsString("*Changement du mot de passe de votre compte {$this->company->name}*\n*C'est bien vous ? Appuyez sur OUI.*", $reply);
+        $this->assertSame(['oui' => "OUI, c'est moi"], OutboundMessage::latest('id')->first()->payload['buttons']);
         $this->getJson("/api/v1/verifications/{$token}")->assertJsonPath('data.status', 'pending');
-        $this->assertStringContainsString('nouveau mot de passe', $this->whatsapp($this->merchantUser->phone, 'Oui'));
+        // Le bouton « OUI, c'est moi » touché vaut un « OUI » tapé
+        app(Conversation::class)->handle($this->company->fresh(), $this->merchantUser->phone, 'button', "OUI, c'est moi", 'oui');
+        $this->assertStringContainsString('nouveau mot de passe', OutboundMessage::latest('id')->first()->body);
         $this->getJson("/api/v1/verifications/{$token}")->assertJsonPath('data.status', 'verified');
 
         $this->postJson('/api/v1/password/reset', ['token' => $token, 'password' => 'nouveaupass', 'password_confirmation' => 'nouveaupass'])
