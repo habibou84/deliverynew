@@ -174,9 +174,11 @@ class PlatformWhatsApp
      * Texte libre depuis le numéro de Jibiat, par la connexion utilisée. Avec la connexion officielle, Meta ne
      * l'accepte que dans les 24 heures qui suivent le dernier message de la personne.
      *
+     * @param  array<string, string>  $buttons  boutons de réponse (connexion officielle seulement)
+     *
      * @throws MessagingException
      */
-    private function send(string $phone, string $text): string
+    private function send(string $phone, string $text, array $buttons = []): string
     {
         $official = $this->official();
         if ($official === null) {
@@ -184,7 +186,7 @@ class PlatformWhatsApp
         }
 
         try {
-            return $this->meta->sendReply($official, $phone, $text);
+            return $this->meta->sendReply($official, $phone, $text, $buttons);
         } catch (MessagingException $e) {
             throw new MessagingException($e->providerCode === '131047'
                 ? 'Plus de 24 heures depuis son dernier message : WhatsApp n\'accepte plus de message libre. Attendez qu\'il vous écrive (ou faites approuver les modèles du numéro de Jibiat, console › WhatsApp).'
@@ -255,9 +257,10 @@ class PlatformWhatsApp
 
         $text = $event['text'] ?? null;
         // Code de vérification d'un numéro (inscription, mot de passe oublié) : réponse immédiate, hors messagerie
-        if (is_string($text) && ($answer = app(PhoneVerifier::class)->handlePlatformWhatsApp($phone, $text)) !== null) {
+        $verifier = app(PhoneVerifier::class);
+        if (is_string($text) && ($answer = $verifier->handlePlatformWhatsApp($phone, $text, $this->official() !== null)) !== null) {
             try {
-                $this->send($phone, $answer);
+                $this->send($phone, $answer, $verifier->replyButtons());
             } catch (MessagingException) {
                 // Service injoignable : la vérification est faite, la réponse manquera seulement
             }
