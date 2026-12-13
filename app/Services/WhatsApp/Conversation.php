@@ -11,6 +11,7 @@ use App\Models\InboundMessage;
 use App\Models\Merchant;
 use App\Models\Order;
 use App\Models\User;
+use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppSession;
 use App\Models\Zone;
 use App\Services\Accounts\PhoneVerifier;
@@ -94,8 +95,11 @@ class Conversation
         $simulated = $this->simulated = (bool) ($meta['simulated'] ?? false);
 
         // Message de vérification d'un numéro (inscription, mot de passe oublié)
-        if (! $simulated && $type === 'text' && ($answer = $this->verifier->handleWhatsApp($company, $this->phone, $text)) !== null) {
-            $this->reply($answer);
+        // (le bouton « OUI » de la confirmation arrive comme un bouton ; le QR code n'en affiche pas de vrais)
+        $realButtons = ! WhatsAppAccount::forCompanyId($company->id)?->isQr();
+        if (! $simulated && in_array($type, ['text', 'button'], true)
+            && ($answer = $this->verifier->handleWhatsApp($company, $this->phone, $text, $realButtons)) !== null) {
+            $this->reply($answer, $this->verifier->replyButtons());
 
             return $this->done();
         }

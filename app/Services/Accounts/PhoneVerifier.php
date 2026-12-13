@@ -65,6 +65,12 @@ class PhoneVerifier
     // Inscription acceptée sans vérification du numéro (réglage de l'entreprise)
     public const UNVERIFIED = 'none';
 
+    // Bouton de confirmation d'une connexion ou d'un mot de passe oublié (là où WhatsApp affiche des boutons)
+    public const CONFIRM_BUTTON = ['oui' => "OUI, c'est moi"];
+
+    /** @var array<string, string> Boutons à joindre à la dernière réponse rendue */
+    private array $replyButtons = [];
+
     public function __construct(private readonly SmsGateway $sms) {}
 
     /**
@@ -340,10 +346,12 @@ class PhoneVerifier
 
     /**
      * Message WhatsApp reçu : s'il porte un code de vérification, valide le numéro et
-     * renvoie la réponse à faire ; null si le message ne concerne pas une vérification.
+     * renvoie la réponse à faire ; null si le message ne concerne pas une vérification. $buttons : la connexion
+     * affiche de vrais boutons (Meta) ; ceux de la réponse se lisent ensuite par replyButtons().
      */
-    public function handleWhatsApp(Company $company, string $from, ?string $text): ?string
+    public function handleWhatsApp(Company $company, string $from, ?string $text, bool $buttons = false): ?string
     {
+        $this->replyButtons = [];
         if (self::isYes($text)) {
             return $this->confirm(PhoneVerification::where('company_id', $company->id), $from);
         }
@@ -355,15 +363,26 @@ class PhoneVerifier
         $verification = PhoneVerification::where('company_id', $company->id)->where('whatsapp_code', $m[1])
             ->pending()->latest('id')->first();
 
-        return $this->answer($verification, $from, false);
+        return $this->answer($verification, $from, false, $buttons);
+    }
+
+    /**
+     * Boutons à joindre à la réponse que handleWhatsApp ou handlePlatformWhatsApp vient de rendre.
+     *
+     * @return array<string, string>
+     */
+    public function replyButtons(): array
+    {
+        return $this->replyButtons;
     }
 
     /**
      * Message reçu sur le numéro de Jibiat (console) : même chose, pour n'importe quelle entreprise. Le code et le
      * numéro de l'expéditeur désignent la demande.
      */
-    public function handlePlatformWhatsApp(string $from, ?string $text): ?string
+    public function handlePlatformWhatsApp(string $from, ?string $text, bool $buttons = false): ?string
     {
+        $this->replyButtons = [];
         if (self::isYes($text)) {
             return $this->confirm(PhoneVerification::query(), $from);
         }
@@ -375,10 +394,10 @@ class PhoneVerifier
         $candidates = PhoneVerification::where('whatsapp_code', $m[1])->pending()->latest('id')->get();
         $verification = $candidates->first(fn (PhoneVerification $v) => PhoneNumber::sameNumber($v->phone, $from)) ?? $candidates->first();
 
-        return $this->answer($verification, $from, true);
+        return $this->answer($verification, $from, true, $buttons);
     }
 
-    private function answer(?PhoneVerification $verification, string $from, bool $viaPlatform): string
+    private function answer(?PhoneVerification $verification, string $from, bool $viaPlatform, bool $buttons = false): string
     {
         // Codes essayés au hasard depuis un même numéro : 10 par heure au plus (code inconnu ou d'un autre numéro)
         $misses = 'wa-code-miss:'.hash('sha256', (string) PhoneNumber::normalize($from));
@@ -408,11 +427,13 @@ class PhoneVerifier
         // message pour confirmer votre livraison »). On demande une confirmation explicite avant d'ouvrir la session.
         if ($verification->purpose !== PhoneVerification::SIGNUP && $verification->user_id !== null) {
             $verification->forceFill(['payload' => [...($verification->payload ?? []), 'confirm_asked_at' => now()->toIso8601String()]])->save();
-            $what = $verification->purpose === PhoneVerification::LOGIN ? 'se connecter à votre compte' : 'changer le mot de passe de votre compte';
+            $what = $verification->purpose === PhoneVerification::LOGIN ? 'Connexion à votre compte' : 'Changement du mot de passe de votre compte';
+            $this->replyButtons = $buttons ? self::CONFIRM_BUTTON : [];
 
-            return "⚠️ Quelqu'un demande à {$what} {$company->name} depuis le site."
-                ."\n\nSi c'est bien vous, sur votre téléphone ou votre ordinateur, répondez *OUI* dans les ".self::CONFIRM_MINUTES.' minutes.'
-                ."\n\nSi ce n'est pas vous, ne répondez pas : personne n'entrera dans votre compte. {$company->name} ne vous demandera jamais d'envoyer ce message pour une livraison ou un paiement.";
+            // Le délai (CONFIRM_MINUTES) n'est pas écrit : message court, l'action d'abord
+            return "*{$what} {$company->name}*"
+                ."\n*C'est bien vous ? ".($buttons ? 'Appuyez sur OUI' : 'Répondez OUI').'.*'
+                ."\n\nSinon, ne répondez pas. {$company->name} ne demande jamais ce message pour une livraison ou un paiement.";
         }
 
         return $this->verifiedAnswer($verification, $viaPlatform);
@@ -459,7 +480,8 @@ class PhoneVerifier
 
     private static function isYes(?string $text): bool
     {
-        return (bool) preg_match('/^\s*oui\s*[.!]*\s*$/iu', (string) $text);
+        // « OUI » tapé, ou libellé du bouton (« OUI, c'est moi »)
+        return (bool) preg_match('/^\s*oui(\s*,?\s*c[\'’]est\s+moi)?\s*[.!]*\s*$/iu', (string) $text);
     }
 
     /**
