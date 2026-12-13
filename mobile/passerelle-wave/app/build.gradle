@@ -10,8 +10,10 @@ android {
         applicationId 'com.jibiat.passerelle'
         minSdk 24
         targetSdk 36
-        versionCode 4
-        versionName '2.0'
+        // Le workflow GitHub donne un numéro toujours croissant (-PversionCode, -PversionName) : chaque APK déposée
+        // sur le serveur s'installe par-dessus la précédente
+        versionCode((project.findProperty('versionCode') ?: '4').toString().toInteger())
+        versionName((project.findProperty('versionName') ?: '2.0').toString())
     }
 
     // Clé fixe du dépôt (application interne, hors Play Store) : chaque nouvelle version s'installe par-dessus l'ancienne

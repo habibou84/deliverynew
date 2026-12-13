@@ -82,6 +82,8 @@ class WaveNotifications
             'endpoint' => self::endpoint(),
             // Signe de vie du téléphone : batterie, branchement, problèmes en cours
             'health' => app(GatewayHealth::class)->state(null),
+            // Application Passerelle à télécharger (null : pas encore déposée sur ce serveur)
+            'app' => CourierApk::gatewayLink(),
         ];
     }
 

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\Role;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -59,6 +61,30 @@ class CourierAppDownloadTest extends TestCase
         // Sans jeton configuré sur le serveur : aucun dépôt possible
         config(['services.app_upload.token' => null]);
         $this->upload(['file' => $this->apk(), 'version_code' => 1006, 'version_name' => '1.6'], '')->assertForbidden();
+    }
+
+    public function test_the_gateway_app_is_published_and_offered_in_the_console_and_the_agency_settings(): void
+    {
+        $this->buildWorld();
+        $root = User::factory()->withRole(Role::SuperAdmin)->create(['company_id' => null]);
+        $this->get('/app/passerelle.apk')->assertNotFound();
+        Sanctum::actingAs($root);
+        $this->getJson('/api/v1/console/wave')->assertOk()->assertJsonPath('data.gateway.app', null);
+
+        // Dépôt par le workflow, avec le même jeton ; l'application des livreurs n'est pas touchée
+        $post = fn (array $data, string $token = 'jeton-depot') => $this->withHeaders(['X-Upload-Token' => $token])->post('/api/public/apps/passerelle', $data, ['Accept' => 'application/json']);
+        $post(['file' => $this->apk(), 'version_code' => 1012, 'version_name' => '2.12'], 'mauvais')->assertForbidden();
+        $post(['file' => $this->apk(), 'version_code' => 1012, 'version_name' => '2.12'])->assertCreated()->assertJsonPath('data.version_name', '2.12');
+        $post(['file' => $this->apk(), 'version_code' => 1011, 'version_name' => '2.11'])->assertUnprocessable();
+        $this->get('/app/livreur.apk')->assertNotFound();
+        $this->get('/app/passerelle.apk')->assertOk()->assertHeader('Content-Type', 'application/vnd.android.package-archive')
+            ->assertHeader('Content-Disposition', 'attachment; filename=jibiat-passerelle-2.12.apk');
+
+        // Console et réglages de l'agence : lien de téléchargement et version
+        $this->getJson('/api/v1/console/wave')->assertJsonPath('data.gateway.app.version_name', '2.12')
+            ->assertJsonPath('data.gateway.app.download_url', url('/app/passerelle.apk'));
+        Sanctum::actingAs($this->admin);
+        $this->getJson("/api/v1/companies/{$this->company->id}")->assertJsonPath('data.wave_gateway.app.version_name', '2.12');
     }
 
     public function test_the_courier_app_reads_the_latest_version(): void

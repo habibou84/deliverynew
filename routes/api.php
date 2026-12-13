@@ -276,6 +276,8 @@ Route::get('public/apps/companies/{code}', [NativeAppController::class, 'company
 // Application Android des livreurs : version en ligne, et dépôt d'une nouvelle version par le workflow GitHub
 Route::get('public/apps/livreur', [CourierAppController::class, 'latest'])->middleware('throttle:60,1')->name('public.apps.livreur');
 Route::post('public/apps/livreur', [CourierAppController::class, 'upload'])->middleware('throttle:10,1')->name('public.apps.livreur.upload');
+// Application Passerelle (téléphone des paiements) : dépôt par son workflow GitHub
+Route::post('public/apps/passerelle', [CourierAppController::class, 'uploadGateway'])->middleware('throttle:10,1')->name('public.apps.passerelle.upload');
 
 Route::prefix('public/apps/builds/{build}')->name('public.apps.builds.')->whereNumber('build')->middleware('throttle:60,1')
     ->controller(BrandedAppBuildController::class)->group(function () {

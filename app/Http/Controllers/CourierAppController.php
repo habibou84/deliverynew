@@ -11,7 +11,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Téléchargement de l'application Android des livreurs : page d'explication, fichier APK, version en ligne (pour
- * proposer la mise à jour dans l'application) et dépôt d'une nouvelle version par le workflow GitHub.
+ * proposer la mise à jour dans l'application) et dépôt d'une nouvelle version par le workflow GitHub. L'application
+ * Passerelle (téléphone des paiements) est déposée et téléchargée de la même façon, depuis la console et les réglages.
  */
 class CourierAppController extends Controller
 {
@@ -39,7 +40,28 @@ class CourierAppController extends Controller
         return response()->json(['data' => $app ? [...$app, 'page_url' => url('/app/livreur'), 'download_url' => url('/app/livreur.apk')] : null]);
     }
 
+    public function downloadGateway(): BinaryFileResponse
+    {
+        $apk = CourierApk::passerelle();
+        $app = $apk->latest();
+        abort_if($app === null, 404, 'Application pas encore disponible.');
+
+        return response()->download($apk->path(), "jibiat-passerelle-{$app['version_name']}.apk", [
+            'Content-Type' => 'application/vnd.android.package-archive',
+        ]);
+    }
+
+    public function uploadGateway(Request $request): JsonResponse
+    {
+        return $this->receive($request, CourierApk::passerelle());
+    }
+
     public function upload(Request $request): JsonResponse
+    {
+        return $this->receive($request, $this->apk);
+    }
+
+    private function receive(Request $request, CourierApk $apk): JsonResponse
     {
         $token = (string) config('services.app_upload.token');
         abort_if($token === '' || ! hash_equals($token, (string) $request->header('X-Upload-Token')), 403, 'Jeton refusé.');
@@ -51,7 +73,7 @@ class CourierAppController extends Controller
         ]);
 
         try {
-            $app = $this->apk->publish($data['file'], (int) $data['version_code'], $data['version_name']);
+            $app = $apk->publish($data['file'], (int) $data['version_code'], $data['version_name']);
         } catch (RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
