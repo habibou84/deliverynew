@@ -230,22 +230,52 @@
           <p class="text-slate-700">au numéro de l'agence</p>
           <p class="select-all text-3xl font-bold tracking-wide text-orange-600">{{ wave.number }}</p>
           <p class="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">Le montant doit être exact, envoyé de préférence depuis le numéro du client.</p>
-          <p v-if="wave.automatic" class="flex items-center justify-center gap-2 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
-            <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-sky-600" />En attente du paiement… L'écran passe au vert tout seul.
-          </p>
-          <p v-else class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Le téléphone de l'agence n'est pas relié : demandez au client la référence du transfert et saisissez-la.</p>
-          <button type="button" class="m-btn-secondary" @click="closeWave(true)">{{ wave.automatic ? 'Le client a payé mais rien ne s\'affiche' : 'Le client a payé : saisir la référence' }}</button>
+          <!-- L'agence a vérifié : rien reçu -->
+          <template v-if="wave.status === 'missing'">
+            <p class="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800">L'agence a vérifié : elle n'a pas reçu ce transfert. Voyez avec le client.</p>
+            <button type="button" class="m-btn-secondary" @click="openWave(wave.method)">Redemander le paiement</button>
+          </template>
+          <!-- Déclaré payé : l'agence est alertée et répond -->
+          <template v-else-if="wave.claimed_at">
+            <p class="flex items-center justify-center gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+              <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-amber-600" />L'agence est prévenue et vérifie. L'écran passe au vert dès sa réponse.
+            </p>
+            <button type="button" class="m-btn-secondary" @click="closeWave(true)">Ne pas attendre : saisir la référence du transfert</button>
+          </template>
+          <template v-else>
+            <p v-if="wave.automatic" class="flex items-center justify-center gap-2 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
+              <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-sky-600" />En attente du paiement… L'écran passe au vert tout seul.
+            </p>
+            <p v-else class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Le téléphone de l'agence n'est pas relié : prévenez l'agence, ou demandez au client la référence du transfert et saisissez-la.</p>
+            <button type="button" class="m-btn-secondary" :disabled="claiming" @click="claimWave">{{ wave.automatic ? 'Le client a payé mais rien ne s\'affiche' : 'Le client a payé : prévenir l\'agence' }}</button>
+            <button v-if="!wave.automatic" type="button" class="text-sm font-medium text-slate-600" @click="closeWave(true)">Saisir la référence du transfert</button>
+          </template>
           <button type="button" class="text-sm font-medium text-slate-600" @click="closeWave(false)">Il paie autrement (espèces…)</button>
         </template>
         <template v-else-if="wave">
           <p class="text-slate-700">Le client scanne ce code avec Wave et paie</p>
           <p class="text-4xl font-bold">{{ money(wave.amount) }}</p>
           <img v-if="waveQr" :src="waveQr" alt="QR code de paiement Wave" class="mx-auto w-64 max-w-full rounded-xl border border-slate-200">
-          <p v-if="wave.automatic" class="flex items-center justify-center gap-2 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
-            <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-sky-600" />En attente du paiement… L'écran passe au vert tout seul.
-          </p>
-          <p v-else class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Le téléphone de l'agence n'est pas relié : demandez au client la référence du paiement et saisissez-la.</p>
-          <button type="button" class="m-btn-secondary" @click="closeWave(true)">{{ wave.automatic ? 'Le client a payé mais rien ne s\'affiche' : 'Le client a payé : saisir la référence' }}</button>
+          <!-- L'agence a vérifié : rien reçu -->
+          <template v-if="wave.status === 'missing'">
+            <p class="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800">L'agence a vérifié : elle n'a pas reçu ce paiement. Voyez avec le client.</p>
+            <button type="button" class="m-btn-secondary" @click="openWave(wave.method)">Redemander le paiement</button>
+          </template>
+          <!-- Déclaré payé : l'agence est alertée et répond -->
+          <template v-else-if="wave.claimed_at">
+            <p class="flex items-center justify-center gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+              <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-amber-600" />L'agence est prévenue et vérifie. L'écran passe au vert dès sa réponse.
+            </p>
+            <button type="button" class="m-btn-secondary" @click="closeWave(true)">Ne pas attendre : saisir la référence du paiement</button>
+          </template>
+          <template v-else>
+            <p v-if="wave.automatic" class="flex items-center justify-center gap-2 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
+              <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-sky-600" />En attente du paiement… L'écran passe au vert tout seul.
+            </p>
+            <p v-else class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Le téléphone de l'agence n'est pas relié : prévenez l'agence, ou demandez au client la référence du paiement et saisissez-la.</p>
+            <button type="button" class="m-btn-secondary" :disabled="claiming" @click="claimWave">{{ wave.automatic ? 'Le client a payé mais rien ne s\'affiche' : 'Le client a payé : prévenir l\'agence' }}</button>
+            <button v-if="!wave.automatic" type="button" class="text-sm font-medium text-slate-600" @click="closeWave(true)">Saisir la référence du paiement</button>
+          </template>
           <button type="button" class="text-sm font-medium text-slate-600" @click="closeWave(false)">Il paie autrement (espèces…)</button>
         </template>
         <p v-else class="text-slate-600">Préparation du paiement…</p>
@@ -438,10 +468,28 @@ async function openWave(method = 'wave') {
     stopWaveTimer()
     waveTimer = setInterval(async () => {
       const latest = (await http.get(`/orders/${order.value.id}/door-payment`).catch(() => null))?.data?.data
-      if (latest?.status === 'received' && sheet.value === 'wave') waveReceived(latest)
+      if (sheet.value !== 'wave' || !latest || latest.id !== wave.value?.id) return
+      if (latest.status === 'received') return waveReceived(latest)
+      // Réponse de l'agence (non reçu), ou alerte partie depuis un autre écran
+      Object.assign(wave.value, { status: latest.status, claimed_at: latest.claimed_at })
+      if (latest.status === 'missing') stopWaveTimer()
     }, 4000)
   } catch (e) {
     sheetError.value = apiErrorMessage(e)
+  }
+}
+// « Le client a payé mais rien ne s'affiche » : l'agence est alertée, vérifie et répond (reçu ou non reçu)
+const claiming = ref(false)
+async function claimWave() {
+  claiming.value = true
+  try {
+    const payment = (await http.post(`/orders/${order.value.id}/door-payment/claim`)).data.data
+    if (payment.status === 'received') return waveReceived(payment)
+    Object.assign(wave.value, { status: payment.status, claimed_at: payment.claimed_at })
+  } catch (e) {
+    sheetError.value = apiErrorMessage(e)
+  } finally {
+    claiming.value = false
   }
 }
 // Retour à « Colis livré » : payé sans confirmation (référence à saisir, la caisse vérifiera) ou autre moyen

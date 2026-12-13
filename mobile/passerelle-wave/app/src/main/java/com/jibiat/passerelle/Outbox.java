@@ -127,6 +127,7 @@ final class Outbox {
                     failures = 0;
                     remove(context, item);
                     journal(context, outcome(answer.toString()) + " " + shorten(item.optString("text")));
+                    announce(context, answer.toString(), item.optString("text"));
                 } else if (status == 422) {
                     // Notification que le serveur ne peut pas lire : inutile de la renvoyer
                     remove(context, item);
@@ -150,7 +151,7 @@ final class Outbox {
         }
     }
 
-    private static int post(Context context, JSONObject body, StringBuilder answer) throws Exception {
+    static int post(Context context, JSONObject body, StringBuilder answer) throws Exception {
         SharedPreferences prefs = prefs(context);
         HttpURLConnection http = (HttpURLConnection) new URL(prefs.getString("url", "")).openConnection();
         try {
@@ -167,17 +168,77 @@ final class Outbox {
             int status = http.getResponseCode();
             if (answer != null && status == 200) {
                 try (InputStream in = http.getInputStream()) {
-                    byte[] buffer = new byte[2048];
-                    int read = in.read(buffer);
-                    if (read > 0) {
-                        answer.append(new String(buffer, 0, read, StandardCharsets.UTF_8));
+                    java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+                    byte[] buffer = new byte[4096];
+                    int read;
+                    while ((read = in.read(buffer)) > 0 && bytes.size() < 200_000) {
+                        bytes.write(buffer, 0, read);
                     }
+                    answer.append(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
                 }
             }
             return status;
         } finally {
             http.disconnect();
         }
+    }
+
+    /** Réponse donnée sur l'écran d'alarme : reçu ou non reçu */
+    interface Answer {
+        void done(boolean ok, String message);
+    }
+
+    static void decide(Context context, final String id, final boolean received, final Answer answer) {
+        final Context app = context.getApplicationContext();
+        WORKER.execute(() -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("decide", id);
+                body.put("decision", received ? "received" : "missing");
+                int status = post(app, body, null);
+                if (status == 200) {
+                    journal(app, received ? "Paiement confirmé sur ce téléphone." : "Paiement déclaré non reçu sur ce téléphone.");
+                    answer.done(true, received ? "Paiement confirmé." : "Paiement noté « non reçu ».");
+                } else if (status == 404) {
+                    answer.done(true, "Ce paiement n'attend plus de réponse.");
+                } else {
+                    answer.done(false, "Jibiat a répondu " + status + ". Réessayez.");
+                }
+            } catch (Exception e) {
+                answer.done(false, "Serveur injoignable. Vérifiez le réseau, puis réessayez.");
+            }
+        });
+    }
+
+    /**
+     * Dernier paiement transmis, gardé pour la grande carte de l'écran principal, avec un son bref. Ce qui n'est pas
+     * un paiement reçu n'est pas annoncé.
+     */
+    private static void announce(Context context, String answer, String text) {
+        String outcome;
+        try {
+            outcome = new JSONObject(answer).getJSONObject("data").optString("outcome");
+        } catch (Exception e) {
+            return;
+        }
+        if (!outcome.equals("matched") && !outcome.equals("unmatched") && !outcome.equals("ambiguous")) {
+            return;
+        }
+        prefs(context).edit().putString("last_outcome", outcome).putString("last_text", text).putLong("last_at", System.currentTimeMillis()).apply();
+        try {
+            android.media.RingtoneManager.getRingtone(context, android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)).play();
+        } catch (Exception ignored) {
+        }
+        final Runnable onChange = lastListener;
+        if (onChange != null) {
+            MAIN.post(onChange);
+        }
+    }
+
+    private static volatile Runnable lastListener;
+
+    static void listenLast(Runnable onChange) {
+        lastListener = onChange;
     }
 
     private static String outcome(String answer) {

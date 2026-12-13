@@ -9,6 +9,7 @@ use App\Models\PlatformWaveNotification;
 use App\Models\PlatformWavePayment;
 use App\Models\User;
 use App\Notifications\WavePaymentAutoValidated;
+use App\Services\Payments\GatewayHealth;
 use App\Support\PhoneNumber;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
@@ -41,6 +42,7 @@ class WaveNotifications
         $token = Str::random(48);
         PlatformSetting::put('wave.gateway_token', hash('sha256', $token));
         PlatformSetting::put('wave.gateway_seen_at', null);
+        app(GatewayHealth::class)->forget(null);
 
         return $token;
     }
@@ -49,6 +51,7 @@ class WaveNotifications
     {
         PlatformSetting::put('wave.gateway_token', null);
         PlatformSetting::put('wave.gateway_seen_at', null);
+        app(GatewayHealth::class)->forget(null);
     }
 
     public function checkToken(?string $token): bool
@@ -69,7 +72,7 @@ class WaveNotifications
     /**
      * État pour la console (le jeton n'est jamais renvoyé).
      *
-     * @return array{linked: bool, seen_at: ?string, endpoint: string}
+     * @return array{linked: bool, seen_at: ?string, endpoint: string, health: array<string, mixed>}
      */
     public function state(): array
     {
@@ -77,6 +80,8 @@ class WaveNotifications
             'linked' => filled(PlatformSetting::get('wave.gateway_token')),
             'seen_at' => PlatformSetting::get('wave.gateway_seen_at'),
             'endpoint' => self::endpoint(),
+            // Signe de vie du téléphone : batterie, branchement, problèmes en cours
+            'health' => app(GatewayHealth::class)->state(null),
         ];
     }
 

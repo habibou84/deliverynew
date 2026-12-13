@@ -87,6 +87,7 @@
         {{ settings.gateway.seen_at ? `✓ Téléphone relié, vu ${dateTime(settings.gateway.seen_at)}.` : '✗ Code de liaison créé, mais le téléphone ne s\'est pas encore manifesté : collez le code dans l\'application, puis touchez « Essayer ».' }}
       </p>
       <p v-else class="text-slate-600">Aucun téléphone relié : les paiements sont validés à la main.</p>
+      <GatewayHealth :linked="settings.gateway.linked && !!settings.gateway.seen_at" :health="settings.gateway.health" />
       <div v-if="gatewayCode" class="space-y-2 rounded-lg bg-emerald-50 p-3">
         <p class="font-medium">Code de liaison (montré une seule fois)</p>
         <p class="break-all rounded bg-white p-2 font-mono text-xs">{{ gatewayCode }}</p>
@@ -189,6 +190,7 @@
 </template>
 
 <script setup>
+import GatewayHealth from '../../components/GatewayHealth.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../../bootstrap/axios'
