@@ -3,18 +3,22 @@
 namespace App\Services\Platform;
 
 use App\Enums\PlatformTemplate;
+use App\Enums\Role;
 use App\Models\Company;
 use App\Models\PlatformConversation;
 use App\Models\PlatformMessage;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Models\WhatsAppAccount;
+use App\Notifications\PlatformMessageReceived;
 use App\Services\Accounts\PhoneVerifier;
 use App\Services\Messaging\Gateways\MetaCloudGateway;
 use App\Services\Messaging\MessagingException;
 use App\Services\Messaging\WhatsAppBridge;
 use App\Support\PhoneNumber;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Numéro WhatsApp de Jibiat : messagerie de la console. Deux connexions possibles : officielle (API Cloud de Meta,
@@ -273,10 +277,27 @@ class PlatformWhatsApp
         $conversation->company_id ??= $this->companyFor($phone);
         $conversation->last_message_at = now();
         $conversation->last_message = Str::limit($body, 190);
+        $first = (int) $conversation->unread === 0;
         $conversation->unread = (int) $conversation->unread + 1;
         $conversation->save();
 
         $conversation->messages()->create(['direction' => PlatformMessage::IN, 'body' => $body, 'status' => 'received', 'provider_message_id' => $id]);
+        $this->alertTeam($conversation, $body, $first);
+    }
+
+    /** Prévient le propriétaire et le support de la console (cloche, puis notification sur leur téléphone) */
+    private function alertTeam(PlatformConversation $conversation, string $body, bool $first): void
+    {
+        // Le message est enregistré : un incident d'envoi ne doit pas le faire rejouer
+        try {
+            $team = User::withoutGlobalScopes()->whereNull('company_id')->where('status', 'active')
+                ->role([Role::SuperAdmin->value, Role::PlatformSupport->value])->get();
+            if ($team->isNotEmpty()) {
+                Notification::send($team, new PlatformMessageReceived($conversation, $body, $first));
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     private function advance(string $id, string $status, ?string $error = null): void
