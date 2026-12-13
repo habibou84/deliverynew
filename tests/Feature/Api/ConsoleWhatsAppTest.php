@@ -9,16 +9,21 @@ use App\Models\PhoneVerification;
 use App\Models\PlatformConversation;
 use App\Models\PlatformMessage;
 use App\Models\PlatformSetting;
+use App\Models\PushSubscription;
 use App\Models\User;
 use App\Models\WhatsAppAccount;
+use App\Notifications\Channels\WebPushChannel;
+use App\Notifications\PlatformMessageReceived;
 use App\Services\Accounts\PhoneVerifier;
 use App\Services\Platform\PlatformWhatsApp;
+use App\Services\Push\WebPush;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\BuildsDeliveryWorld;
 use Tests\TestCase;
@@ -102,6 +107,37 @@ class ConsoleWhatsAppTest extends TestCase
 
         // Déconnexion
         $this->deleteJson('/api/v1/console/whatsapp/connect')->assertOk()->assertJsonPath('data.status', 'disconnected');
+    }
+
+    public function test_a_received_message_alerts_the_owner_and_the_support_on_their_phone(): void
+    {
+        Notification::fake();
+        $keys = WebPush::generateVapidKeys();
+        config(['services.webpush.public_key' => $keys['public_key'], 'services.webpush.private_key' => $keys['private_key'], 'services.webpush.subject' => 'mailto:test@livraison.test']);
+        $support = User::factory()->withRole(Role::PlatformSupport)->create(['company_id' => null]);
+        $accountant = User::factory()->withRole(Role::PlatformAccountant)->create(['company_id' => null]);
+        $endpoint = 'https://fcm.googleapis.com/fcm/send/abc';
+        PushSubscription::create(['user_id' => $this->root->id, 'endpoint' => $endpoint, 'endpoint_hash' => PushSubscription::hashEndpoint($endpoint), 'p256dh' => 'p', 'auth' => 'a']);
+
+        $this->event(['type' => 'message', 'id' => 'wa-1', 'from' => $this->admin->phone, 'name' => 'Koffi', 'kind' => 'text', 'text' => 'Bonjour']);
+        $this->event(['type' => 'message', 'id' => 'wa-2', 'from' => $this->admin->phone, 'kind' => 'text', 'text' => 'Vous êtes là ?']);
+        // Message rejoué par le service : pas de seconde alerte
+        $this->event(['type' => 'message', 'id' => 'wa-2', 'from' => $this->admin->phone, 'kind' => 'text', 'text' => 'Vous êtes là ?']);
+
+        $conversation = PlatformConversation::query()->sole();
+        // Téléphone abonné : une notification par message ; la cloche seulement au premier message non lu
+        Notification::assertSentToTimes($this->root, PlatformMessageReceived::class, 2);
+        Notification::assertSentTo($this->root, PlatformMessageReceived::class, fn ($n, array $channels) => $n->first && $channels === ['database', 'broadcast', WebPushChannel::class]);
+        Notification::assertSentTo($this->root, PlatformMessageReceived::class, fn ($n, array $channels) => ! $n->first && $channels === [WebPushChannel::class]
+            && $n->toWebPush($this->root) === [
+                'title' => "Message de {$this->company->name}", 'body' => 'Vous êtes là ?',
+                'url' => "/console/whatsapp?conversation={$conversation->id}", 'tag' => "platform-message-{$conversation->id}",
+            ]);
+        // Sans téléphone abonné : la cloche seulement ; le comptable n'est pas prévenu
+        Notification::assertSentToTimes($support, PlatformMessageReceived::class, 1);
+        Notification::assertNotSentTo($accountant, PlatformMessageReceived::class);
+
+        $this->assertSame(2, $conversation->unread);
     }
 
     public function test_official_connection_is_entered_by_hand_and_used_first(): void
