@@ -8,7 +8,10 @@ seuls les paiements reçus sont transmis : les autres notifications de Wave (ach
 téléphone.
 
 ## Installer
-1. Télécharger l'APK : GitHub › Actions › « Passerelle Wave » › dernière exécution › Artifacts.
+1. Télécharger l'APK depuis le téléphone : console Jibiat › Paiements Wave › « Télécharger l'application Passerelle »
+   (agences : Réglages › Courses › Paiement à la porte). Adresse directe : `<serveur>/app/passerelle.apk`. Le workflow
+   GitHub « Passerelle Wave » dépose chaque nouvelle version sur le serveur (préproduction pour `main`, production
+   pour `production`) ; elle reste aussi dans GitHub › Actions › Artifacts.
 2. L'installer sur le téléphone (autoriser l'installation depuis cette source).
 3. Dans l'application : autoriser l'accès aux notifications. Si Android refuse (« paramètre restreint », Android 13 et
    plus) : Paramètres › Applications › Passerelle Wave › menu ⋮ › Autoriser les paramètres restreints, puis recommencer.

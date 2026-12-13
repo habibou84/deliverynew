@@ -1,12 +1,16 @@
 name: Passerelle Wave
 
-# APK Android de la passerelle Wave (validation automatique des paiements des factures de la plateforme).
-# À télécharger dans l'onglet Actions (section « Artifacts » de l'exécution), puis à installer sur le téléphone
-# où se trouve Wave Business : voir mobile/passerelle-wave/README.md.
+# APK Android de la Passerelle (téléphone des paiements : validation automatique, surveillance, alarme).
+# Branches main et production : l'APK est déposée sur le serveur (préproduction, production) et proposée au
+# téléchargement dans la console (Paiements Wave) et dans les réglages des agences (Paiement à la porte).
+# Elle reste aussi dans l'onglet Actions (section « Artifacts »). Voir mobile/passerelle-wave/README.md.
+#
+# Secret du dépôt : APP_UPLOAD_TOKEN (le même que dans le .env des serveurs).
+# Variables du dépôt : PRODUCTION_URL et PREPROD_URL (adresses des serveurs).
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, production]
     paths:
       - 'mobile/passerelle-wave/**'
       - '.github/workflows/passerelle-wave.yml'
@@ -32,9 +36,31 @@ jobs:
           cache: gradle
       - name: APK
         working-directory: mobile/passerelle-wave
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          set -euo pipefail
+          # Numéro de version toujours croissant : celui de l'exécution du workflow
+          echo "VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=2.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          ./gradlew assembleDebug --no-daemon -PversionCode="$((1000 + GITHUB_RUN_NUMBER))" -PversionName="2.$GITHUB_RUN_NUMBER"
       - uses: actions/upload-artifact@v4
         with:
           name: passerelle-wave-apk
           path: mobile/passerelle-wave/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 90
+
+      - name: Dépôt sur le serveur
+        if: github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'production')
+        env:
+          UPLOAD_TOKEN: ${{ secrets.APP_UPLOAD_TOKEN }}
+          SERVER_URL: ${{ github.ref_name == 'production' && (vars.PRODUCTION_URL || 'https://jibiat.com') || vars.PREPROD_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$UPLOAD_TOKEN" ] || [ -z "$SERVER_URL" ]; then
+            echo "::notice::Jeton de dépôt ou adresse du serveur manquant : l'APK reste dans les Artifacts."
+            exit 0
+          fi
+          curl -fsS -H "X-Upload-Token: $UPLOAD_TOKEN" -H 'Accept: application/json' \
+            -F "version_code=$VERSION_CODE" -F "version_name=$VERSION_NAME" \
+            -F "file=@mobile/passerelle-wave/app/build/outputs/apk/debug/app-debug.apk" \
+            "${SERVER_URL%/}/api/public/apps/passerelle"
+          echo "::notice::Passerelle $VERSION_NAME en ligne : ${SERVER_URL%/}/app/passerelle.apk"

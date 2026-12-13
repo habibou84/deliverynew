@@ -14,6 +14,7 @@ use App\Models\DoorWaveNotification;
 use App\Models\Order;
 use App\Models\User;
 use App\Notifications\DoorPaymentToCheck;
+use App\Services\Platform\CourierApk;
 use App\Services\Platform\WaveNotifications;
 use App\Services\Platform\WavePayments;
 use App\Support\Money;
@@ -108,7 +109,7 @@ class DoorPayments
      */
     public function gateway(Company $company): array
     {
-        return ['linked' => filled($company->wave_gateway_token), 'seen_at' => $company->wave_gateway_seen_at?->toIso8601String(), 'health' => app(GatewayHealth::class)->state($company)];
+        return ['linked' => filled($company->wave_gateway_token), 'seen_at' => $company->wave_gateway_seen_at?->toIso8601String(), 'health' => app(GatewayHealth::class)->state($company), 'app' => CourierApk::gatewayLink()];
     }
 
     // ───────────── À la porte ─────────────

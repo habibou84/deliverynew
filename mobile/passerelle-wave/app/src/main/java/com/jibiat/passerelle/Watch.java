@@ -38,7 +38,6 @@ import java.util.concurrent.Executors;
  */
 public class Watch extends Service {
 
-    static final String VERSION = "2.0";
     static final long SNOOZE_MS = 5 * 60_000;
 
     private static final long BEAT_MS = 30_000;
@@ -213,7 +212,7 @@ public class Watch extends Service {
             try {
                 JSONObject body = new JSONObject();
                 body.put("heartbeat", true);
-                body.put("version", VERSION);
+                body.put("version", version(app));
                 body.put("listener", listening(app));
                 body.put("sms", app.checkSelfPermission(android.Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED);
                 Intent battery = app.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
@@ -242,6 +241,16 @@ public class Watch extends Service {
             Outbox.flush(app);
             MAIN.post(this::apply);
         });
+    }
+
+    /** Version installée (celle du fichier APK) */
+    static String version(Context context) {
+        try {
+            String name = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
+            return name == null ? "" : name;
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     static boolean listening(Context context) {
