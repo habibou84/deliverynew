@@ -9,6 +9,7 @@ use App\Models\PlatformWaveNotification;
 use App\Models\PlatformWavePayment;
 use App\Models\User;
 use App\Notifications\WavePaymentAutoValidated;
+use App\Services\Payments\GatewayDevice;
 use App\Services\Payments\GatewayHealth;
 use App\Support\PhoneNumber;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -43,6 +44,7 @@ class WaveNotifications
         PlatformSetting::put('wave.gateway_token', hash('sha256', $token));
         PlatformSetting::put('wave.gateway_seen_at', null);
         app(GatewayHealth::class)->forget(null);
+        app(GatewayDevice::class)->forget(null);
 
         return $token;
     }
@@ -52,6 +54,7 @@ class WaveNotifications
         PlatformSetting::put('wave.gateway_token', null);
         PlatformSetting::put('wave.gateway_seen_at', null);
         app(GatewayHealth::class)->forget(null);
+        app(GatewayDevice::class)->forget(null);
     }
 
     public function checkToken(?string $token): bool

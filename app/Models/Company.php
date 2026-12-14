@@ -116,7 +116,7 @@ class Company extends Model
     ];
 
     /** Empreinte de la clé de reprise : jamais renvoyée */
-    protected $hidden = ['wave_gateway_token', 'legacy_import_key_hash', 'legacy_switch_key_hash', 'legacy_sync_key'];
+    protected $hidden = ['wave_gateway_token', 'wave_gateway_key', 'wave_gateway_pin', 'legacy_import_key_hash', 'legacy_switch_key_hash', 'legacy_sync_key'];
 
     protected function casts(): array
     {

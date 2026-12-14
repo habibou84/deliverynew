@@ -67,11 +67,12 @@ class GatewayHealth
     /**
      * État pour l'écran de réglage.
      *
-     * @return array{monitored: bool, battery: ?int, charging: ?bool, listener: ?bool, sms: ?bool, version: ?string, problems: list<array{code: string, label: string}>}
+     * @return array{monitored: bool, battery: ?int, charging: ?bool, listener: ?bool, sms: ?bool, version: ?string, protected: bool, pin_set: bool, problems: list<array{code: string, label: string}>}
      */
     public function state(?Company $company): array
     {
         $health = $this->read($company);
+        $device = app(GatewayDevice::class);
 
         return [
             'monitored' => $health !== [],
@@ -80,6 +81,9 @@ class GatewayHealth
             'listener' => $health['listener'] ?? null,
             'sms' => $health['sms'] ?? null,
             'version' => $health['version'] ?? null,
+            // Envois signés par la clé du téléphone, et code choisi pour répondre depuis le téléphone
+            'protected' => $device->protected($company),
+            'pin_set' => $device->pinSet($company),
             'problems' => $this->problems($company, $health),
         ];
     }

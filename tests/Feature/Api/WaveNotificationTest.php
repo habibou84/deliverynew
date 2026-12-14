@@ -14,6 +14,7 @@ use App\Notifications\WavePaymentAutoValidated;
 use App\Notifications\WavePaymentDecided;
 use App\Notifications\WavePaymentReceived;
 use App\Notifications\WavePaymentToValidate;
+use App\Services\Payments\GatewayDevice;
 use App\Services\Payments\GatewayHealth;
 use App\Services\Platform\WaveNotifications;
 use App\Services\Platform\WavePayments;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\BuildsDeliveryWorld;
+use Tests\Concerns\SignsGatewayRequests;
 use Tests\TestCase;
 
 /**
@@ -32,7 +34,7 @@ use Tests\TestCase;
  */
 class WaveNotificationTest extends TestCase
 {
-    use BuildsDeliveryWorld, RefreshDatabase;
+    use BuildsDeliveryWorld, RefreshDatabase, SignsGatewayRequests;
 
     private const URL = '/api/webhooks/wave-notifications';
 
@@ -244,7 +246,8 @@ class WaveNotificationTest extends TestCase
     public function test_the_payment_phone_rings_for_a_declared_payment_and_can_answer(): void
     {
         Queue::fake();
-        $beat = fn () => $this->notify('', ['heartbeat' => true, 'battery' => 80, 'charging' => true, 'listener' => true])->assertOk();
+        $beat = fn () => $this->gatewayPost($this->token, ['heartbeat' => true, 'battery' => 80, 'charging' => true, 'listener' => true])->assertOk();
+        $decide = fn (string $what, ?string $pin) => $this->gatewayPost($this->token, ['decide' => $what, 'decision' => 'received', 'pin' => $pin]);
         $invoice = $this->invoice('FAC-202610-0001');
         $id = $this->announce($invoice);
         $this->postJson("/api/v1/subscription/wave-payments/{$id}/paid")->assertOk();
@@ -257,11 +260,73 @@ class WaveNotificationTest extends TestCase
             ->assertJsonPath('data.alarms.0.line', fn (string $line) => str_contains($line, 'FAC-202610-0001'));
 
         // « Reçu » sur le téléphone : la facture est payée, la sonnerie s'arrête
-        $this->notify('', ['decide' => "d{$id}", 'decision' => 'received'])->assertNotFound();
-        $this->notify('', ['decide' => "p{$id}", 'decision' => 'received'])->assertOk()->assertJsonPath('data.status', 'received');
+        $beat()->assertJsonPath('data.pin_set', false);
+        $decide("p{$id}", '4821')->assertStatus(409)->assertJsonPath('code', 'pin_missing');
+        $this->gatewayPost($this->token, ['set_pin' => '4821'])->assertOk()->assertJsonPath('data.outcome', 'pin_set');
+        $beat()->assertJsonPath('data.pin_set', true);
+        $decide("p{$id}", null)->assertForbidden();
+        $decide("p{$id}", '0000')->assertForbidden()->assertJsonPath('code', 'pin_wrong');
+        $this->assertSame(PlatformInvoice::OPEN, $invoice->fresh()->status);
+        $decide("d{$id}", '4821')->assertNotFound();
+        $decide("p{$id}", '4821')->assertOk()->assertJsonPath('data.status', 'received');
         $this->assertSame(PlatformInvoice::PAID, $invoice->fresh()->status);
         $this->assertStringContainsString('téléphone des paiements', $invoice->payments()->sole()->notes);
         $beat()->assertJsonPath('data.alarms', []);
+    }
+
+    public function test_the_link_code_alone_is_not_enough_once_the_phone_has_signed(): void
+    {
+        Queue::fake();
+        $invoice = $this->invoice('FAC-202610-0001');
+        $id = $this->announce($invoice);
+
+        // Le téléphone relié signe son premier envoi : sa clé est retenue, la console le montre
+        $this->gatewayPost($this->token, ['test' => true])->assertOk();
+        Sanctum::actingAs($this->root);
+        $this->getJson('/api/v1/console/wave')->assertJsonPath('data.gateway.health.protected', true)->assertJsonPath('data.gateway.health.pin_set', false);
+
+        // Code de liaison volé : sans la clé du téléphone, ni annonce de paiement ni signe de vie
+        $this->notify(self::text())->assertUnauthorized();
+        $this->gatewayPost($this->token, ['text' => self::text(), 'key' => 'k1'], 'voleur')->assertUnauthorized();
+        $this->assertSame(PlatformWavePayment::PENDING, PlatformWavePayment::find($id)->status);
+
+        // Envoi rejoué ou modifié en route, horloge décalée (le serveur donne son heure)
+        $this->gatewayPost($this->token, ['heartbeat' => true], 'phone', -3600)->assertStatus(409)->assertJsonPath('server_time', now()->getTimestamp());
+        $this->app['auth']->forgetGuards();
+        $this->postJson(self::URL, ['text' => self::text()], ['Authorization' => 'Bearer '.$this->token, 'X-Passerelle-Time' => (string) now()->getTimestamp(),
+            'X-Passerelle-Key' => 'AAAA', 'X-Passerelle-Signature' => 'AAAA'])->assertUnauthorized();
+
+        // Le vrai téléphone, lui, valide toujours
+        $this->gatewayPost($this->token, ['text' => self::text(), 'key' => 'k2'])->assertOk()->assertJsonPath('data.outcome', 'matched');
+        $this->assertSame(PlatformInvoice::PAID, $invoice->fresh()->status);
+
+        // Code du téléphone : le changer demande l'ancien ; cinq codes faux bloquent la réponse
+        $this->gatewayPost($this->token, ['set_pin' => '12'])->assertStatus(422);
+        $this->gatewayPost($this->token, ['set_pin' => '4821'])->assertOk();
+        $this->gatewayPost($this->token, ['set_pin' => '1111'])->assertForbidden();
+        $this->gatewayPost($this->token, ['set_pin' => '1111', 'old_pin' => '4821'])->assertOk();
+        foreach (range(1, GatewayDevice::PIN_ATTEMPTS) as $try) {
+            $this->gatewayPost($this->token, ['decide' => 'p1', 'decision' => 'received', 'pin' => '9999'])->assertForbidden();
+        }
+        $this->gatewayPost($this->token, ['decide' => 'p1', 'decision' => 'received', 'pin' => '1111'])->assertStatus(429)->assertJsonPath('code', 'pin_locked');
+
+        // Autre téléphone relié : nouvelle clé, nouveau code à choisir, l'ancien téléphone n'est plus écouté
+        Sanctum::actingAs($this->root);
+        $code = $this->postJson('/api/v1/console/wave/gateway', ['current_password' => 'password'])->assertOk()
+            ->assertJsonPath('data.gateway.health.protected', false)->json('data.gateway_code');
+        $token = explode('#', $code)[1];
+        $this->gatewayPost($this->token, ['heartbeat' => true])->assertUnauthorized();
+        $this->gatewayPost($token, ['heartbeat' => true], 'nouveau')->assertOk()->assertJsonPath('data.pin_set', false);
+    }
+
+    public function test_an_old_app_is_still_heard_but_cannot_answer_from_the_phone(): void
+    {
+        // Ancienne application : pas de signature. Elle transmet encore, mais ne répond plus « Reçu » depuis le téléphone
+        $this->notify('', ['heartbeat' => true])->assertOk();
+        $this->notify('', ['decide' => 'p1', 'decision' => 'received'])->assertStatus(426)->assertJsonPath('code', 'outdated');
+        $this->notify('', ['set_pin' => '4821'])->assertStatus(426);
+        Sanctum::actingAs($this->root);
+        $this->getJson('/api/v1/console/wave')->assertJsonPath('data.gateway.health.protected', false);
     }
 
     public function test_a_purchase_can_be_cancelled_until_the_payment_is_declared_paid(): void

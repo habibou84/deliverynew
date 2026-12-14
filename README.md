@@ -467,6 +467,17 @@ porte les paiements qui attendent une décision (`alarms` : `p<id>` facture de l
 porte). Le téléphone sonne comme un réveil et affiche l'alarme ; la réponse donnée dessus part sur le même webhook
 (`decide`, `decision`).
 
+**Protection du téléphone des paiements** (application Passerelle 3.0, plateforme et agences) : le code de liaison ne
+suffit plus. À la liaison, le téléphone crée une clé qui ne peut pas en sortir et signe chaque envoi
+(`X-Passerelle-Time`, `X-Passerelle-Key`, `X-Passerelle-Signature`) ; le serveur retient la première clé reçue et
+n'écoute ensuite que ce téléphone (`companies.wave_gateway_key`, réglage `wave.gateway_key`). Répondre depuis le
+téléphone (`decide`) demande le code de validation choisi sur le téléphone (`set_pin`, haché dans
+`companies.wave_gateway_pin` ou `wave.gateway_pin` ; cinq codes faux : 15 minutes de blocage). L'application ne lit
+que la vraie application Wave (nom exact et signature) et sa version finale est signée par une clé privée gardée dans
+les secrets GitHub. Une ancienne application (sans signature) transmet encore tant qu'aucune clé n'est retenue, mais
+ne répond plus depuis le téléphone ; la console et les réglages de l'agence le signalent. Code :
+`App\Services\Payments\GatewayDevice`, `mobile/passerelle-wave/README.md`.
+
 **Relances du validateur** (factures de la plateforme) : un paiement déclaré payé et toujours pas décidé est relancé
 3, 5, 10, 15, 20, 25, 30, 40, 50 et 60 minutes après « J'ai payé » (`wave:remind`, chaque minute,
 `WavePayments::REMINDERS`) : WhatsApp et e-mail à chaque fois, SMS aux deux premières relances, cloche de la console.

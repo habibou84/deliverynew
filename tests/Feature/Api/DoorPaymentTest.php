@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\BuildsDeliveryWorld;
+use Tests\Concerns\SignsGatewayRequests;
 use Tests\TestCase;
 
 /**
@@ -24,7 +25,7 @@ use Tests\TestCase;
  */
 class DoorPaymentTest extends TestCase
 {
-    use BuildsDeliveryWorld, RefreshDatabase;
+    use BuildsDeliveryWorld, RefreshDatabase, SignsGatewayRequests;
 
     private string $token;
 
@@ -228,11 +229,15 @@ class DoorPaymentTest extends TestCase
         $this->assertSame(1, $door->remindDue());
 
         // Réponse sur le téléphone des paiements : le jeton d'une autre agence ou un mauvais numéro ne décident rien
-        $decide = fn (string $what, ?string $token = null) => $this->withToken($token ?? $this->token)->postJson('/api/webhooks/wave-notifications', ['decide' => $what, 'decision' => 'missing']);
+        // (le téléphone signe ses envois et demande le code choisi à sa mise en route)
+        $decide = fn (string $what, ?string $token = null, string $pin = '4821') => $this->gatewayPost($token ?? $this->token, ['decide' => $what, 'decision' => 'missing', 'pin' => $pin]);
+        $this->gatewayPost($this->token, ['set_pin' => '4821'])->assertOk();
         $decide("d{$id}", 'faux')->assertUnauthorized();
         $decide("p{$id}")->assertNotFound();
         $decide('d999999')->assertNotFound();
+        $decide("d{$id}", null, '0000')->assertForbidden();
         $decide("d{$id}")->assertOk()->assertJsonPath('data.outcome', 'decided')->assertJsonPath('data.status', 'missing');
+        $this->assertNull($this->company->fresh()->toArray()['wave_gateway_pin'] ?? null);
 
         // Le livreur le voit et peut redemander le paiement
         Sanctum::actingAs($this->courierB->user);

@@ -27,7 +27,7 @@ import android.widget.Toast;
 /**
  * Écran principal du téléphone des paiements : état de la passerelle, dernier paiement reçu en grand, paiements qui
  * attendent une décision, étapes de mise en route (accès aux notifications, code de liaison, batterie, essai, SMS
- * d'Orange Money en option, sonnerie) et journal de ce qui a été transmis. L'écran reste allumé.
+ * d'Orange Money en option, sonnerie, code de validation) et journal de ce qui a été transmis. L'écran reste allumé.
  */
 public class MainActivity extends Activity {
 
@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
 
     private TextView stateBadge;
     private TextView stateDetail;
-    private TextView[] marks = new TextView[6];
+    private TextView[] marks = new TextView[7];
     private LinearLayout lastCard;
     private TextView lastTitle;
     private TextView lastText;
@@ -50,6 +50,9 @@ public class MainActivity extends Activity {
     private TextView linkedTo;
     private TextView journal;
     private EditText code;
+    private TextView waveApp;
+    private EditText oldPin;
+    private EditText newPin;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -89,6 +92,8 @@ public class MainActivity extends Activity {
         LinearLayout access = step(0, "Autoriser l'accès aux notifications",
                 "Pour lire la notification « Paiement réussi » de Wave Business. Les autres applications ne sont pas lues.");
         access.addView(secondary("Ouvrir les réglages", v -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
+        waveApp = note("");
+        access.addView(waveApp);
         access.addView(note("Android refuse (« paramètre restreint ») ? Paramètres › Applications › Passerelle Wave › menu ⋮ › Autoriser les paramètres restreints."));
         page.addView(access);
 
@@ -159,6 +164,17 @@ public class MainActivity extends Activity {
         }));
         page.addView(ring);
 
+        // 7. Code de validation
+        LinearLayout pin = step(6, "Code de validation",
+                "Choisissez un code de 4 à 8 chiffres. Il est demandé avant chaque réponse « Reçu » ou « Non reçu » donnée sur ce téléphone : sans lui, personne ne valide un paiement, même le téléphone en main.");
+        oldPin = pinField("Code actuel");
+        pin.addView(oldPin);
+        newPin = pinField("Nouveau code (4 à 8 chiffres)");
+        pin.addView(newPin);
+        pin.addView(primary("Enregistrer le code de validation", v -> savePin()));
+        pin.addView(note("Code oublié : reliez de nouveau le téléphone depuis la console (nouveau code de liaison), puis choisissez un nouveau code."));
+        page.addView(pin);
+
         // Journal
         LinearLayout log = card();
         log.addView(label("Journal", 16, INK, true));
@@ -212,6 +228,39 @@ public class MainActivity extends Activity {
         refresh();
     }
 
+    private void savePin() {
+        if (!Outbox.linked(this)) {
+            toast("Collez d'abord le code de liaison.");
+            return;
+        }
+        String chosen = newPin.getText().toString().trim();
+        if (!chosen.matches("\\d{4,8}")) {
+            toast("Le code doit avoir 4 à 8 chiffres.");
+            return;
+        }
+        Outbox.setPin(this, chosen, oldPin.getText().toString().trim(), (ok, message) -> runOnUiThread(() -> {
+            toast(message);
+            if (ok) {
+                oldPin.setText("");
+                newPin.setText("");
+            }
+            refresh();
+        }));
+    }
+
+    private EditText pinField(String hint) {
+        EditText field = new EditText(this);
+        field.setHint(hint);
+        field.setHintTextColor(0xFF94A3B8);
+        field.setTextColor(INK);
+        field.setTextSize(16);
+        field.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        field.setBackground(shape(0xFFFFFFFF, LINE, 10));
+        field.setPadding(dp(12), dp(10), dp(12), dp(10));
+        field.setLayoutParams(spaced(10));
+        return field;
+    }
+
     private void refresh() {
         boolean access = listening();
         boolean linked = Outbox.linked(this);
@@ -255,6 +304,14 @@ public class MainActivity extends Activity {
         android.app.NotificationManager notifications = (android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         mark(5, notifications != null && notifications.areNotificationsEnabled()
                 && (Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent()));
+
+        boolean pinSet = Outbox.pinSet(this);
+        mark(6, linked && pinSet);
+        oldPin.setVisibility(pinSet ? View.VISIBLE : View.GONE);
+        String wave = WaveSource.installed(this);
+        waveApp.setText(wave != null ? "✓ Application Wave trouvée sur ce téléphone (" + wave + ") : seules ses notifications sont lues."
+                : "Wave Business n'est pas installée sur ce téléphone : installez-la depuis Google Play. Seules ses notifications sont lues.");
+        waveApp.setTextColor(wave != null ? GREEN : AMBER);
 
         linkedTo.setVisibility(linked ? View.VISIBLE : View.GONE);
         linkedTo.setText(linked ? "✓ Relié à " + Outbox.server(this) + ". Un nouveau code remplace l'ancien." : "");
