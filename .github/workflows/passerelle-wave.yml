@@ -5,7 +5,9 @@ name: Passerelle Wave
 # téléchargement dans la console (Paiements Wave) et dans les réglages des agences (Paiement à la porte).
 # Elle reste aussi dans l'onglet Actions (section « Artifacts »). Voir mobile/passerelle-wave/README.md.
 #
-# Secret du dépôt : APP_UPLOAD_TOKEN (le même que dans le .env des serveurs).
+# Secrets du dépôt : APP_UPLOAD_TOKEN (le même que dans le .env des serveurs) ; PASSERELLE_KEYSTORE_BASE64 (clé de
+# signature privée, fichier .jks en base64) et PASSERELLE_KEYSTORE_PASSWORD. Sans la clé, l'application est compilée
+# pour vérification mais n'est pas déposée sur le serveur (voir mobile/passerelle-wave/README.md, « Clé de signature »).
 # Variables du dépôt : PRODUCTION_URL et PREPROD_URL (adresses des serveurs).
 on:
   workflow_dispatch:
@@ -36,20 +38,33 @@ jobs:
           cache: gradle
       - name: APK
         working-directory: mobile/passerelle-wave
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PASSERELLE_KEYSTORE_BASE64 }}
+          PASSERELLE_KEYSTORE_PASSWORD: ${{ secrets.PASSERELLE_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
           # Numéro de version toujours croissant : celui de l'exécution du workflow
           echo "VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
-          echo "VERSION_NAME=2.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
-          ./gradlew assembleDebug --no-daemon -PversionCode="$((1000 + GITHUB_RUN_NUMBER))" -PversionName="2.$GITHUB_RUN_NUMBER"
+          echo "VERSION_NAME=3.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          # Clé de signature privée : hors du dépôt, écrite le temps de la compilation
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$PASSERELLE_KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/passerelle.jks"
+            export PASSERELLE_KEYSTORE="$RUNNER_TEMP/passerelle.jks"
+            echo "SIGNED=1" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Clé de signature absente (secrets PASSERELLE_KEYSTORE_BASE64 et PASSERELLE_KEYSTORE_PASSWORD) : application compilée sans signature, non déposée."
+          fi
+          ./gradlew assembleRelease --no-daemon -PversionCode="$((1000 + GITHUB_RUN_NUMBER))" -PversionName="3.$GITHUB_RUN_NUMBER"
+          rm -f "$RUNNER_TEMP/passerelle.jks"
       - uses: actions/upload-artifact@v4
+        if: env.SIGNED == '1'
         with:
           name: passerelle-wave-apk
-          path: mobile/passerelle-wave/app/build/outputs/apk/debug/app-debug.apk
+          path: mobile/passerelle-wave/app/build/outputs/apk/release/app-release.apk
           retention-days: 90
 
       - name: Dépôt sur le serveur
-        if: github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'production')
+        if: env.SIGNED == '1' && github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'production')
         env:
           UPLOAD_TOKEN: ${{ secrets.APP_UPLOAD_TOKEN }}
           SERVER_URL: ${{ github.ref_name == 'production' && (vars.PRODUCTION_URL || 'https://jibiat.com') || vars.PREPROD_URL }}
@@ -61,6 +76,6 @@ jobs:
           fi
           curl -fsS -H "X-Upload-Token: $UPLOAD_TOKEN" -H 'Accept: application/json' \
             -F "version_code=$VERSION_CODE" -F "version_name=$VERSION_NAME" \
-            -F "file=@mobile/passerelle-wave/app/build/outputs/apk/debug/app-debug.apk" \
+            -F "file=@mobile/passerelle-wave/app/build/outputs/apk/release/app-release.apk" \
             "${SERVER_URL%/}/api/public/apps/passerelle"
           echo "::notice::Passerelle $VERSION_NAME en ligne : ${SERVER_URL%/}/app/passerelle.apk"

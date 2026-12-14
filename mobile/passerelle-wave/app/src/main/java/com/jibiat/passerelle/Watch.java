@@ -230,8 +230,9 @@ public class Watch extends Service {
                     lastBeatAt = System.currentTimeMillis();
                     JSONArray received = new JSONObject(answer.toString()).getJSONObject("data").optJSONArray("alarms");
                     alarms = received == null ? new JSONArray() : received;
+                    Outbox.notePin(app, answer.toString());
                 } else if (status == 401) {
-                    Outbox.journal(app, "Code de liaison refusé : reliez de nouveau le téléphone depuis la console.");
+                    Outbox.journal(app, Outbox.refusal(status, answer.toString()));
                 }
                 // 422 : serveur pas encore à jour (sans signe de vie), rien à faire
             } catch (Exception e) {

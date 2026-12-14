@@ -85,6 +85,7 @@ class DoorPayments
     {
         $token = 'ag'.$company->id.'_'.Str::random(48);
         $company->forceFill(['wave_gateway_token' => hash('sha256', $token), 'wave_gateway_seen_at' => null, 'wave_gateway_health' => null])->save();
+        app(GatewayDevice::class)->forget($company);
 
         return WavePayments::consoleUrl('/api/webhooks/wave-notifications').'#'.$token;
     }
@@ -92,6 +93,7 @@ class DoorPayments
     public function unlinkGateway(Company $company): void
     {
         $company->forceFill(['wave_gateway_token' => null, 'wave_gateway_seen_at' => null, 'wave_gateway_health' => null])->save();
+        app(GatewayDevice::class)->forget($company);
     }
 
     public function companyForToken(?string $token): ?Company
