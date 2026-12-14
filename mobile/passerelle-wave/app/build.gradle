@@ -12,23 +12,32 @@ android {
         targetSdk 36
         // Le workflow GitHub donne un numéro toujours croissant (-PversionCode, -PversionName) : chaque APK déposée
         // sur le serveur s'installe par-dessus la précédente
-        versionCode((project.findProperty('versionCode') ?: '4').toString().toInteger())
-        versionName((project.findProperty('versionName') ?: '2.0').toString())
+        versionCode((project.findProperty('versionCode') ?: '5').toString().toInteger())
+        versionName((project.findProperty('versionName') ?: '3.0').toString())
     }
 
-    // Clé fixe du dépôt (application interne, hors Play Store) : chaque nouvelle version s'installe par-dessus l'ancienne
+    // Clé de signature privée, hors du dépôt (secrets GitHub du workflow « Passerelle Wave ») : personne d'autre ne peut
+    // fabriquer une application qui s'installe par-dessus celle-ci. Sans la clé (poste de développement, PR), la
+    // version finale est compilée sans signature : elle ne s'installe pas et n'est pas déposée sur le serveur.
+    def keystore = System.getenv('PASSERELLE_KEYSTORE')
     signingConfigs {
-        interne {
-            storeFile file('passerelle.keystore')
-            storePassword 'passerelle'
-            keyAlias 'passerelle'
-            keyPassword 'passerelle'
+        prive {
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword System.getenv('PASSERELLE_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('PASSERELLE_KEY_ALIAS') ?: 'passerelle'
+                keyPassword System.getenv('PASSERELLE_KEY_PASSWORD') ?: System.getenv('PASSERELLE_KEYSTORE_PASSWORD')
+            }
         }
     }
 
     buildTypes {
-        debug {
-            signingConfig signingConfigs.interne
+        // Version finale : pas de mode débogage, les données de l'application (code de liaison) ne se lisent pas
+        // depuis un ordinateur branché au téléphone
+        release {
+            minifyEnabled false
+            debuggable false
+            signingConfig keystore ? signingConfigs.prive : null
         }
     }
 
