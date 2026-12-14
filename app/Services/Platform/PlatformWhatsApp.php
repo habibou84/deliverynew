@@ -3,18 +3,22 @@
 namespace App\Services\Platform;
 
 use App\Enums\PlatformTemplate;
+use App\Enums\Role;
 use App\Models\Company;
 use App\Models\PlatformConversation;
 use App\Models\PlatformMessage;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Models\WhatsAppAccount;
+use App\Notifications\PlatformMessageReceived;
 use App\Services\Accounts\PhoneVerifier;
 use App\Services\Messaging\Gateways\MetaCloudGateway;
 use App\Services\Messaging\MessagingException;
 use App\Services\Messaging\WhatsAppBridge;
 use App\Support\PhoneNumber;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Numéro WhatsApp de Jibiat : messagerie de la console. Deux connexions possibles : officielle (API Cloud de Meta,
@@ -170,9 +174,11 @@ class PlatformWhatsApp
      * Texte libre depuis le numéro de Jibiat, par la connexion utilisée. Avec la connexion officielle, Meta ne
      * l'accepte que dans les 24 heures qui suivent le dernier message de la personne.
      *
+     * @param  array<string, string>  $buttons  boutons de réponse (connexion officielle seulement)
+     *
      * @throws MessagingException
      */
-    private function send(string $phone, string $text): string
+    private function send(string $phone, string $text, array $buttons = []): string
     {
         $official = $this->official();
         if ($official === null) {
@@ -180,7 +186,7 @@ class PlatformWhatsApp
         }
 
         try {
-            return $this->meta->sendReply($official, $phone, $text);
+            return $this->meta->sendReply($official, $phone, $text, $buttons);
         } catch (MessagingException $e) {
             throw new MessagingException($e->providerCode === '131047'
                 ? 'Plus de 24 heures depuis son dernier message : WhatsApp n\'accepte plus de message libre. Attendez qu\'il vous écrive (ou faites approuver les modèles du numéro de Jibiat, console › WhatsApp).'
@@ -251,9 +257,10 @@ class PlatformWhatsApp
 
         $text = $event['text'] ?? null;
         // Code de vérification d'un numéro (inscription, mot de passe oublié) : réponse immédiate, hors messagerie
-        if (is_string($text) && ($answer = app(PhoneVerifier::class)->handlePlatformWhatsApp($phone, $text)) !== null) {
+        $verifier = app(PhoneVerifier::class);
+        if (is_string($text) && ($answer = $verifier->handlePlatformWhatsApp($phone, $text, $this->official() !== null)) !== null) {
             try {
-                $this->send($phone, $answer);
+                $this->send($phone, $answer, $verifier->replyButtons());
             } catch (MessagingException) {
                 // Service injoignable : la vérification est faite, la réponse manquera seulement
             }
@@ -273,10 +280,27 @@ class PlatformWhatsApp
         $conversation->company_id ??= $this->companyFor($phone);
         $conversation->last_message_at = now();
         $conversation->last_message = Str::limit($body, 190);
+        $first = (int) $conversation->unread === 0;
         $conversation->unread = (int) $conversation->unread + 1;
         $conversation->save();
 
         $conversation->messages()->create(['direction' => PlatformMessage::IN, 'body' => $body, 'status' => 'received', 'provider_message_id' => $id]);
+        $this->alertTeam($conversation, $body, $first);
+    }
+
+    /** Prévient le propriétaire et le support de la console (cloche, puis notification sur leur téléphone) */
+    private function alertTeam(PlatformConversation $conversation, string $body, bool $first): void
+    {
+        // Le message est enregistré : un incident d'envoi ne doit pas le faire rejouer
+        try {
+            $team = User::withoutGlobalScopes()->whereNull('company_id')->where('status', 'active')
+                ->role([Role::SuperAdmin->value, Role::PlatformSupport->value])->get();
+            if ($team->isNotEmpty()) {
+                Notification::send($team, new PlatformMessageReceived($conversation, $body, $first));
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     private function advance(string $id, string $status, ?string $error = null): void

@@ -7,6 +7,19 @@
       </span>
     </div>
 
+    <!-- Deux onglets : les conversations d'abord (téléphone), les réglages de connexion à part -->
+    <div class="flex gap-2 border-b" role="tablist" aria-label="WhatsApp de Jibiat">
+      <button
+        v-for="t in TABS" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id"
+        :class="['-mb-px min-h-11 border-b-2 px-4 text-sm font-semibold', tab === t.id ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-600 hover:text-slate-900']"
+        @click="tab = t.id"
+      >
+        {{ t.label }}
+        <span v-if="t.id === 'messages' && state?.unread" class="ml-1 rounded-full bg-red-600 px-2 text-xs font-semibold text-white">{{ state.unread }}</span>
+      </button>
+    </div>
+
+    <div v-show="tab === 'connexion'" class="space-y-4">
     <!-- Connexion officielle (API Cloud de Meta) : en un clic (fenêtre de Meta) ou saisie à la main -->
     <section v-if="state && can('owner')" class="card p-4 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -155,44 +168,71 @@
         <span>Proposer aussi le SMS quand WhatsApp est possible</span>
       </label>
     </section>
+    </div>
 
     <!-- Messagerie -->
+    <div v-show="tab === 'messages'" class="space-y-4">
+    <p v-if="state && state.status !== 'connected'" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+      Aucun numéro relié : les messages n'arrivent pas encore.
+      <button type="button" class="font-semibold underline" @click="tab = 'connexion'">Relier le numéro</button>
+    </p>
+
+    <!-- Notifications de ce téléphone (ou de cet ordinateur) : un message reçu sonne, console fermée -->
+    <div v-if="push.checked && push.serverEnabled" class="card flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
+      <div class="min-w-0 flex-1">
+        <p class="font-semibold">Notifications sur cet appareil</p>
+        <p class="text-slate-600">{{ pushStatus }}</p>
+        <p v-if="push.error" class="text-red-700">{{ push.error }}</p>
+      </div>
+      <button v-if="push.subscribed" type="button" class="btn-secondary min-h-11" :disabled="testing" @click="sendTest">{{ testing ? 'Envoi…' : 'Essai' }}</button>
+      <button
+        v-if="push.supported && push.permission !== 'denied'" type="button" :class="[push.subscribed ? 'btn-secondary' : 'btn-primary', 'min-h-11']"
+        :disabled="push.busy" @click="push.subscribed ? disablePush() : enablePush()"
+      >
+        {{ push.subscribed ? 'Désactiver' : 'Activer' }}
+      </button>
+    </div>
+
+    <!-- Téléphone : la liste, puis la conversation sur tout l'écran (retour par la flèche) ; ordinateur : côte à côte -->
     <div class="grid gap-4 md:grid-cols-[18rem_1fr]">
-      <aside class="card flex max-h-[70vh] flex-col overflow-hidden">
+      <aside :class="['card flex-col overflow-hidden md:flex md:max-h-[70vh]', thread ? 'hidden' : 'flex']">
         <div class="space-y-2 border-b p-2">
           <input v-model="search" class="input" placeholder="Rechercher (nom, numéro, entreprise)" @input="loadConversations">
           <form class="flex gap-1" @submit.prevent="openNumber">
             <input v-model="newPhone" class="input" placeholder="Écrire à un numéro" inputmode="tel">
-            <button class="btn-secondary px-2" :disabled="!newPhone.trim()">＋</button>
+            <button class="btn-secondary min-h-11 min-w-11 px-2" :disabled="!newPhone.trim()" aria-label="Écrire à ce numéro" title="Écrire à ce numéro">＋</button>
           </form>
         </div>
         <ul class="flex-1 divide-y overflow-y-auto">
           <li v-for="c in conversations" :key="c.id">
-            <button type="button" :class="['w-full px-3 py-2 text-left hover:bg-slate-50', currentId === c.id ? 'bg-slate-100' : '']" @click="openConversation(c.id)">
+            <button type="button" :class="['w-full px-3 py-3 text-left hover:bg-slate-50 md:py-2', currentId === c.id ? 'bg-slate-100' : '']" @click="openConversation(c.id)">
               <span class="flex items-center justify-between gap-2">
                 <span class="truncate font-medium">{{ c.company?.name || c.name || c.phone }}</span>
-                <span v-if="c.unread" class="rounded-full bg-emerald-700 px-1.5 text-xs text-white">{{ c.unread }}</span>
+                <span v-if="c.unread" class="rounded-full bg-emerald-700 px-2 text-sm font-semibold text-white md:px-1.5 md:text-xs">{{ c.unread }}</span>
               </span>
-              <span class="block truncate text-xs text-slate-600">{{ c.last_message || c.phone }}</span>
+              <span :class="['block truncate text-sm md:text-xs', c.unread ? 'font-semibold text-slate-900' : 'text-slate-600']">{{ c.last_message || c.phone }}</span>
             </button>
           </li>
           <li v-if="!conversations.length" class="p-3 text-sm text-slate-600">Aucune conversation pour l'instant.</li>
         </ul>
       </aside>
 
-      <section class="card flex max-h-[70vh] flex-col overflow-hidden">
+      <section :class="['card flex-col overflow-hidden md:flex md:h-auto md:max-h-[70vh]', thread ? 'flex max-md:fixed max-md:inset-0 max-md:z-50 max-md:rounded-none max-md:border-0' : 'hidden']">
         <template v-if="thread">
-          <header class="border-b p-3">
-            <p class="font-medium">{{ thread.conversation.company?.name || thread.conversation.name || thread.conversation.phone }}</p>
-            <p class="text-xs text-slate-600">
+          <header class="flex items-start gap-2 border-b p-3">
+            <button type="button" class="-ml-1 flex min-h-11 min-w-11 items-center justify-center rounded-lg text-xl hover:bg-slate-100 md:hidden" aria-label="Retour aux conversations" @click="closeConversation">←</button>
+            <div class="min-w-0">
+            <p class="truncate font-medium">{{ thread.conversation.company?.name || thread.conversation.name || thread.conversation.phone }}</p>
+            <p class="text-sm text-slate-600 md:text-xs">
               {{ thread.conversation.phone }}
               <RouterLink v-if="thread.conversation.company" :to="`/console/entreprises/${thread.conversation.company.id}`" class="ml-2 underline">fiche de l'entreprise</RouterLink>
               <a :href="`https://wa.me/${thread.conversation.phone.replace(/\D/g, '')}`" target="_blank" rel="noopener" class="ml-2 underline">ouvrir dans WhatsApp</a>
             </p>
+            </div>
           </header>
           <div ref="scroller" class="flex-1 space-y-2 overflow-y-auto bg-slate-50 p-3">
             <div v-for="m in thread.messages" :key="m.id" :class="['flex', m.direction === 'out' ? 'justify-end' : 'justify-start']">
-              <div :class="['max-w-[80%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm shadow-sm', m.direction === 'out' ? 'bg-emerald-100' : 'bg-white']">
+              <div :class="['max-w-[85%] whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-base shadow-sm md:max-w-[80%] md:text-sm', m.direction === 'out' ? 'bg-emerald-100' : 'bg-white']">
                 {{ m.body }}
                 <span class="mt-1 block text-right text-xs text-slate-600">
                   {{ m.by ? m.by + ' · ' : '' }}{{ dateTime(m.at) }}{{ m.direction === 'out' ? ' · ' + (SENT[m.status] || m.status) : '' }}
@@ -201,25 +241,28 @@
               </div>
             </div>
           </div>
-          <form class="flex gap-2 border-t p-2" @submit.prevent="send">
+          <form class="flex items-end gap-2 border-t p-2" @submit.prevent="send">
             <textarea v-model="reply" class="input min-h-[2.75rem]" rows="2" maxlength="4000" placeholder="Votre réponse…" @keydown.enter.exact.prevent="reply.trim() && !sending && send()" />
-            <button class="btn-primary" :disabled="sending || !reply.trim() || state?.status !== 'connected'">Envoyer</button>
+            <button class="btn-primary min-h-11" :disabled="sending || !reply.trim() || state?.status !== 'connected'">Envoyer</button>
           </form>
         </template>
         <p v-else class="p-6 text-sm text-slate-600">Choisissez une conversation.</p>
       </section>
     </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../../bootstrap/axios'
 import { consoleCan } from '../../roles'
 import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toasts'
 import { dateTime } from '../../utils/format'
 import { confirmDialog } from '../../composables/useDialog'
+import { disablePush, enablePush, initPush, needsInstallFirst, push, testPush } from '../../composables/usePush'
 
 /**
  * Console › WhatsApp : numéro de Jibiat (connexion officielle de Meta en un clic ou saisie à la main, ou QR code), conversations avec les entreprises et les prospects,
@@ -239,6 +282,29 @@ const busy = ref(false)
 const sending = ref(false)
 const scroller = ref(null)
 let timer = null
+const route = useRoute()
+const router = useRouter()
+const TABS = [{ id: 'messages', label: 'Messages' }, { id: 'connexion', label: 'Connexion' }]
+const tab = ref('messages')
+const testing = ref(false)
+
+const pushStatus = computed(() => {
+  if (!push.supported) return needsInstallFirst() ? 'Installez d\'abord la console sur l\'écran d\'accueil (Partager → Sur l\'écran d\'accueil).' : 'Ce navigateur ne gère pas les notifications.'
+  if (push.permission === 'denied') return 'Bloquées : autorisez les notifications dans les réglages du navigateur pour ce site.'
+  return push.subscribed ? 'Activées : chaque message reçu sonne ici, même console fermée.' : 'Désactivées : vous ne voyez les messages qu\'en ouvrant la console.'
+})
+
+async function sendTest() {
+  testing.value = true
+  try {
+    await testPush()
+    toasts.success('Notification envoyée : elle arrive dans quelques secondes.')
+  } catch (e) {
+    toasts.error(apiErrorMessage(e))
+  } finally {
+    testing.value = false
+  }
+}
 
 const STATUS = {
   none: ['Non relié', 'bg-slate-100 text-slate-700'],
@@ -361,6 +427,26 @@ async function openConversation(id, scroll = true) {
   }
 }
 
+// Téléphone : retour à la liste des conversations
+function closeConversation() {
+  currentId.value = null
+  thread.value = null
+  if (route.query.conversation) router.replace({ query: {} })
+}
+
+// Conversation désignée dans l'adresse (notification touchée sur le téléphone, cloche de la console)
+async function openFromAddress() {
+  const id = Number(route.query.conversation)
+  if (!id) return
+  tab.value = 'messages'
+  try {
+    await openConversation(id)
+  } catch {
+    closeConversation()
+  }
+}
+watch(() => route.query.conversation, openFromAddress)
+
 async function openNumber() {
   try {
     const { data } = await http.post('/console/whatsapp/conversations', { phone: newPhone.value })
@@ -436,7 +522,11 @@ async function tick() {
 
 onMounted(async () => {
   takeSignupResult()
+  initPush()
   await tick()
+  // Propriétaire sans numéro relié : la connexion d'abord
+  if (state.value && state.value.status !== 'connected' && can('owner') && !route.query.conversation) tab.value = 'connexion'
+  await openFromAddress()
   timer = setInterval(tick, 5000)
 })
 onUnmounted(() => clearInterval(timer))
