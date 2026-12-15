@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+/* Prise de commande par WhatsApp (Pro) : un e-commerçant écrit au numéro de l'entreprise, le robot de Jibiat
+   (app/Services/WhatsApp/Conversation.php) lit le message, fait le récapitulatif et enregistre la course. */
+*{box-sizing:border-box}body{margin:0;width:390px;height:844px;font-family:Inter,system-ui,sans-serif;background:#efeae2;display:flex;flex-direction:column}
+.top{background:#075e54;color:#fff;padding:44px 14px 12px;display:flex;align-items:center;gap:10px}.av{width:40px;height:40px;border-radius:99px;background:#fb923c;color:#fff;display:grid;place-items:center;font-size:16px;font-weight:700}
+.top b{display:block;font-size:17px}.top span{font-size:13px;color:#cfe9e5}
+.chat{flex:1;padding:14px 10px;display:flex;flex-direction:column;gap:8px;background-image:radial-gradient(#00000008 1px,transparent 1px);background-size:14px 14px}
+.m{max-width:84%;padding:8px 10px 6px;border-radius:10px;font-size:15px;line-height:1.38;box-shadow:0 1px 1px #0002}
+.me{align-self:flex-end;background:#d9fdd3}.them{align-self:flex-start;background:#fff}.m i{display:block;text-align:right;font-size:11px;color:#667781;font-style:normal;margin-top:2px}
+.btns{align-self:flex-start;display:flex;gap:6px;max-width:84%;flex-wrap:wrap}.btns span{background:#fff;border-radius:8px;padding:7px 10px;color:#027eb5;font-size:14px;font-weight:600;box-shadow:0 1px 1px #0002}
+.day{align-self:center;background:#fff;border-radius:8px;padding:4px 10px;font-size:12px;color:#54656f}
+.bar{background:#f0f2f5;padding:10px;display:flex;gap:8px}.bar div{flex:1;background:#fff;border-radius:99px;padding:10px 14px;color:#8696a0;font-size:15px}
+</style></head><body>
+<div class="top"><span style="font-size:22px">‹</span><div class="av">LE</div><div><b>Livraison Express CI</b><span>Compte professionnel</span></div></div>
+<div class="chat">
+<div class="day">AUJOURD'HUI</div>
+<div class="m me">Bonsoir, une livraison pour Mariam Touré 07 58 41 22 90 à Cocody Angré 8e tranche, 2 robes 15 000 F à encaisser<i>18:42 ✓✓</i></div>
+<div class="m them">📝 <b>Récapitulatif de la course</b><br>👤 Mariam Touré · 07 58 41 22 90<br>📍 Cocody › Angré — 8e tranche<br>📦 2 robes<br>💰 Articles : 15 000 F<br>🛵 Livraison : 1 500 F (payée par le client)<br>💵 <b>Le client paiera : 16 500 F</b><i>18:42</i></div>
+<div class="btns"><span>✅ Confirmer</span><span>✏️ Modifier</span><span>❌ Annuler</span></div>
+<div class="m me">✅ Confirmer<i>18:43 ✓✓</i></div>
+<div class="m them">✅ Course <b>LV-7Q2M-4KX8</b> enregistrée.<br>Le client paiera : 16 500 F<br>Suivi : jibiat.com/suivi/LV-7Q2M-4KX8<i>18:43</i></div>
+</div>
+<div class="bar"><div>Message</div></div>
+</body></html>

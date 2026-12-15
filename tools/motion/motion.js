@@ -39,6 +39,7 @@
     whatsapp: { label: 'WhatsApp', note: 'votre cliente', brand: 'agence' },
     // WhatsApp du client d'un e-commerçant de Jibiat Marchand (on tutoie le marchand)
     wa: { label: 'WhatsApp', note: 'ton client', brand: 'marchand' },
+  'wa-pro': { label: 'WhatsApp', note: 'vos e-commerçants', brand: 'jibiat' },
     reseau: { label: 'TikTok ou Facebook', note: 'votre compte', brand: 'agence' },
   }
 
