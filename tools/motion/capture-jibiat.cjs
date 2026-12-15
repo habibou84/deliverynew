@@ -48,6 +48,10 @@ const SHOTS = [
   ['j-demandes', 'admin', '/admin/marchands', null, [0], ['nouveau client potentiel', 'Awa Mode', 'Accepter', 'via Jibiat Marchand']],
   ['j-reglages-annuaire', 'admin', '/admin/reglages/e-commercants', null, ['Annuaire des entreprises'], ['Annuaire des entreprises', 'Figurer dans l', 'Votre présentation']],
   ['j-stats', 'admin', '/admin/statistiques', null, [0, 'Taux de livraison'], ['Courses créées', 'Taux de livraison', 'Chiffre d', 'Encaissé pour']],
+  // Chemin retour (après php tools/motion/demo-retour.php, ORDER_RETOUR = la course qu'il affiche)
+  ['j-retour-reglage', 'admin', '/admin/planning', null, ['Chemin retour'], ['Chemin retour', 'Actif', 'Le retour commence']],
+  ['j-retour-livreur', 'admin', '/admin/livreurs/1', null, ['Communes retour'], ['Communes retour', 'Yopougon', 'Adjamé']],
+  ['j-retour-mission', 'courier', '/livreur', null, [0, 'Chemin retour'], ['Chemin retour', 'Angré', 'Yopougon']],
   ['j-livreur', 'courier', '/livreur', null, [0], ['Disponible', 'À verser à la caisse', 'Mon itinéraire', 'À livrer']],
   ['j-livreur-caisse', 'courier', '/livreur/caisse', null, [0], ['À verser à la caisse', 'Gagné aujourd', 'Colis à rapporter']],
   ['j-ecommercant-message', 'merchant', '/marchand/courses/nouvelle', async (page) => {
