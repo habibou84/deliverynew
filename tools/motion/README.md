@@ -274,18 +274,22 @@ copie du site : `AVEC_SON=1 tools/motion/site-copies.sh public/marketing/videos 
 22. (5,6 s) Jibiat : toute votre entreprise de livraison dans une seule application. Essayez-le gratuitement sur jibiat.com.
 
 Voix de campagne : la voix reste d'un seul tenant (jamais coupée entre deux phrases) ; chaque plan commence au
-début de sa phrase, d'après les temps des mots donnés par ElevenLabs.
+début de sa phrase, d'après les temps des mots donnés par ElevenLabs. On dit « automatiquement », jamais « tout seul ».
 
-**marchand-gratuit** (voix « Tony » d'ElevenLabs, `voix/campagne/marchand-gratuit.mp3`, découpée phrase par phrase dans
-`voix/campagne/marchand-gratuit-voix.m4a` ; rendu avec `--audio=tools/motion/voix/campagne/marchand-gratuit-voix.m4a`)
-1. (2,84 s) Une appli pour ta boutique, à zéro franc ?
-2. (3,44 s) C'est simple : tu glisses le doigt, une page pour chaque chose.
-3. (4,88 s) Tes commandes, notées en dix secondes : tu colles le message du client, et tout se remplit.
-4. (1,88 s) Ton stock se met à jour tout seul.
-5. (2,12 s) Tes livraisons partent en un toucher.
-6. (3,08 s) Ta boutique en ligne, ouverte jour et nuit, à ton nom.
-7. (2,6 s) Ce que tu fais toi-même ne te coûte rien.
-8. (8,95 s) Crée ta boutique gratuitement : sur le site Jibiat Marchand point com, ou en écrivant « Inscription » sur WhatsApp, au numéro à l'écran. (Fin : jibiat-marchand.com ou « Inscription » au WhatsApp +225 07 03 68 68 76.)
+**marchand-gratuit** (voix « Tony », `voix/campagne/marchand-gratuit.mp3` → `voix/campagne/marchand-gratuit-voix.m4a` ; gratuit, puis la partie payante)
+1. Une appli pour ta boutique, à zéro franc ?
+2. C'est simple : tu glisses le doigt, une page pour chaque chose.
+3. Tes commandes, notées en dix secondes : tu colles le message du client, et tout se remplit.
+4. Ton stock se met à jour automatiquement.
+5. Tes livraisons partent en un toucher.
+6. Ta boutique en ligne, ouverte jour et nuit, à ton nom.
+7. Tout ce que tu fais toi-même ne te coûte rien.
+8. Et si tu veux aller plus loin, Jibiat Marchand prend les commandes à ta place.
+9. Pendant ton live, le client envoie le code de l'article sur WhatsApp : la pièce est gardée et la commande enregistrée automatiquement. Tu restes devant la caméra, et tu vends plus en un seul live.
+10. Sur ton WhatsApp, le client choisit dans ton catalogue : la commande est prise et enregistrée automatiquement, même quand tu dors. Plus aucun client perdu parce que tu as répondu trop tard.
+11. Les commandes de tes pubs Facebook arrivent enregistrées, et tu vois combien chaque pub t'a rapporté. Ton argent va sur ce qui vend.
+12. Tu paies seulement les commandes enregistrées pour toi. (Pas de prix dans la vidéo.)
+13. Crée ta boutique gratuitement : sur le site Jibiat Marchand point com, ou en écrivant « Inscription » sur WhatsApp, au numéro à l'écran.
 
 **marchand-live-auto** (voix « Tony », `voix/campagne/marchand-live-auto.mp3` → `voix/campagne/marchand-live-auto-voix.m4a`)
 1. (3,64 s) Deux cents messages pendant ton live, et tu n'en notes aucun.
