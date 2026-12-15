@@ -282,7 +282,7 @@ copie du site : `AVEC_SON=1 tools/motion/site-copies.sh public/marketing/videos 
 5. (2,7 s) Tes livraisons partent en un toucher.
 6. (3,7 s) Ta boutique en ligne, ouverte jour et nuit, à ton nom.
 7. (2,92 s) Ce que tu fais toi-même ne te coûte rien.
-8. (5,14 s) Crée ton espace gratuit en cinq minutes, sur Jibiat Marchand point com.
+8. (8,77 s) Crée ta boutique gratuitement : sur le site Jibiat Marchand point com, ou en écrivant « Inscription » sur WhatsApp, au numéro à l'écran. (Fin : jibiat-marchand.com ou « Inscription » au WhatsApp +225 07 03 68 68 76.)
 
 **marchand-live-auto** (voix « Tony », `voix/campagne/marchand-live-auto.mp3` → `voix/campagne/marchand-live-auto-voix.m4a`)
 1. (3,8 s) Deux cents messages pendant ton live, et tu n'en notes aucun.

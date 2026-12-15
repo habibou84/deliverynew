@@ -32,6 +32,6 @@ window.SCENE = {
       zoom: [1, 1.3], focus: [195, 300], ring: { at: 1.3, x: 6, y: 142, w: 378, h: 323 },
     },
     { type: 'hook', dur: 2.92, size: 0.75, text: 'Ce que tu fais toi-même\n*ne te coûte rien.*' },
-    { type: 'end', dur: 5.14, brands: ['marchand'], tagline: 'Gratuit · 5 minutes · *depuis ton téléphone*', cta: 'Créer mon espace gratuit' },
+    { type: 'end', dur: 8.77, brands: ['marchand'], tagline: '*Sur le site*\nou *« Inscription »* sur WhatsApp', cta: 'WhatsApp +225 07 03 68 68 76' },
   ],
 }
