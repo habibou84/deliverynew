@@ -273,15 +273,16 @@ copie du site : `AVEC_SON=1 tools/motion/site-copies.sh public/marketing/videos 
 21. (5,2 s) Par livreur, par client, par zone. Et chaque lundi, le rapport de la semaine arrive sur WhatsApp.
 22. (5,6 s) Jibiat : toute votre entreprise de livraison dans une seule application. Essayez-le gratuitement sur jibiat.com.
 
-**marchand-gratuit**
-1. (2,8 s) Une appli pour ta boutique… à zéro franc ?
-2. (4,4 s) C'est simple : tu glisses le doigt, une page pour chaque chose.
-3. (4,4 s) Tes commandes, notées en dix secondes : colle le message du client, tout se remplit.
-4. (3,8 s) Ton stock se met à jour tout seul.
-5. (3,8 s) Tes livraisons partent en un toucher.
-6. (3,8 s) Ta boutique en ligne, ouverte jour et nuit, à ton nom.
-7. (3 s) Ce que tu fais toi-même ne te coûte rien.
-8. (3,8 s) Crée ton espace gratuit en cinq minutes, sur jibiat-marchand.com.
+**marchand-gratuit** (voix « Tony » d'ElevenLabs, `voix/campagne/marchand-gratuit.mp3`, découpée phrase par phrase dans
+`voix/campagne/marchand-gratuit-voix.m4a` ; rendu avec `--audio=tools/motion/voix/campagne/marchand-gratuit-voix.m4a`)
+1. (3,18 s) Une appli pour ta boutique, à zéro franc ?
+2. (4,02 s) C'est simple : tu glisses le doigt, une page pour chaque chose.
+3. (5,52 s) Tes commandes, notées en dix secondes : tu colles le message du client, et tout se remplit.
+4. (2,5 s) Ton stock se met à jour tout seul.
+5. (2,7 s) Tes livraisons partent en un toucher.
+6. (3,7 s) Ta boutique en ligne, ouverte jour et nuit, à ton nom.
+7. (2,92 s) Ce que tu fais toi-même ne te coûte rien.
+8. (5,14 s) Crée ton espace gratuit en cinq minutes, sur Jibiat Marchand point com.
 
 **marchand-live-auto**
 1. (3 s) Deux cents messages pendant ton live. Tu n'en notes aucun.
