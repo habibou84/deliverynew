@@ -13,10 +13,23 @@ class OrangeMoneyNotifications
 {
     private const TIMEZONE = 'Africa/Abidjan';
 
-    /** L'expéditeur du SMS est-il Orange Money (nom d'expéditeur, pas un numéro de téléphone) ? */
+    /** Numéros courts d'Orange Money Côte d'Ivoire qui envoient les SMS de transfert reçu (« +454 ») */
+    private const SHORT_CODES = ['454'];
+
+    /**
+     * L'expéditeur du SMS est-il Orange Money : son numéro court (+454), ou un nom d'expéditeur (« OrangeMoney »,
+     * « OMCI ») ? Un numéro de téléphone ordinaire n'est jamais accepté, même avec le même texte.
+     */
     public static function fromOrange(?string $sender): bool
     {
-        return $sender !== null && preg_match('/orange|omci/i', $sender) === 1 && preg_match('/\d{6,}/', $sender) !== 1;
+        if ($sender === null) {
+            return false;
+        }
+        if (in_array(preg_replace('/[\s+]/', '', $sender), self::SHORT_CODES, true)) {
+            return true;
+        }
+
+        return preg_match('/orange|omci/i', $sender) === 1 && preg_match('/\d{6,}/', $sender) !== 1;
     }
 
     /**

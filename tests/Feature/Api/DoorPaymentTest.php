@@ -348,6 +348,7 @@ class DoorPaymentTest extends TestCase
         $this->postJson("/api/v1/orders/{$order->id}/door-payment")->assertCreated()->assertJsonPath('data.method', 'orange_money')->assertJsonPath('data.fee', 0);
 
         $this->wave("Paiement reçu: Awa Koné (0700000001) a payé {$amount}F le 06/12/2026 08h41.")->assertOk()->assertJsonPath('data.outcome', 'unmatched');
-        $this->orange($amount, 'PP261206.0841.C11111')->assertOk()->assertJsonPath('data.outcome', 'matched');
+        // SMS envoyé par le numéro court d'Orange Money
+        $this->orange($amount, 'PP261206.0841.C11111', '+454')->assertOk()->assertJsonPath('data.outcome', 'matched');
     }
 }
