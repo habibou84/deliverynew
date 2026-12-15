@@ -284,33 +284,33 @@ copie du site : `AVEC_SON=1 tools/motion/site-copies.sh public/marketing/videos 
 7. (2,92 s) Ce que tu fais toi-même ne te coûte rien.
 8. (5,14 s) Crée ton espace gratuit en cinq minutes, sur Jibiat Marchand point com.
 
-**marchand-live-auto**
-1. (3 s) Deux cents messages pendant ton live. Tu n'en notes aucun.
-2. (4,4 s) Ton live en cinq étapes simples : Jibiat Marchand te guide.
+**marchand-live-auto** (voix « Tony », `voix/campagne/marchand-live-auto.mp3` → `voix/campagne/marchand-live-auto-voix.m4a`)
+1. (3,8 s) Deux cents messages pendant ton live, et tu n'en notes aucun.
+2. (4,62 s) Ton live en cinq étapes simples : Jibiat Marchand te guide.
 3. (3,6 s) Le client envoie le code de l'article sur ton WhatsApp.
-4. (4 s) Jibiat Marchand répond et garde la pièce.
-5. (4 s) Il donne son quartier : c'est noté.
-6. (4 s) La commande arrive toute seule. Toi, tu restes devant la caméra.
-7. (3,8 s) À la fin du live, tout part au livreur, en un toucher.
-8. (4,2 s) Toi, tu fais ton live. Jibiat Marchand enregistre les commandes.
+4. (3,32 s) Jibiat Marchand lui répond, et garde la pièce.
+5. (2,68 s) Il donne son quartier : c'est noté.
+6. (4,22 s) La commande arrive toute seule, pendant que tu restes devant la caméra.
+7. (3,92 s) À la fin du live, tout part au livreur, en un toucher.
+8. (7,34 s) Toi, tu fais ton live : Jibiat Marchand enregistre les commandes, et tes cinquante premières sont offertes.
 
-**entreprise-gratuit**
-1. (2,8 s) Gérer votre entreprise de livraison : zéro franc.
-2. (4 s) Des courses illimitées, saisies par votre équipe ou vos e-commerçants.
-3. (4 s) L'application de vos livreurs : itinéraire, missions et argent, tout est clair.
-4. (4 s) La caisse, les reversements et la paie.
-5. (3,8 s) Le client suit son colis, et aide le livreur à le trouver.
-6. (3,2 s) Pour toujours. Rien à installer : un téléphone suffit.
-7. (3,8 s) Gérez vos livraisons gratuitement, sur jibiat.com.
+**entreprise-gratuit** (voix « Tony », `voix/campagne/entreprise-gratuit.mp3` → `voix/campagne/entreprise-gratuit-voix.m4a`)
+1. (3,6 s) Gérer votre entreprise de livraison : zéro franc.
+2. (4,33 s) Des courses illimitées, saisies par votre équipe ou par vos e-commerçants.
+3. (5,09 s) L'application de vos livreurs : itinéraire, missions et argent, tout est clair.
+4. (3,72 s) La caisse, les reversements et la paie, au franc près.
+5. (3,58 s) Le client suit son colis, et aide le livreur à le trouver.
+6. (3,78 s) Pour toujours, rien à installer : un téléphone suffit.
+7. (4,7 s) Gérez vos livraisons gratuitement, sur jibiat point com.
 
-**entreprise-dispatch-main**
-1. (3 s) De huit heures à vingt heures au téléphone, pour dire qui livre quoi ?
-2. (3 s) Cent courses confiées à la main, c'est votre journée.
-3. (4,4 s) Avec le Pro, le planning dit qui ramasse et qui livre où.
-4. (4,4 s) Chaque course part seule au bon livreur.
-5. (4,2 s) Un souci ? Jibiat vous prévient tout de suite.
-6. (3 s) Récupérez vos journées.
-7. (4 s) Payé seulement à la course livrée. Une course échouée ne coûte rien.
+**entreprise-dispatch-main** (voix « Tony », `voix/campagne/entreprise-dispatch-main.mp3` → `voix/campagne/entreprise-dispatch-main-voix.m4a`)
+1. (4,4 s) De huit heures à vingt heures au téléphone, pour dire qui livre quoi ?
+2. (3,06 s) Cent courses confiées à la main, c'est votre journée.
+3. (3,96 s) Avec le Pro, le planning dit qui ramasse et qui livre où.
+4. (2,94 s) Chaque course part toute seule au bon livreur.
+5. (3,46 s) Au moindre souci, Jibiat vous prévient tout de suite.
+6. (1,98 s) Récupérez vos journées.
+7. (5,32 s) Le Pro se paie seulement à la course livrée, et une course échouée ne coûte rien.
 
 **entreprise-chiffres**
 1. (2,6 s) Votre entreprise, en vrais chiffres.
