@@ -4,6 +4,7 @@
  *   JIBIAT=http://127.0.0.1:8001 MARCHAND=http://demo.localhost:8000 node tools/motion/capture.cjs
  */
 const path = require('path')
+const { stamp } = require('./captures.cjs')
 const { chromium } = require(process.env.PLAYWRIGHT_MODULES ? path.join(process.env.PLAYWRIGHT_MODULES, 'playwright') : 'playwright')
 
 const JIBIAT = process.env.JIBIAT || 'http://127.0.0.1:8001'
@@ -43,7 +44,7 @@ const LOGINS = {
         await page.goto(LOGINS[login].url)
         await page.fill('input[type="tel"], input[autocomplete="username"]', LOGINS[login].phone)
         await page.fill('input[type="password"]', 'password')
-        await page.locator('form').first().locator('button').last().click()
+        await page.getByRole('button', { name: 'Se connecter', exact: true }).click()
         await page.waitForTimeout(2500)
         await page.close()
       }
@@ -57,6 +58,7 @@ const LOGINS = {
     await page.addStyleTag({ content: '[class*="install" i], .toast, [role="status"]{display:none!important}' }).catch(() => {})
     await page.screenshot({ path: path.join(OUT, `${name}.png`) })
     await page.screenshot({ path: path.join(OUT, `${name}-long.png`), fullPage: true })
+    stamp(name, name.startsWith('marchand') ? 'marchand' : 'jibiat')
     console.log('✓', name)
     await page.close()
   }

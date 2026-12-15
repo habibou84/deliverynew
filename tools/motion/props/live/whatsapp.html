@@ -17,5 +17,5 @@
 <div class="m them" data-step="4">✅ C'est noté, Awa !<br>A2 Robe wax · Taille M<br>Livraison : Angré<br>À payer à la livraison : <b>13 500 F</b><br>Le livreur vous appelle avant de passer. Merci ! 🙏<i>20:15</i></div>
 </div>
 <div class="bar"><div>Message</div></div>
-<script>const n=+(new URLSearchParams(location.search).get('n')||9);document.querySelectorAll('[data-step]').forEach(e=>{if(+e.dataset.step>n)e.remove()})</script>
+<script>const q=new URLSearchParams(location.search),n=+(q.get('n')||9);if(q.get('boutique'))document.querySelector('.top b').textContent=q.get('boutique');document.querySelectorAll('[data-step]').forEach(e=>{if(+e.dataset.step>n)e.remove()})</script>
 </body></html>

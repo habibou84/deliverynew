@@ -3,6 +3,7 @@
  *   node tools/motion/render.cjs <scène> [v|f|w ...] [--audio=fichier.mp3]
  * v : 1080 × 1920 (TikTok, Reels, Stories) · f : 1080 × 1350 (fil Facebook) · w : 1920 × 1080 (sites)
  * Sortie : tools/motion/out/<scène>-<format>.mp4 (et une affiche .jpg prise au milieu)
+ * Refuse une scène dont une capture est plus ancienne que les écrans de son application (--anciennes-captures : passer outre)
  */
 const path = require('path')
 const fs = require('fs')
@@ -18,6 +19,18 @@ const audio = (args.find((a) => a.startsWith('--audio=')) || '').slice(8) || nul
 if (!scene) {
   console.error('Usage : node tools/motion/render.cjs <scène> [v|f|w ...] [--audio=fichier]')
   process.exit(1)
+}
+
+// Une capture plus ancienne que les écrans actuels n'entre pas dans une vidéo (voir captures.cjs)
+if (!args.includes('--anciennes-captures')) {
+  const sceneFile = fs.readFileSync(path.join(__dirname, 'scenes', `${scene}.js`), 'utf8')
+  const old = require('./captures.cjs').stale([...sceneFile.matchAll(/src:\s*'([^']+)'/g)].map((m) => m[1]))
+  if (old.length) {
+    console.error(`Captures à refaire avant de monter « ${scene} » :`)
+    old.forEach((o) => console.error(`  - ${o.name} : ${o.why}`))
+    console.error('Refaites-les (capture*.cjs), ou ajoutez --anciennes-captures pour monter quand même.')
+    process.exit(1)
+  }
 }
 
 const OUT = path.join(__dirname, 'out')

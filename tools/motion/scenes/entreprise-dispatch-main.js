@@ -1,25 +1,26 @@
 // Entreprises de livraison (acte 2, ce qu'on perd sans automatiser) : le patron qui confie chaque course à la main,
 // puis l'assignation automatique du Pro (planning, remplaçant), payée seulement à la course livrée.
+// Captures : capture-jibiat.cjs (écrans actuels, datés dans assets/captures.json).
 window.SCENE = {
   brand: 'jibiat',
   shots: [
     { type: 'hook', dur: 3, text: 'De 8 h à 20 h *au téléphone*, pour dire qui livre quoi ?' },
     { type: 'hook', dur: 3, text: '100 courses confiées à la main, *c’est votre journée.*' },
     {
-      type: 'phone', dur: 4.4, app: 'jibiat', src: 'assets/j-planning.png',
+      type: 'phone', dur: 4.4, app: 'jibiat', src: 'assets/j-planning-2.png',
       title: 'Le planning dit *qui ramasse et qui livre où*', sub: 'Une règle par livreur, avec son remplaçant.',
-      zoom: [1, 1.5], focus: [195, 640], ring: { at: 1.4, x: 14, y: 538, w: 362, h: 302 },
+      zoom: [1, 1.4], focus: [195, 580], ring: { at: 1.4, x: 14, y: 442, w: 362, h: 300 },
     },
     {
       type: 'phone', dur: 4.4, app: 'jibiat', src: 'assets/j-course-auto.png',
-      title: 'Chaque course part *seule au bon livreur*', sub: '« Ramassage confié automatiquement à Serge Kouassi. »',
-      zoom: [1, 1.55], focus: [195, 330], ring: { at: 1.4, x: 46, y: 282, w: 316, h: 74 },
-      pill: { at: 2.5, text: 'Personne n’a touché à rien', x: 195, y: 420 },
+      title: 'Chaque course part *seule au bon livreur*', sub: '« Ramassage → Serge Kouassi », ajouté automatiquement.',
+      zoom: [1, 1.45], focus: [195, 330], ring: { at: 1.4, x: 14, y: 230, w: 362, h: 200 },
+      pill: { at: 2.5, text: 'Personne n’a touché à rien', x: 195, y: 470 },
     },
     {
       type: 'phone', dur: 4.2, app: 'jibiat', src: 'assets/j-alertes.png',
-      title: 'Injoignable ? *Le remplaçant prend le relais*',
-      zoom: [1, 1.5], focus: [195, 520], ring: { at: 1.3, x: 18, y: 456, w: 354, h: 146 },
+      title: 'Un souci ? *Jibiat vous prévient*', sub: 'Course sans livreur, échec, colis qui traîne.',
+      zoom: [1, 1.45], focus: [195, 440], ring: { at: 1.3, x: 14, y: 382, w: 362, h: 113 },
     },
     { type: 'hook', dur: 3, size: 0.75, text: 'Récupérez *vos journées.*' },
     { type: 'end', dur: 4, brands: ['jibiat'], tagline: 'Pro : payé seulement *à la course livrée*', cta: 'Une course échouée ne coûte rien' },

@@ -65,6 +65,14 @@ Trois formats par scène, dans `out/` (non versionné) :
   `assets/vendre-*`, positions dans `assets/positions-ia.json`). Le serveur local est lancé avec une clé factice
   (`ANTHROPIC_API_KEY=demo-local`) pour afficher l'assistant ; ses réponses sont jouées dans le navigateur, aucun
   appel n'atteint Claude. La photo du produit est `props/sac-wax.jpg` (dessinée dans `props/sac-wax.html`).
+- `capture-marchand.cjs` : écrans actuels de Jibiat Marchand sur téléphone (accueil par glissement, page par page,
+  et son aide « Glissez pour passer d'une page à l'autre », nouvelle commande, boutique en ligne) dans `assets/m-*`,
+  et la conversation WhatsApp du live au nom de la boutique.
+- `captures.cjs` : date de chaque capture (`assets/captures.json`). Les scripts `capture*.cjs` l'écrivent ; `render.cjs`
+  **refuse** une scène dont une capture est plus ancienne que la dernière modification des écrans de son application
+  (`resources/js` du dépôt Jibiat, ou de Jibiat Marchand dans `MARCHAND_REPO`, par défaut le dossier `ecommerce`
+  voisin). Les anciennes captures n'ont pas de date : refaites-les avant de remonter une vidéo
+  (`--anciennes-captures` seulement pour remonter une ancienne vidéo telle quelle).
 - `render.cjs` : rendu image par image puis MP4 (H.264, 30 images/s) ; `render-all.sh` : tout.
 
 ## Refaire les vidéos
@@ -267,31 +275,31 @@ copie du site : `AVEC_SON=1 tools/motion/site-copies.sh public/marketing/videos 
 
 **marchand-gratuit**
 1. (2,8 s) Une appli pour ta boutique… à zéro franc ?
-2. (4,2 s) Tes commandes, notées par toi : gratuites, sans limite de durée.
-3. (3,8 s) Ton stock se met à jour tout seul.
-4. (4 s) Tes livraisons partent en un toucher.
-5. (3,8 s) Ta boutique en ligne, ouverte jour et nuit, à ton nom.
-6. (3 s) Ce que tu fais toi-même ne te coûte rien.
-7. (3,8 s) Crée ton espace gratuit en cinq minutes, sur jibiat-marchand.com.
+2. (4,4 s) C'est simple : tu glisses le doigt, une page pour chaque chose.
+3. (4,4 s) Tes commandes, notées en dix secondes : colle le message du client, tout se remplit.
+4. (3,8 s) Ton stock se met à jour tout seul.
+5. (3,8 s) Tes livraisons partent en un toucher.
+6. (3,8 s) Ta boutique en ligne, ouverte jour et nuit, à ton nom.
+7. (3 s) Ce que tu fais toi-même ne te coûte rien.
+8. (3,8 s) Crée ton espace gratuit en cinq minutes, sur jibiat-marchand.com.
 
 **marchand-live-auto**
 1. (3 s) Deux cents messages pendant ton live. Tu n'en notes aucun.
-2. (4,2 s) Chaque article a son code : A1, A2…
-3. (3,6 s) Le client envoie le code sur ton WhatsApp.
+2. (4,4 s) Ton live en cinq étapes simples : Jibiat Marchand te guide.
+3. (3,6 s) Le client envoie le code de l'article sur ton WhatsApp.
 4. (4 s) Jibiat Marchand répond et garde la pièce.
 5. (4 s) Il donne son quartier : c'est noté.
-6. (4 s) Les commandes arrivent toutes seules.
-7. (4 s) Toi, tu restes devant la caméra.
-8. (3,8 s) À la fin du live, tout part au livreur.
-9. (4,2 s) Toi, tu fais ton live. Jibiat Marchand enregistre les commandes.
+6. (4 s) La commande arrive toute seule. Toi, tu restes devant la caméra.
+7. (3,8 s) À la fin du live, tout part au livreur, en un toucher.
+8. (4,2 s) Toi, tu fais ton live. Jibiat Marchand enregistre les commandes.
 
 **entreprise-gratuit**
 1. (2,8 s) Gérer votre entreprise de livraison : zéro franc.
 2. (4 s) Des courses illimitées, saisies par votre équipe ou vos e-commerçants.
-3. (4 s) L'application de vos livreurs, sans limite de livreurs.
+3. (4 s) L'application de vos livreurs : itinéraire, missions et argent, tout est clair.
 4. (4 s) La caisse, les reversements et la paie.
-5. (3,8 s) Les étiquettes et le suivi du colis.
-6. (3,2 s) Pour toujours, sans carte bancaire.
+5. (3,8 s) Le client suit son colis, et aide le livreur à le trouver.
+6. (3,2 s) Pour toujours. Rien à installer : un téléphone suffit.
 7. (3,8 s) Gérez vos livraisons gratuitement, sur jibiat.com.
 
 **entreprise-dispatch-main**
@@ -299,7 +307,7 @@ copie du site : `AVEC_SON=1 tools/motion/site-copies.sh public/marketing/videos 
 2. (3 s) Cent courses confiées à la main, c'est votre journée.
 3. (4,4 s) Avec le Pro, le planning dit qui ramasse et qui livre où.
 4. (4,4 s) Chaque course part seule au bon livreur.
-5. (4,2 s) Un livreur injoignable ? Son remplaçant prend le relais.
+5. (4,2 s) Un souci ? Jibiat vous prévient tout de suite.
 6. (3 s) Récupérez vos journées.
 7. (4 s) Payé seulement à la course livrée. Une course échouée ne coûte rien.
 

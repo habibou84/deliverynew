@@ -2,7 +2,7 @@
 const { chromium } = require('playwright')
 const D = __dirname
 ;(async () => {
-  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell' })
+  const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell' })
   const p = await b.newPage({ viewport: { width: 1600, height: 1200 } })
   await p.goto(`file://${D}/gen.html`)
   const names = [...await p.evaluate(() => window.NAMES), 'hero']

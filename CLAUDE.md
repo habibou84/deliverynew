@@ -41,3 +41,8 @@ Attention aux écarts SQLite / PostgreSQL (dates : utiliser `DATE()`, pas `CAST(
 - Retirer, renommer ou changer le type d'un champ : interdit sans nouvelle version majeure annoncée des deux côtés.
 - Un changement de socle se fait dans son dépôt, puis `composer update habibou84/socle` ici et dans Jibiat Marchand.
 - Une fonctionnalité qui touche les deux applications : socle d'abord, puis Jibiat, puis Jibiat Marchand.
+
+## Vidéos (tools/motion, tools/videos)
+- Une vidéo montre **les écrans actuels** des applications : avant toute nouvelle vidéo, refaire les captures sur la
+  version à jour (`tools/motion/capture*.cjs`, voir `tools/motion/README.md`), jamais réutiliser `assets/` tel quel.
+  `render.cjs` refuse les captures plus anciennes que la dernière modification des écrans.

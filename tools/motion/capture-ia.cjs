@@ -7,6 +7,7 @@
  */
 const fs = require('fs')
 const path = require('path')
+const { stamp } = require('./captures.cjs')
 const { chromium } = require(process.env.PLAYWRIGHT_MODULES ? path.join(process.env.PLAYWRIGHT_MODULES, 'playwright') : 'playwright')
 
 const MARCHAND = process.env.MARCHAND || 'http://demo.localhost:8000'
@@ -137,7 +138,7 @@ function hide(page, text) {
   await login.goto(`${MARCHAND}/gestion/connexion`)
   await login.fill('input[type="tel"], input[autocomplete="username"]', '0700000001')
   await login.fill('input[type="password"]', 'password')
-  await login.locator('form').first().locator('button').last().click()
+  await login.getByRole('button', { name: 'Se connecter', exact: true }).click()
   await login.waitForTimeout(2500)
   await login.close()
 
@@ -173,6 +174,7 @@ function hide(page, text) {
           const box = el.closest('.card, .rounded-lg, .rounded-xl, button, label, a') ?? el
           return [t, { text: r(el), box: r(box) }]
         })), TEXTS[file])
+        stamp(file, 'marchand')
         console.log('✓', file)
       }
     } catch (e) {

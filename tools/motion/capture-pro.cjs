@@ -8,6 +8,7 @@
  */
 const fs = require('fs')
 const path = require('path')
+const { stamp } = require('./captures.cjs')
 const { execFileSync } = require('child_process')
 const { chromium } = require(process.env.PLAYWRIGHT_MODULES ? path.join(process.env.PLAYWRIGHT_MODULES, 'playwright') : 'playwright')
 
@@ -56,6 +57,7 @@ async function shot(page, name, texts = [], top = null) {
     const b = el.getBoundingClientRect()
     return [t, { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }]
   })), texts)
+  stamp(name, 'jibiat')
   console.log('✓', name)
 }
 

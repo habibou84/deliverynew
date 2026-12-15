@@ -9,6 +9,7 @@
  */
 const fs = require('fs')
 const path = require('path')
+const { stamp } = require('./captures.cjs')
 const { chromium } = require(process.env.PLAYWRIGHT_MODULES ? path.join(process.env.PLAYWRIGHT_MODULES, 'playwright') : 'playwright')
 
 const JIBIAT = process.env.JIBIAT || 'http://127.0.0.1:8001'
@@ -200,6 +201,7 @@ function scroller() {
         const r = (e) => { const b = e.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) } }
         return [t, { text: r(el), box: r(el.closest('.card, .rounded-lg, .rounded-xl, button, label, a, tr') ?? el) }]
       })), texts)
+      stamp(`bascule-${name}`, 'jibiat')
       console.log('✓', name)
     } catch (e) {
       console.log('✗', name, e.message.split('\n')[0])

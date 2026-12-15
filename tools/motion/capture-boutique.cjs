@@ -1,3 +1,4 @@
+const { stamp } = require('./captures.cjs')
 // Parcours d'achat sur la boutique de démonstration de Jibiat Marchand, captures 390 × 844 pour la vidéo marchand-boutique,
 // puis la commande reçue dans la gestion. Positions dans assets/positions-boutique.json.
 //   BOUTIQUE=http://demo.localhost:8000 node tools/motion/capture-boutique.cjs
@@ -16,6 +17,7 @@ const box = async (p, sel) => { const b = await p.locator(sel).first().boundingB
     await p.screenshot({ path: `${OUT}/${name}.png` })
     pos[name] = {}
     for (const [k, sel] of Object.entries(marks)) pos[name][k] = await box(p, sel)
+    stamp(name, 'marchand')
     console.log('✓', name, JSON.stringify(pos[name]))
   }
   const hideWa = () => p.addStyleTag({ content: 'a[href*="wa.me"].fixed, .fixed a[href*="wa.me"], [class*="fixed"][href*="wa.me"]{display:none!important}' })
@@ -52,7 +54,7 @@ const box = async (p, sel) => { const b = await p.locator(sel).first().boundingB
   // Côté marchand : la commande arrive dans la gestion
   await p.goto(S + '/gestion/connexion')
   await p.fill('input[type="tel"]', '0700000001'); await p.fill('input[type="password"]', 'password')
-  await p.locator('form').first().locator('button').last().click(); await p.waitForTimeout(2500)
+  await p.getByRole('button', { name: 'Se connecter', exact: true }).click(); await p.waitForTimeout(2500)
   await p.goto(S + '/gestion/commandes'); await p.waitForTimeout(2500)
   await p.addStyleTag({ content: '[class*="install" i], .toast, [role="status"]{display:none!important}' })
   await shot('bs-gestion', { commande: 'text=Aminata Koné' })
