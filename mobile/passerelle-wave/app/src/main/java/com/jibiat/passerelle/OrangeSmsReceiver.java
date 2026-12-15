@@ -10,8 +10,8 @@ import java.util.Locale;
 
 /**
  * Lit les SMS d'Orange Money (« Transfert de 10100.00F recu de KONAN 0711662613. Ref :PP… ») et les confie à l'envoi
- * vers Jibiat. Seuls les SMS dont l'expéditeur porte le nom d'Orange Money sont transmis : un SMS envoyé depuis un
- * numéro de téléphone, même avec le même texte, est ignoré. Les autres SMS ne sont ni gardés ni transmis.
+ * vers Jibiat. Seuls les SMS d'Orange Money sont transmis (numéro court +454 ou nom d'expéditeur Orange Money) : un SMS
+ * envoyé depuis un numéro de téléphone ordinaire, même avec le même texte, est ignoré. Les autres SMS ne sont ni gardés ni transmis.
  */
 public class OrangeSmsReceiver extends BroadcastReceiver {
 
@@ -43,10 +43,22 @@ public class OrangeSmsReceiver extends BroadcastReceiver {
         Outbox.flush(context);
     }
 
-    /** Nom d'expéditeur d'Orange Money (« OrangeMoney », « OMCI »…), jamais un numéro de téléphone */
+    /** Numéros courts d'Orange Money Côte d'Ivoire qui envoient les SMS de transfert reçu (« +454 ») */
+    private static final String[] SHORT_CODES = {"454"};
+
+    /**
+     * Expéditeur d'Orange Money : son numéro court (+454) ou son nom (« OrangeMoney », « OMCI »…), jamais un numéro de
+     * téléphone ordinaire
+     */
     static boolean fromOrangeMoney(String sender) {
         if (sender == null) {
             return false;
+        }
+        String compact = sender.replaceAll("[\\s+]", "");
+        for (String code : SHORT_CODES) {
+            if (compact.equals(code)) {
+                return true;
+            }
         }
         String name = sender.toLowerCase(Locale.ROOT);
         return (name.contains("orange") || name.contains("omci")) && !name.matches(".*\\d{6,}.*");
