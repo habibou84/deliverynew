@@ -34,6 +34,10 @@ Jibiat · Facebook et TikTok ».
 | `marchand-ia-chiffres` | E-commerçants : une question sur ses chiffres, les conseils du jour | 15 s |
 | `marchand-presentation` | E-commerçants : présentation générale de Jibiat Marchand, voix off et sous-titres (jibiat-marchand.com) | 1 min 33 |
 | `marchand-essai-pro` | E-commerçants : un mois de l'offre Pro offert | 19 s |
+| `marchand-gratuit` | E-commerçants (campagne, acte « gratuit ») : ce que tu saisis toi-même ne te coûte rien | 25 s |
+| `marchand-live-auto` | E-commerçants (campagne, acte « automatiser ») : le live TikTok, les codes sur WhatsApp, les commandes toutes seules | 35 s |
+| `entreprise-gratuit` | Entreprises de livraison (campagne, acte « gratuit ») : 0 F, pour toujours | 26 s |
+| `entreprise-dispatch-main` | Entreprises de livraison (campagne, acte « ce que vous perdez ») : le dispatch à la main, puis l'assignation automatique du Pro | 26 s |
 
 Trois formats par scène, dans `out/` (non versionné) :
 
@@ -260,6 +264,44 @@ copie du site : `AVEC_SON=1 tools/motion/site-copies.sh public/marketing/videos 
 20. (5 s) Vos chiffres du jour et du mois : courses, réussite, chiffre d’affaires.
 21. (5,2 s) Par livreur, par client, par zone. Et chaque lundi, le rapport de la semaine arrive sur WhatsApp.
 22. (5,6 s) Jibiat : toute votre entreprise de livraison dans une seule application. Essayez-le gratuitement sur jibiat.com.
+
+**marchand-gratuit**
+1. (2,8 s) Une appli pour ta boutique… à zéro franc ?
+2. (4,2 s) Tes commandes, notées par toi : gratuites, sans limite de durée.
+3. (3,8 s) Ton stock se met à jour tout seul.
+4. (4 s) Tes livraisons partent en un toucher.
+5. (3,8 s) Ta boutique en ligne, ouverte jour et nuit, à ton nom.
+6. (3 s) Ce que tu fais toi-même ne te coûte rien.
+7. (3,8 s) Crée ton espace gratuit en cinq minutes, sur jibiat-marchand.com.
+
+**marchand-live-auto**
+1. (3 s) Deux cents messages pendant ton live. Tu n'en notes aucun.
+2. (4,2 s) Chaque article a son code : A1, A2…
+3. (3,6 s) Le client envoie le code sur ton WhatsApp.
+4. (4 s) Jibiat Marchand répond et garde la pièce.
+5. (4 s) Il donne son quartier : c'est noté.
+6. (4 s) Les commandes arrivent toutes seules.
+7. (4 s) Toi, tu restes devant la caméra.
+8. (3,8 s) À la fin du live, tout part au livreur.
+9. (4,2 s) Toi, tu fais ton live. Jibiat Marchand enregistre les commandes.
+
+**entreprise-gratuit**
+1. (2,8 s) Gérer votre entreprise de livraison : zéro franc.
+2. (4 s) Des courses illimitées, saisies par votre équipe ou vos e-commerçants.
+3. (4 s) L'application de vos livreurs, sans limite de livreurs.
+4. (4 s) La caisse, les reversements et la paie.
+5. (3,8 s) Les étiquettes et le suivi du colis.
+6. (3,2 s) Pour toujours, sans carte bancaire.
+7. (3,8 s) Gérez vos livraisons gratuitement, sur jibiat.com.
+
+**entreprise-dispatch-main**
+1. (3 s) De huit heures à vingt heures au téléphone, pour dire qui livre quoi ?
+2. (3 s) Cent courses confiées à la main, c'est votre journée.
+3. (4,4 s) Avec le Pro, le planning dit qui ramasse et qui livre où.
+4. (4,4 s) Chaque course part seule au bon livreur.
+5. (4,2 s) Un livreur injoignable ? Son remplaçant prend le relais.
+6. (3 s) Récupérez vos journées.
+7. (4 s) Payé seulement à la course livrée. Une course échouée ne coûte rien.
 
 **entreprise-chiffres**
 1. (2,6 s) Votre entreprise, en vrais chiffres.

@@ -37,6 +37,8 @@
     boutique: { label: 'Votre boutique en ligne', note: 'vue par votre client', brand: 'marchand' },
     live: { label: 'Votre live', note: 'sur votre téléphone', brand: 'agence' },
     whatsapp: { label: 'WhatsApp', note: 'votre cliente', brand: 'agence' },
+    // WhatsApp du client d'un e-commerçant de Jibiat Marchand (on tutoie le marchand)
+    wa: { label: 'WhatsApp', note: 'ton client', brand: 'marchand' },
     reseau: { label: 'TikTok ou Facebook', note: 'votre compte', brand: 'agence' },
   }
 
