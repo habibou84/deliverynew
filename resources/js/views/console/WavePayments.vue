@@ -32,11 +32,13 @@
       <ul class="divide-y">
         <li v-for="n in notifications" :key="n.id" class="py-2">
           <p>
-            <span class="mr-1 rounded px-1.5 py-0.5 text-xs" :class="OUTCOMES[n.outcome]?.tone">{{ OUTCOMES[n.outcome]?.label ?? n.outcome }}</span>
+            <span class="mr-1 rounded px-1.5 py-0.5 text-xs" :class="OUTCOMES[n.outcome]?.tone">{{ n.read_by_ai && n.outcome === 'ambiguous' ? 'Lu par l\'IA, à valider' : (OUTCOMES[n.outcome]?.label ?? n.outcome) }}</span>
+            <span v-if="n.read_by_ai && n.outcome !== 'ambiguous'" class="mr-1 rounded bg-violet-100 px-1.5 py-0.5 text-xs text-violet-900">Lu par l'IA</span>
             <template v-if="n.amount">{{ money(n.amount) }} · {{ n.payer_name }} · {{ n.payer_phone }}</template>
             <template v-else>{{ n.text }}</template>
             <template v-if="n.invoice"> · <RouterLink :to="`/console/factures/${n.invoice.id}`" class="text-blue-600 hover:underline">{{ n.invoice.number }}</RouterLink> ({{ n.company }})</template>
           </p>
+          <p v-if="n.read_by_ai && n.amount" class="text-xs text-slate-600">Texte de Wave : « {{ n.text }} »</p>
           <p class="text-xs text-slate-600"><template v-if="n.paid_at">Payé {{ dateTime(n.paid_at) }} · </template>Reçue {{ dateTime(n.received_at) }}</p>
         </li>
       </ul>

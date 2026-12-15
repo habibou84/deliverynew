@@ -376,12 +376,14 @@ final class Outbox {
     }
 
     /**
-     * Paiement reçu (« … reçu: Nom (numéro) a payé 200F … ») : le seul texte de Wave que Jibiat utilise. Les autres
-     * notifications du compte (achats, transferts, soldes) restent sur le téléphone.
+     * Paiement reçu (« … reçu: Nom (numéro) a payé 200F … ») : le seul texte de Wave que Jibiat utilise. Un montant en
+     * francs avec « reçu » ou « payé » suffit : si Wave change sa phrase, le serveur la fait lire par l'IA (sans la
+     * valider seule). Les autres notifications du compte (soldes, codes, publicités) restent sur le téléphone.
      */
     static boolean isPaymentReceived(String text) {
-        String t = text.toLowerCase(java.util.Locale.ROOT);
-        return (t.contains("reçu") || t.contains("recu")) && (t.contains("a payé") || t.contains("a paye"));
+        String t = text.toLowerCase(java.util.Locale.ROOT).replace('\u00a0', ' ').replace('\u202f', ' ');
+        boolean amount = java.util.regex.Pattern.compile("\\d[\\d .,]*\\s*f(cfa)?\\b").matcher(t).find();
+        return amount && (t.contains("reçu") || t.contains("recu") || t.contains("payé") || t.contains("paye") || t.contains("paiement"));
     }
 
     private static synchronized void retryLater(final Context context) {

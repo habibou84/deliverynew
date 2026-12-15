@@ -13,10 +13,10 @@ class DoorWaveNotification extends Model
 {
     use BelongsToCompany;
 
-    protected $fillable = ['company_id', 'fingerprint', 'text', 'payer_name', 'payer_phone', 'amount', 'paid_at', 'outcome', 'door_payment_id', 'method', 'provider_ref'];
+    protected $fillable = ['company_id', 'fingerprint', 'text', 'payer_name', 'payer_phone', 'amount', 'paid_at', 'outcome', 'door_payment_id', 'method', 'provider_ref', 'read_by_ai'];
 
     protected function casts(): array
     {
-        return ['amount' => 'integer', 'paid_at' => 'datetime'];
+        return ['amount' => 'integer', 'paid_at' => 'datetime', 'read_by_ai' => 'boolean'];
     }
 }

@@ -369,13 +369,22 @@ class DoorPayments
 
         $parsed = $orange ?? WaveNotifications::parse($text);
         $method = $orange ? DoorPayment::ORANGE_MONEY : DoorPayment::WAVE;
+        // Phrase que les règles ne reconnaissent pas (Wave ou Orange l'ont changée) : lecture de secours par l'IA,
+        // jamais validée seule
+        $byAi = false;
+        if ($parsed === null) {
+            $fromOrange = OrangeMoneyNotifications::fromOrange($data['title'] ?? null);
+            $parsed = app(PaymentTextReader::class)->read($text, $fromOrange ? PaymentTextReader::ORANGE : PaymentTextReader::WAVE);
+            $byAi = $parsed !== null;
+            $method = $fromOrange ? DoorPayment::ORANGE_MONEY : DoorPayment::WAVE;
+        }
         try {
             $notification = DoorWaveNotification::create([
                 'company_id' => $company->id, 'fingerprint' => $fingerprint, 'text' => $text,
-                'payer_name' => $parsed['name'] ?? null, 'payer_phone' => $parsed['phone'] ?? null,
+                'payer_name' => ($parsed['name'] ?? '') !== '' ? $parsed['name'] : null, 'payer_phone' => $parsed['phone'] ?? null,
                 'amount' => $parsed['amount'] ?? null, 'paid_at' => $parsed['paid_at'] ?? null,
                 'outcome' => $parsed === null ? 'ignored' : 'unmatched',
-                'method' => $method, 'provider_ref' => $orange['ref'] ?? null,
+                'method' => $method, 'provider_ref' => $orange['ref'] ?? $parsed['ref'] ?? null, 'read_by_ai' => $byAi,
             ]);
         } catch (UniqueConstraintViolationException) {
             return 'unmatched';
@@ -387,7 +396,7 @@ class DoorPayments
         // Demandés avant le paiement, depuis moins de 45 minutes, au même montant (frais compris), par le même moyen
         $paidAt = $parsed['paid_at'] ?? now();
         // Orange Money : un SMS ancien (rejoué, recopié) ne confirme rien
-        if ($orange && $paidAt->lt(now()->subMinutes(self::WINDOW_MINUTES))) {
+        if ($method === DoorPayment::ORANGE_MONEY && $paidAt->lt(now()->subMinutes(self::WINDOW_MINUTES))) {
             return 'unmatched';
         }
         $candidates = DoorPayment::withoutGlobalScopes()->where('company_id', $company->id)
@@ -396,6 +405,15 @@ class DoorPayments
             ->where('created_at', '<=', $paidAt->copy()->addMinutes(2))
             ->with('order:id,recipient_phone,recipient_phone2')->get();
 
+        // Lu par l'IA : rien n'est validé seul, l'agence décide (la course attend toujours sa réponse)
+        if ($byAi) {
+            if ($candidates->isEmpty()) {
+                return 'unmatched';
+            }
+            $notification->update(['outcome' => 'ambiguous']);
+
+            return 'ambiguous';
+        }
         // Deux courses au même montant en même temps : celle dont le client a payé avec son numéro ; sinon personne
         if ($candidates->count() > 1) {
             $candidates = $candidates->filter(fn (DoorPayment $p) => in_array($parsed['phone'], [

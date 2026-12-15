@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\WavePaymentAutoValidated;
 use App\Services\Payments\GatewayDevice;
 use App\Services\Payments\GatewayHealth;
+use App\Services\Payments\PaymentTextReader;
 use App\Support\PhoneNumber;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
@@ -33,7 +34,7 @@ class WaveNotifications
     /** Fuseau des heures écrites par Wave dans ses notifications (compte marchand ivoirien) */
     private const WAVE_TIMEZONE = 'Africa/Abidjan';
 
-    public function __construct(private readonly WavePayments $payments) {}
+    public function __construct(private readonly WavePayments $payments, private readonly PaymentTextReader $reader) {}
 
     /**
      * Nouveau jeton du téléphone (l'ancien ne marche plus) : montré une seule fois.
@@ -110,11 +111,17 @@ class WaveNotifications
         }
 
         $parsed = self::parse($text);
+        // Phrase que les règles ne reconnaissent pas (Wave l'a changée) : lecture de secours par l'IA, jamais validée seule
+        $byAi = false;
+        if ($parsed === null && ($parsed = $this->reader->read($text, PaymentTextReader::WAVE)) !== null) {
+            $byAi = true;
+        }
         try {
             $notification = PlatformWaveNotification::create([
                 'fingerprint' => $fingerprint,
                 'text' => $text,
-                'payer_name' => $parsed['name'] ?? null,
+                'read_by_ai' => $byAi,
+                'payer_name' => ($parsed['name'] ?? '') !== '' ? $parsed['name'] : null,
                 'payer_phone' => $parsed['phone'] ?? null,
                 'amount' => $parsed['amount'] ?? null,
                 'posted_at' => self::date($data['posted_at'] ?? null),
@@ -126,7 +133,7 @@ class WaveNotifications
             return PlatformWaveNotification::query()->where('fingerprint', $fingerprint)->firstOrFail();
         }
 
-        return $parsed === null ? $notification : $this->match($notification);
+        return $parsed === null ? $notification : $this->match($notification, ! $byAi);
     }
 
     /**
@@ -157,7 +164,11 @@ class WaveNotifications
         return ['name' => trim($m['name']), 'phone' => $phone, 'amount' => $amount, 'paid_at' => $paidAt];
     }
 
-    private function match(PlatformWaveNotification $notification): PlatformWaveNotification
+    /**
+     * Rapprochement avec les paiements annoncés ; $auto faux (notification lue par l'IA) : le paiement trouvé n'est
+     * pas validé, il est laissé au validateur.
+     */
+    private function match(PlatformWaveNotification $notification, bool $auto = true): PlatformWaveNotification
     {
         // Annoncés avant le paiement, depuis moins de 48 heures. L'heure écrite par Wave fait foi (à la minute : 2 minutes
         // de marge) ; sans elle, l'heure d'arrivée sur le téléphone (10 minutes de marge pour son horloge)
@@ -175,8 +186,9 @@ class WaveNotifications
         if ($candidates->isEmpty()) {
             return $notification;
         }
-        // La même facture annoncée plusieurs fois : c'est un seul paiement. Deux factures : au validateur de choisir
-        if ($candidates->pluck('platform_invoice_id')->unique()->count() > 1) {
+        // La même facture annoncée plusieurs fois : c'est un seul paiement. Deux factures, ou lecture par l'IA : au
+        // validateur de choisir
+        if (! $auto || $candidates->pluck('platform_invoice_id')->unique()->count() > 1) {
             $notification->update(['outcome' => PlatformWaveNotification::AMBIGUOUS]);
 
             return $notification;
@@ -224,7 +236,7 @@ class WaveNotifications
     {
         return PlatformWaveNotification::query()->with(['payment.invoice:id,number', 'payment.company:id,name'])->latest('id')->limit($limit)->get()
             ->map(fn (PlatformWaveNotification $n) => [
-                'id' => $n->id, 'outcome' => $n->outcome, 'text' => $n->text, 'payer_name' => $n->payer_name,
+                'id' => $n->id, 'outcome' => $n->outcome, 'read_by_ai' => $n->read_by_ai, 'text' => $n->text, 'payer_name' => $n->payer_name,
                 'payer_phone' => $n->payer_phone ? PhoneNumber::display($n->payer_phone) : null, 'amount' => $n->amount,
                 'received_at' => $n->created_at->toIso8601String(),
                 'paid_at' => $n->paid_at?->toIso8601String(),
