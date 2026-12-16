@@ -386,11 +386,15 @@
       const fitTitles = () => {
         for (const s of shots) {
           if (!s.head || !s.sub) continue
+          // Calque masqué (display: none) : rien n'est mesurable, on l'affiche le temps de mesurer
+          const shown = s.root.style.display
+          s.root.style.display = 'block'
           const gap = 24
           const bottom = () => s.head.offsetTop + s.head.offsetHeight
           const base = parseFloat(getComputedStyle(s.head).fontSize)
           for (let k = 1; bottom() + gap > s.sub.offsetTop && k > 0.72; k -= 0.04) s.head.style.fontSize = `${base * (k - 0.04)}px`
           if (bottom() + gap > s.sub.offsetTop) s.sub.style.top = `${bottom() + gap}px`
+          s.root.style.display = shown
         }
       }
       window.MOTION_READY = Promise.all(images.map((img) => (img.complete ? null : new Promise((ok) => { img.onload = img.onerror = ok })))).then(() => document.fonts.ready).then(fitTitles)

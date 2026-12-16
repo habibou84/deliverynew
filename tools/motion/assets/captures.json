@@ -263,5 +263,10 @@
     "app": "marchand",
     "taken": "2026-12-16T05:56:05.557Z",
     "screens": "2026-12-15T15:07:57+00:00"
+  },
+  "m-recap-whatsapp": {
+    "app": "maquette",
+    "taken": "2026-12-16T09:05:27.530Z",
+    "screens": null
   }
 }
