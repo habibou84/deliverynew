@@ -11,6 +11,7 @@ enum WebhookEvent: string
     case PayoutPaid = 'payout.paid';
     case StockLow = 'stock.low';
     case ReturnHandoverUpdated = 'return_handover.updated';
+    case AvailabilityChanged = 'availability.changed';
 
     public function label(): string
     {
@@ -22,6 +23,7 @@ enum WebhookEvent: string
             self::PayoutPaid => 'Reversement payé',
             self::StockLow => 'Stock bas',
             self::ReturnHandoverUpdated => 'Remise des retours (livreur chez le marchand, confirmée, contestée)',
+            self::AvailabilityChanged => 'Disponibilité des livreurs près du lieu de ramassage (formule Pro de l\'entreprise)',
         };
     }
 

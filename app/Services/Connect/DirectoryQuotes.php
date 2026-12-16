@@ -5,6 +5,7 @@ namespace App\Services\Connect;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Company;
 use App\Models\Merchant;
+use App\Services\Couriers\LiveAvailability;
 use App\Services\Orders\DeliveryDay;
 use App\Services\Pricing\PricingService;
 use App\Services\Zones\StandardZones;
@@ -21,6 +22,7 @@ class DirectoryQuotes
         private readonly StandardZones $zones,
         private readonly PricingService $pricing,
         private readonly DeliveryDay $days,
+        private readonly LiveAvailability $live,
     ) {}
 
     /**
@@ -88,6 +90,8 @@ class DirectoryQuotes
             'earliest_date' => $day['closed'] ? $day['next_day'] : $day['today'],
             'message' => null,
             'pickup_covered' => $known ? true : null,
+            // Disponibilité en direct (contrat 1.26), seulement depuis un point de départ connu
+            ...($known ? ['availability' => $this->live->for($company, $pickup, $delivery)] : []),
         ];
     }
 }
