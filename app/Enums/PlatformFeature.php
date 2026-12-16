@@ -20,6 +20,7 @@ enum PlatformFeature: string
     case CallProof = 'call_proof';
     case DoorPayment = 'door_payment';
     case CourierWatch = 'courier_watch';
+    case LiveAvailability = 'live_availability';
     // Détail de l'assignation automatique et du paiement à la porte : chaque ligne suit son module, sauf réglage
     // propre (formule, exception de la console, interrupteur général)
     case AutoPickup = 'auto_pickup';
@@ -85,6 +86,7 @@ enum PlatformFeature: string
             self::CallProof => 'Preuve d\'appel',
             self::DoorPayment => 'Paiement à la porte (Wave, Orange Money)',
             self::CourierWatch => 'Surveillance des livreurs',
+            self::LiveAvailability => 'Disponibilité en direct pour les e-commerçants',
             self::AutoPickup => 'Ramassages confiés seuls',
             self::AutoDelivery => 'Livraisons du jour confiées seules',
             self::ReturnTrips => 'Chemin retour',
@@ -118,6 +120,7 @@ enum PlatformFeature: string
             self::CallProof => 'Les appels du livreur au client sont notés sur la course ; l\'application Android relit le journal du téléphone (heure et durée réelles) : un client « injoignable » a-t-il vraiment été appelé ?',
             self::DoorPayment => 'Le client paie l\'agence par Wave (QR code) ou Orange Money ; le paiement est confirmé tout seul par la notification de Wave Business ou le SMS d\'Orange Money, et validé d\'office à la caisse.',
             self::CourierWatch => 'Statistiques › Surveillance : pour chaque livreur, les clients dits injoignables sans appel, les paiements mobile money reçus sur son téléphone, les écarts de caisse et les avis, avec des signaux à traiter.',
+            self::LiveAvailability => 'Pendant la saisie d\'une course, les e-commerçants (Jibiat Marchand, annuaire) voient vos livreurs libres près de leur point de ramassage et ceux qui rentrent par le chemin retour, sans nom ni position : vous êtes suggérée quand vous pouvez ramasser tout de suite.',
             self::AutoPickup => 'Les ramassages sont confiés seuls selon le planning des livreurs, leurs zones et leur charge.',
             self::AutoDelivery => 'Les livraisons du jour même sont confiées seules, avec passage au remplaçant quand le livreur ne répond pas.',
             self::ReturnTrips => 'En fin de tournée, les colis qui vont vers les communes retour du livreur lui sont confiés sur son trajet.',
@@ -143,7 +146,7 @@ enum PlatformFeature: string
         return match ($this) {
             self::WhatsAppBot, self::Api, self::Shop, self::OrderImport, self::MerchantSignup => 'Commandes et saisie',
             self::Automation, self::AutoPickup, self::AutoDelivery, self::ReturnTrips, self::CallProof, self::CourierWatch,
-            self::Relays, self::DayAdvice => 'Terrain et livreurs',
+            self::Relays, self::DayAdvice, self::LiveAvailability => 'Terrain et livreurs',
             self::ClientConfirmation, self::DoorPayment, self::DoorWave, self::DoorOrange => 'Clients et paiement',
             self::Stock, self::AdvancedStats, self::CustomDomain => 'Entrepôt, pilotage et marque',
             self::JibiatAi, self::Live, self::PremiumCards, self::Directory, self::Legacy, self::WhatsAppQr, self::MerchantSpace => 'Produits Jibiat',
