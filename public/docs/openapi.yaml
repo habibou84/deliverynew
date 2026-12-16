@@ -136,6 +136,50 @@ paths:
                       next_day: { type: string, format: date }
                       earliest_delivery_date: { type: string, format: date }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /availability:
+    get:
+      tags: [Référentiels]
+      summary: Disponibilité en direct des livreurs (formule Pro de l'entreprise)
+      description: |
+        Livreurs libres ou bientôt libres près du point de départ, et livreurs qui finissent leur tournée là avant de
+        rentrer par leur chemin retour (`return_trips`, `covers_delivery` : la destination est sur leur chemin).
+        Compteurs et zones seulement, jamais le nom ni la position d'un livreur. `live` est faux quand l'entreprise
+        ne partage pas sa disponibilité : ne rien afficher. Valable 60 secondes au plus. Le devis (`POST /quotes`)
+        porte aussi `availability` ; le webhook `availability.changed` prévient d'un changement de niveau.
+      parameters:
+        - { name: pickup_place, in: query, required: false, schema: { type: string }, description: "Code du lieu de départ (liste commune) ; par défaut, le lieu de ramassage du marchand" }
+        - { name: delivery_place, in: query, required: false, schema: { type: string }, description: Code du lieu de livraison }
+      responses:
+        '200':
+          description: Disponibilité
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      live: { type: boolean }
+                      level: { type: [string, 'null'], enum: [available, return_trip, soon, busy, closed, null] }
+                      message: { type: [string, 'null'], example: "Un livreur finit sa tournée à Cocody et rentre vers Yopougon : livraison possible aujourd'hui." }
+                      pickup_zone: { type: [string, 'null'] }
+                      couriers_free: { type: [integer, 'null'] }
+                      couriers_soon: { type: [integer, 'null'] }
+                      pickup_eta_minutes: { type: [integer, 'null'] }
+                      cutoff_time: { type: [string, 'null'], example: '17:00' }
+                      return_trips:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            ends_in: { type: string }
+                            heads_to: { type: array, items: { type: string } }
+                            in_progress: { type: boolean }
+                            covers_delivery: { type: [boolean, 'null'] }
+                      as_of: { type: [string, 'null'], format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
   /hubs:
     get:
       tags: [Référentiels]

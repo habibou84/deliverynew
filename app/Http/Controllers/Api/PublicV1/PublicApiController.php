@@ -19,6 +19,7 @@ use App\Models\OrderAttachment;
 use App\Models\Product;
 use App\Models\Zone;
 use App\Services\Couriers\CourierRatings;
+use App\Services\Couriers\LiveAvailability;
 use App\Services\Orders\Cancellations;
 use App\Services\Orders\DeliveryDay;
 use App\Services\Orders\OrderReassignments;
@@ -29,6 +30,7 @@ use App\Services\Pricing\PricingService;
 use App\Services\Pricing\TariffList;
 use App\Services\Reports\OrderSummary;
 use App\Services\Reports\Statistics;
+use App\Services\Zones\StandardZones;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -80,6 +82,30 @@ class PublicApiController extends Controller
             // Premier jour où une nouvelle course peut être livrée
             'earliest_delivery_date' => $status['closed'] ? $status['next_day'] : $status['today'],
         ]]);
+    }
+
+    /**
+     * Disponibilité en direct des livreurs de l'entreprise (contrat 1.26) : depuis un point de départ (son lieu de
+     * ramassage habituel par défaut) et vers une destination quand elle est donnée. « live » faux hors formule Pro.
+     */
+    public function availability(Request $request, LiveAvailability $live, StandardZones $standard): JsonResponse
+    {
+        $data = $request->validate([
+            'pickup_place' => ['nullable', 'string', 'max:120'],
+            'delivery_place' => ['nullable', 'string', 'max:120'],
+        ]);
+        $merchant = Merchant::findOrFail($request->user()->merchant_id);
+
+        $pickup = null;
+        if (isset($data['pickup_place'])) {
+            $pickup = $standard->zoneForPlace($merchant->company_id, $data['pickup_place'])?->load('parent');
+            if ($pickup === null || ! $pickup->acceptsPickup()) {
+                throw ValidationException::withMessages(['pickup_place' => 'Pas de ramassage à ce point de départ.']);
+            }
+        }
+        $delivery = isset($data['delivery_place']) ? $standard->zoneForPlace($merchant->company_id, $data['delivery_place']) : null;
+
+        return response()->json(['data' => $live->forMerchant($merchant, $pickup, $delivery)]);
     }
 
     public function quote(Request $request, PricingService $pricing): JsonResponse
