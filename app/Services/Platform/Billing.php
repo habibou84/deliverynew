@@ -353,6 +353,11 @@ class Billing
      */
     public function orderQuota(Company $company): ?array
     {
+        // Formule gratuite : ses courses incluses sont une limite de la période (courses créées, hors annulées)
+        $plan = $company->isPerDelivery() ? null : $company->loadMissing('plan')->plan;
+        if ($plan !== null && $plan->isFree()) {
+            return $this->freeQuota($company, $plan);
+        }
         $invoice = $company->isPerDelivery() ? null : $this->currentInvoice($company);
         if ($invoice === null || ! $invoice->prepaid || $invoice->included_orders === null) {
             return null;
@@ -364,6 +369,108 @@ class Billing
         $limit = (int) $invoice->included_orders + $packs;
 
         return ['included' => (int) $invoice->included_orders, 'packs' => $packs, 'used' => $used, 'left' => max(0, $limit - $used)];
+    }
+
+    /**
+     * Courses de la formule gratuite dans la période en cours : courses créées (ni supprimées, ni annulées, ni
+     * refusées). Null : formule sans limite de courses.
+     *
+     * @return array{included: int, packs: int, used: int, left: int}|null
+     */
+    private function freeQuota(Company $company, Plan $plan): ?array
+    {
+        $current = self::currentPeriod($company);
+        $included = $current['cycle'] === PlatformInvoice::WEEKLY ? $plan->weeklyIncludedOrders() : $plan->included_orders;
+        if ($included === null) {
+            return null;
+        }
+        $used = Order::withoutGlobalScopes()->where('company_id', $company->id)->whereNull('deleted_at')
+            ->where('created_at', '>=', $current['start']->utc())->where('created_at', '<', $current['end']->addDay()->utc())
+            ->whereNotIn('status', [OrderStatus::Cancelled->value, OrderStatus::Rejected->value])->count();
+
+        return ['included' => (int) $included, 'packs' => 0, 'used' => $used, 'left' => max(0, (int) $included - $used)];
+    }
+
+    /**
+     * Formules payantes proposées à une entreprise sur la formule gratuite, avec le prix du reste de la période en
+     * cours (à payer pour qu'elle s'applique). Null : l'entreprise n'est pas sur une formule gratuite.
+     *
+     * @return list<array{plan: Plan, amount: int, from: string, to: string}>|null
+     */
+    public function upgradeOffers(Company $company): ?array
+    {
+        $current = $company->isPerDelivery() ? null : $company->loadMissing('plan')->plan;
+        if ($current === null || ! $current->isFree()) {
+            return null;
+        }
+
+        return Plan::query()->where('is_active', true)->whereKeyNot($current->id)->orderBy('position')->orderBy('price_monthly')->get()
+            ->reject(fn (Plan $plan) => $plan->isFree() || $plan->isPercent())
+            ->map(fn (Plan $plan) => ['plan' => $plan, ...$this->restOfPeriod($company, $plan)])
+            ->values()->all();
+    }
+
+    /**
+     * L'entreprise sur la formule gratuite prend une formule payante : facture du reste de la période en cours, à
+     * payer tout de suite ; la formule s'applique au paiement validé (jusque-là, la formule gratuite continue).
+     */
+    public function upgrade(Company $company, Plan $plan): PlatformInvoice
+    {
+        $offer = collect($this->upgradeOffers($company) ?? [])->first(fn (array $o) => $o['plan']->id === $plan->id);
+        if ($offer === null) {
+            throw ValidationException::withMessages(['plan_id' => 'Cette formule n\'est pas proposée pour votre entreprise en ce moment.']);
+        }
+        $current = self::currentPeriod($company);
+        $today = CarbonImmutable::now($company->timezone);
+
+        return DB::transaction(function () use ($company, $plan, $offer, $current, $today) {
+            // Une seule formule demandée à la fois : la précédente, pas encore payée, est remplacée
+            PlatformInvoice::query()->where('company_id', $company->id)->where('kind', PlatformInvoice::PLAN)->unpaid()
+                ->where('amount_paid', 0)->get()->each(fn (PlatformInvoice $i) => $this->void($i, 'Remplacée par la formule '.$plan->name));
+
+            $invoice = PlatformInvoice::create([
+                'company_id' => $company->id,
+                'number' => $this->nextNumber($current['period']),
+                'period' => $current['period'],
+                'cycle' => $current['cycle'],
+                'pricing' => Plan::FLAT,
+                'period_start' => $offer['from'],
+                'period_end' => $offer['to'],
+                'plan_name' => $plan->name,
+                'base_amount' => $offer['amount'],
+                'orders_count' => 0, 'overage_orders' => 0, 'overage_per_order' => 0, 'overage_amount' => 0,
+                'total' => $offer['amount'],
+                'status' => $offer['amount'] === 0 ? PlatformInvoice::PAID : PlatformInvoice::OPEN,
+                'paid_at' => $offer['amount'] === 0 ? $today : null,
+                'issued_at' => $today->toDateString(),
+                'due_at' => $today->toDateString(),
+                'last_reminder' => 'issued',
+                'kind' => PlatformInvoice::PLAN,
+                'prepaid' => true,
+                'purchase' => ['quantity' => 1, 'unit_price' => $offer['amount'], 'plan_id' => $plan->id, 'label' => 'Formule '.$plan->name,
+                    'detail' => 'Du '.CarbonImmutable::parse($offer['from'])->format('d/m').' au '.CarbonImmutable::parse($offer['to'])->format('d/m/Y').', puis à chaque période ; active dès le paiement validé'],
+            ]);
+            if ($invoice->status === PlatformInvoice::PAID) {
+                $this->applyPurchase($invoice);
+            }
+
+            return $invoice;
+        });
+    }
+
+    /**
+     * Prix d'une formule pour le reste de la période en cours (aujourd'hui compris), comme la facture d'avance.
+     *
+     * @return array{amount: int, from: string, to: string}
+     */
+    private function restOfPeriod(Company $company, Plan $plan): array
+    {
+        $current = self::currentPeriod($company);
+        $today = CarbonImmutable::now($company->timezone)->startOfDay();
+        $days = (int) $today->diffInDays($current['end']) + 1;
+        $share = $current['cycle'] === PlatformInvoice::WEEKLY ? $days / 7 * 12 / 52 : $days / $current['start']->daysInMonth;
+
+        return ['amount' => $this->prepaidAmounts($plan, $share, $current['cycle'])['base'], 'from' => $today->toDateString(), 'to' => $current['end']->toDateString()];
     }
 
     /**
@@ -477,16 +584,99 @@ class Billing
     /** Achat payé : livreur en plus ajouté (une fois) ; packs comptés d'après les achats payés */
     private function applyPurchase(PlatformInvoice $invoice): void
     {
-        if (! in_array($invoice->kind, [PlatformInvoice::COURIER, PlatformInvoice::PRO_PACK], true) || ($invoice->purchase['applied'] ?? false)) {
+        if (! in_array($invoice->kind, [PlatformInvoice::COURIER, PlatformInvoice::PRO_PACK, PlatformInvoice::PLAN], true) || ($invoice->purchase['applied'] ?? false)) {
             return;
         }
-        if ($invoice->kind === PlatformInvoice::PRO_PACK) {
+        if ($invoice->kind === PlatformInvoice::PLAN) {
+            $this->applyPlan($invoice);
+        } elseif ($invoice->kind === PlatformInvoice::PRO_PACK) {
             // Pack de courses Pro : ajouté au solde, même si l'entreprise est repassée à l'abonnement entre-temps
             app(DeliveryBilling::class)->credit(Company::findOrFail($invoice->company_id), (int) ($invoice->purchase['quantity'] ?? 0));
         } else {
             Company::query()->whereKey($invoice->company_id)->increment('extra_couriers', (int) ($invoice->purchase['quantity'] ?? 1));
         }
         $invoice->forceFill(['purchase' => [...$invoice->purchase, 'applied' => true]])->save();
+    }
+
+    /**
+     * Formule payante payée : elle remplace la formule gratuite. Le reste de la période étant payé par cette facture,
+     * la formule n'est facturée qu'à partir de la période suivante (facture d'avance habituelle). Les livreurs
+     * suspendus par la formule gratuite sont réactivés dans la limite de la nouvelle formule.
+     */
+    private function applyPlan(PlatformInvoice $invoice): void
+    {
+        $company = Company::findOrFail($invoice->company_id);
+        $plan = Plan::find($invoice->purchase['plan_id'] ?? null);
+        // Formule changée entre-temps par la console : le paiement reste acquis, rien n'est remplacé
+        if ($plan === null || ($company->plan_id !== null && ! $company->loadMissing('plan')->plan?->isFree())) {
+            return;
+        }
+        $next = CarbonImmutable::parse($invoice->period_end->toDateString(), $company->timezone)->addDay()->toDateString();
+        $company->forceFill([
+            'plan_id' => $plan->id,
+            'plan_started_at' => $next,
+            'must_choose_plan' => false,
+            'trial_ends_at' => null,
+            'extra_couriers' => 0,
+        ])->save();
+        $company->setRelation('plan', $plan);
+        app(PlanCouriers::class)->restore($company);
+    }
+
+    /**
+     * Formule payante impayée depuis le délai de grâce, alors qu'une formule par défaut existe : l'entreprise y
+     * revient (à minuit, tâche planifiée) au lieu d'être bloquée. Factures impayées sans paiement annulées (leurs
+     * lignes en attente — cartes Premium, lives, recharges IA, reportées, crédit — repartent sur la facture
+     * suivante), livreurs ramenés à la limite de la formule par défaut.
+     *
+     * @return int entreprises repassées à la formule par défaut
+     */
+    public function downgradeUnpaid(): int
+    {
+        $fallback = Plan::fallback();
+        if ($fallback === null) {
+            return 0;
+        }
+        $count = 0;
+        Company::query()->where('billing_mode', DeliveryBilling::SUBSCRIPTION)->where('status', CompanyStatus::Active->value)
+            ->whereNotNull('plan_id')->where('plan_id', '!=', $fallback->id)->orderBy('id')
+            ->each(function (Company $company) use ($fallback, &$count) {
+                $limit = now($company->timezone)->subDays(BillingSettings::get('grace_days'))->toDateString();
+                $unpaid = PlatformInvoice::query()->subscriptions()->where('company_id', $company->id)->unpaid()->orderBy('due_at')->get();
+                $late = $unpaid->first(fn (PlatformInvoice $i) => $i->due_at->toDateString() <= $limit);
+                if ($late === null) {
+                    return;
+                }
+                DB::transaction(function () use ($company, $fallback, $unpaid) {
+                    foreach ($unpaid->where('amount_paid', 0) as $invoice) {
+                        $this->release($invoice);
+                        $this->void($invoice, 'Impayée : retour à la formule '.$fallback->name);
+                    }
+                    $company->forceFill([
+                        'plan_id' => $fallback->id,
+                        'plan_started_at' => now($company->timezone)->toDateString(),
+                        'must_choose_plan' => false,
+                        'trial_ends_at' => null,
+                        'extra_couriers' => 0,
+                    ])->save();
+                    $company->setRelation('plan', $fallback);
+                    app(PlanCouriers::class)->reduce($company);
+                });
+                $this->notify($company, $late, 'downgraded');
+                $count++;
+            });
+
+        return $count;
+    }
+
+    /** Lignes en attente rattachées à une facture annulée : rendues à la facture suivante */
+    private function release(PlatformInvoice $invoice): void
+    {
+        PremiumCard::query()->withoutGlobalScopes()->where('platform_invoice_id', $invoice->id)->update(['platform_invoice_id' => null]);
+        AiRecharge::query()->where('platform_invoice_id', $invoice->id)->update(['platform_invoice_id' => null]);
+        LiveCharge::query()->withoutGlobalScopes()->where('platform_invoice_id', $invoice->id)->update(['platform_invoice_id' => null]);
+        PlatformInvoice::query()->where('carried_into_id', $invoice->id)->update(['carried_into_id' => null]);
+        PlatformCredit::query()->where('platform_invoice_id', $invoice->id)->where('reason', PlatformCredit::APPLIED)->delete();
     }
 
     /**
@@ -760,6 +950,8 @@ class Billing
                 $company->awaitsPlan() => self::CHOOSE,
                 // À la course livrée : une ancienne facture d'abonnement reste due, sans jamais suspendre les courses
                 $company->isPerDelivery() && $overdue->isNotEmpty() => self::DUE,
+                // Formule par défaut : jamais de blocage, l'entreprise y revient au lieu d'être restreinte
+                Plan::fallback() !== null && $daysLate >= BillingSettings::get('grace_days') => self::WARNING,
                 default => $this->stateFor($daysLate, $overdue->isNotEmpty()),
             },
             'amount_due' => (int) $open->sum(fn (PlatformInvoice $i) => $i->balance()),
@@ -781,6 +973,10 @@ class Billing
         }
         if ($company->awaitsPlan()) {
             return true;
+        }
+        // Formule par défaut : une facture impayée ramène à cette formule (downgradeUnpaid) au lieu de bloquer
+        if (Plan::fallback() !== null) {
+            return false;
         }
         $limit = now($company->timezone)->subDays(BillingSettings::get('grace_days'))->toDateString();
 
@@ -808,6 +1004,10 @@ class Billing
                 $late >= BillingSettings::get('warning_days') => self::WARNING,
                 default => self::DUE,
             };
+            // Formule par défaut : le retour à cette formule a son propre message (downgradeUnpaid)
+            if ($stage === self::RESTRICTED && Plan::fallback() !== null) {
+                return;
+            }
             $order = ['issued' => 0, self::DUE => 1, self::WARNING => 2, self::RESTRICTED => 3];
 
             if (($order[$invoice->last_reminder] ?? 0) < $order[$stage]) {

@@ -23,7 +23,11 @@
             <h2 class="font-semibold text-lg">{{ p.name }}</h2>
             <p v-if="p.description" class="text-sm text-slate-600">{{ p.description }}</p>
           </div>
-          <span v-if="!p.is_active" class="rounded-full bg-slate-200 px-2 py-0.5 text-xs">Retirée</span>
+          <div class="flex flex-wrap justify-end gap-1">
+            <span v-if="p.is_default" class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">Par défaut</span>
+            <span v-if="p.is_free" class="rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-800">Gratuite</span>
+            <span v-if="!p.is_active" class="rounded-full bg-slate-200 px-2 py-0.5 text-xs">Retirée</span>
+          </div>
         </div>
         <template v-if="p.pricing === 'percent'">
           <p class="text-2xl font-bold">{{ rate(p.percent_rate) }} <span class="text-sm font-normal text-slate-600">des frais de chaque course</span></p>
@@ -151,6 +155,7 @@
           <div>
             <label class="label" for="p-orders">Courses incluses par mois</label>
             <input id="p-orders" v-model.number="form.included_orders" type="number" min="0" class="input" placeholder="Illimité">
+            <p v-if="Number(form.price_monthly) === 0 && form.pricing !== 'percent'" class="mt-1 text-xs text-slate-600">Formule gratuite : au-delà, plus de nouvelles courses jusqu'au mois suivant.</p>
           </div>
           <div>
             <label class="label" for="p-overage">Prix par course en plus (F)</label>
@@ -238,6 +243,11 @@
           </div>
           <p class="text-xs text-slate-600">Option : l'entreprise la demande dans Réglages › Abonnement, vous l'acceptez dans « Demandes d'option » en bas de cette page, puis elle est facturée au prorata. Le prix retenu est celui du jour de l'acceptation.</p>
         </fieldset>
+        <label class="flex items-start gap-2 text-sm">
+          <input v-model="form.is_default" type="checkbox" class="mt-1">
+          <span>Formule par défaut<span class="block text-slate-600">Attribuée aux nouvelles entreprises, et reprise à la place du blocage quand une formule payante n'est pas payée
+            (livreurs ramenés à sa limite). Une seule formule par défaut : cochée ici, elle est retirée des autres. Le plus souvent, une formule à 0 F avec des livreurs et des courses limités.</span></span>
+        </label>
         <label v-if="form.id" class="flex items-start gap-2 text-sm">
           <input v-model="form.is_active" type="checkbox" class="mt-1">
           <span>Proposée aux nouvelles entreprises<span class="block text-slate-600">Décochée : la formule est retirée, les entreprises qui l'ont la gardent.</span></span>
@@ -392,6 +402,7 @@ function edit(plan) {
     ai_cost_cap: plan?.ai_cost_cap ?? '',
     apps: { android: 'none', android_price: '', ios: 'none', ios_price: '', ...(plan?.apps ?? {}) },
     is_active: plan?.is_active ?? true,
+    is_default: plan?.is_default ?? false,
   })
 }
 
@@ -446,6 +457,7 @@ async function save() {
       ios_price: form.apps.ios === 'option' ? orNull(form.apps.ios_price) : null,
     },
     ...(form.id ? { is_active: form.is_active } : {}),
+    is_default: !!form.is_default,
   }
   try {
     if (form.id) await http.patch(`/console/plans/${form.id}`, payload)
