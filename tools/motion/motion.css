@@ -45,6 +45,8 @@ html, body {
 .headline .hl-jibiat { color: var(--jibiat); }
 .headline .hl-marchand { color: #6be79a; }
 .headline .hl-white { color: #fff; }
+/* ~texte~ : ce qu'on perd (vidéos « à l'aveugle ») */
+.hl-loss { color: #ff6b6b; }
 .sub {
   position: absolute;
   font-weight: 600;

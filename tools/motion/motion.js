@@ -64,10 +64,10 @@
       if (/^[ \t]+$/.test(token)) { parent.appendChild(document.createTextNode(' ')); continue }
       let w = token
       let cls = mode
-      if (w.startsWith('*')) { mode = cls = 'brand'; w = w.slice(1) } else if (w.startsWith('_')) { mode = cls = 'other'; w = w.slice(1) }
-      const m = w.match(/^(.*?)([*_])([\u202f.,!?:;…»]*)$/)
+      if (w.startsWith('*')) { mode = cls = 'brand'; w = w.slice(1) } else if (w.startsWith('_')) { mode = cls = 'other'; w = w.slice(1) } else if (w.startsWith('~')) { mode = cls = 'loss'; w = w.slice(1) }
+      const m = w.match(/^(.*?)([*_~])([\u202f.,!?:;…»]*)$/)
       if (m) { w = m[1] + m[3]; mode = null }
-      const hl = cls === 'brand' ? ` hl-${brand}` : cls === 'other' ? ` hl-${other}` : ''
+      const hl = cls === 'brand' ? ` hl-${brand}` : cls === 'other' ? ` hl-${other}` : cls === 'loss' ? ' hl-loss' : ''
       spans.push(el('span', `w${hl}`, parent, w))
     }
     return spans

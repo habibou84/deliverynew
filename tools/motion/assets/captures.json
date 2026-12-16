@@ -41,77 +41,77 @@
   },
   "m-glisser": {
     "app": "marchand",
-    "taken": "2026-12-15T21:14:18.034Z",
+    "taken": "2026-12-16T12:40:10.077Z",
     "screens": "2026-12-15T15:07:57+00:00"
   },
   "m-commandes": {
     "app": "marchand",
-    "taken": "2026-12-15T21:14:21.239Z",
+    "taken": "2026-12-16T12:44:44.065Z",
     "screens": "2026-12-15T15:07:57+00:00"
   },
   "m-whatsapp": {
     "app": "marchand",
-    "taken": "2026-12-15T21:14:23.585Z",
+    "taken": "2026-12-16T12:40:16.225Z",
     "screens": "2026-12-15T15:07:57+00:00"
   },
   "m-live": {
     "app": "marchand",
-    "taken": "2026-12-15T21:14:25.954Z",
+    "taken": "2026-12-16T12:40:18.620Z",
     "screens": "2026-12-15T15:07:57+00:00"
   },
   "m-livraisons": {
     "app": "marchand",
-    "taken": "2026-12-15T21:14:28.300Z",
+    "taken": "2026-12-16T12:44:46.447Z",
     "screens": "2026-12-15T15:07:57+00:00"
   },
   "m-caisse": {
     "app": "marchand",
-    "taken": "2026-12-15T21:14:30.634Z",
+    "taken": "2026-12-16T12:44:48.800Z",
     "screens": "2026-12-15T15:07:57+00:00"
   },
   "m-boutique": {
     "app": "marchand",
-    "taken": "2026-12-15T21:14:32.979Z",
+    "taken": "2026-12-16T12:40:25.663Z",
     "screens": "2026-12-15T15:07:57+00:00"
   },
   "m-clients": {
     "app": "marchand",
-    "taken": "2026-12-15T21:14:35.344Z",
+    "taken": "2026-12-16T12:40:28.045Z",
     "screens": "2026-12-15T15:07:57+00:00"
   },
   "m-articles": {
     "app": "marchand",
-    "taken": "2026-12-15T21:15:01.586Z",
+    "taken": "2026-12-16T12:40:30.475Z",
     "screens": "2026-12-15T15:07:57+00:00"
   },
   "m-plus": {
     "app": "marchand",
-    "taken": "2026-12-15T21:14:40.042Z",
+    "taken": "2026-12-16T12:40:32.851Z",
     "screens": "2026-12-15T15:07:57+00:00"
   },
   "m-nouvelle-commande": {
     "app": "marchand",
-    "taken": "2026-12-15T21:14:42.752Z",
+    "taken": "2026-12-16T12:40:35.580Z",
     "screens": "2026-12-15T15:07:57+00:00"
   },
   "m-boutique-en-ligne": {
     "app": "marchand",
-    "taken": "2026-12-15T21:15:04.473Z",
+    "taken": "2026-12-16T12:40:42.189Z",
     "screens": "2026-12-15T15:07:57+00:00"
   },
   "m-live-whatsapp-1": {
     "app": "maquette",
-    "taken": "2026-12-15T21:16:53.182Z",
+    "taken": "2026-12-16T12:40:42.632Z",
     "screens": null
   },
   "m-live-whatsapp-2": {
     "app": "maquette",
-    "taken": "2026-12-15T21:16:53.568Z",
+    "taken": "2026-12-16T12:40:43.058Z",
     "screens": null
   },
   "m-live-whatsapp-4": {
     "app": "maquette",
-    "taken": "2026-12-15T21:16:53.961Z",
+    "taken": "2026-12-16T12:40:43.460Z",
     "screens": null
   },
   "j-colis-livreurs": {
@@ -261,12 +261,32 @@
   },
   "m-annuaire": {
     "app": "marchand",
-    "taken": "2026-12-16T05:56:05.557Z",
+    "taken": "2026-12-16T12:40:39.273Z",
     "screens": "2026-12-15T15:07:57+00:00"
   },
   "m-recap-whatsapp": {
     "app": "maquette",
     "taken": "2026-12-16T09:05:27.530Z",
     "screens": null
+  },
+  "m-statistiques": {
+    "app": "marchand",
+    "taken": "2026-12-16T12:41:15.033Z",
+    "screens": "2026-12-15T15:07:57+00:00"
+  },
+  "m-caisse-livreurs": {
+    "app": "marchand",
+    "taken": "2026-12-16T12:44:52.481Z",
+    "screens": "2026-12-15T15:07:57+00:00"
+  },
+  "m-a-recevoir": {
+    "app": "marchand",
+    "taken": "2026-12-16T12:41:22.399Z",
+    "screens": "2026-12-15T15:07:57+00:00"
+  },
+  "m-entrees-sorties": {
+    "app": "marchand",
+    "taken": "2026-12-16T12:41:26.093Z",
+    "screens": "2026-12-15T15:07:57+00:00"
   }
 }

@@ -60,6 +60,14 @@ const PAGES = { commandes: 'Commandes', whatsapp: 'WhatsApp', live: 'Live', livr
     await page.waitForTimeout(3500)
     await shot('annuaire')
   }
+  // Autres écrans, ouverts par leur adresse : statistiques, argent chez les livreurs, argent à recevoir
+  const URLS = { statistiques: '/gestion/statistiques', 'caisse-livreurs': '/gestion/caisse/livreurs', 'a-recevoir': '/gestion/caisse/a-recevoir', 'entrees-sorties': '/gestion/caisse/entrees-sorties' }
+  for (const [id, url] of Object.entries(URLS)) {
+    if (!only.includes(id)) continue
+    await page.goto(`${MARCHAND}${url}`)
+    await page.waitForTimeout(3500)
+    await shot(id)
+  }
   if (want('boutique-en-ligne')) {
     await page.goto(`${MARCHAND}/`)
     await page.waitForTimeout(2500)
