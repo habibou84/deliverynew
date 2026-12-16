@@ -47,10 +47,16 @@ window.SCENE = {
       pill: { at: 3.5, text: 'Moins de courses échouées', x: 195, y: 520 },
     },
     {
-      type: 'phone', dur: 8.72, app: 'livreur', src: 'assets/pro-wave-recu.png',
+      type: 'phone', dur: 8.5, app: 'livreur', src: 'assets/pro-wave-recu.png',
       title: 'Wave et Orange Money *à la porte*', sub: 'Vérifiés automatiquement : moins de cash chez les livreurs.',
       zoom: [1, 1.4], focus: [195, 610], ring: { at: 1.4, x: 28, y: 640, w: 342, h: 96 },
       pill: { at: 4, text: 'Moins d’argent qui manque', x: 195, y: 520 },
+    },
+    {
+      type: 'phone', dur: 13.63, app: 'jibiat', src: 'assets/pro-course.png',
+      title: 'La *preuve d’appel*', sub: 'Chaque appel du livreur noté sur la course : heure et durée réelles.',
+      zoom: [1, 1.5], focus: [195, 240], ring: { at: 1.3, x: 38, y: 166, w: 334, h: 142 },
+      pill: { at: 4, text: 'Des livreurs plus sérieux', x: 195, y: 400 },
     },
     {
       type: 'phone', dur: 8.47, app: 'livreur', src: 'assets/j-retour-mission-2.png',

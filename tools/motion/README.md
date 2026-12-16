@@ -301,16 +301,21 @@ début de sa phrase, d'après les temps des mots donnés par ElevenLabs. On dit 
 7. (3,28 s) À la fin du live, tout part au livreur, en un toucher.
 8. (7,51 s) Toi, tu fais ton live : Jibiat Marchand enregistre les commandes, et tes cinquante premières sont offertes.
 
-**entreprise-gratuit** (voix « Tony », `voix/campagne/entreprise-gratuit.mp3` → `voix/campagne/entreprise-gratuit-voix.m4a`)
+**entreprise-gratuit** (voix « Tony », `voix/campagne/entreprise-gratuit.mp3` → `voix/campagne/entreprise-gratuit-voix.m4a` ; gratuit, puis le Pro et ce que l'entreprise y gagne)
 1. Gérer votre entreprise de livraison : zéro franc.
 2. Des courses illimitées, saisies par votre équipe ou par vos e-commerçants.
 3. L'application de vos livreurs : itinéraire, missions et argent, tout est clair.
 4. La caisse, les reversements et la paie, au franc près.
 5. Le client suit son colis, et aide le livreur à le trouver.
-6. Pour toujours, rien à installer : un téléphone suffit.
-7. Et si vous voulez aller plus loin, passez au Pro : chaque course est assignée automatiquement au bon livreur.
-8. Vos e-commerçants commandent par WhatsApp, le chemin retour remplit les trajets de vos livreurs, et le paiement à la porte est vérifié tout seul.
-9. Le Pro se paie seulement à la course livrée. Commencez gratuitement, sur jibiat point com.
+6. Zéro franc, pour toujours. Rien à installer : un téléphone suffit.
+7. Et si vous voulez aller plus loin, passez au Pro.
+8. Vos e-commerçants écrivent à votre numéro WhatsApp : la commande est prise et la course enregistrée automatiquement. Vous traitez beaucoup plus de commandes, sans personne de plus pour les saisir.
+9. Chaque course est confiée automatiquement au bon livreur, ou à son remplaçant s'il ne répond pas. Vous n'avez rien à faire, et vos livreurs partent plus tôt.
+10. Le matin, chaque client confirme sa livraison sur WhatsApp et dit comment il paiera. Moins de clients absents, moins de courses échouées.
+11. Prenez les paiements Wave et Orange Money directement à la porte : ils sont vérifiés automatiquement. Moins de cash dans la main de vos livreurs, moins d'argent qui manque le soir.
+12. Les appels du livreur au client sont notés sur la course, avec l'heure et la durée réelles. Un client « injoignable » a-t-il vraiment été appelé ? Vous le savez. Moins de courses échouées pour rien, et des livreurs plus sérieux. (Phrase ajoutée : voix/campagne/entreprise-gratuit.mp3 est déjà monté.)
+13. En fin de tournée, le chemin retour confie à vos livreurs des colis à livrer en rentrant. Chaque trajet rapporte : plus de livraisons par jour, avec la même équipe.
+14. Le Pro se paie seulement à la course livrée. Commencez gratuitement, sur jibiat point com.
 
 **entreprise-dispatch-main** (voix « Tony », `voix/campagne/entreprise-dispatch-main.mp3` → `voix/campagne/entreprise-dispatch-main-voix.m4a`)
 1. (4,04 s) De huit heures à vingt heures au téléphone, pour dire qui livre quoi ?
