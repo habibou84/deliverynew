@@ -1,6 +1,6 @@
 // E-commerçants (acte 1, gratuité) : tout ce que le marchand saisit lui-même est gratuit, et c'est simple
 // (accueil par glissement, message du client collé). Puis la partie payante : les commandes prises automatiquement
-// (live, catalogue WhatsApp, pubs Facebook), payées à la commande. On tutoie, comme jibiat-marchand.com.
+// (live, récap WhatsApp, pubs Facebook), payées à la commande. On tutoie, comme jibiat-marchand.com.
 // Captures : capture-marchand.cjs (écrans actuels, datés dans assets/captures.json).
 window.SCENE = {
   brand: 'marchand',
@@ -46,10 +46,10 @@ window.SCENE = {
       zoom: [1, 1.5], focus: [195, 220], ring: { at: 1.4, x: 8, y: 200, w: 300, h: 120 },
     },
     {
-      type: 'phone', dur: 9.47, app: 'wa', src: 'assets/m-catalogue-whatsapp.png',
-      title: 'Ton catalogue WhatsApp, *même la nuit*', sub: 'La commande est prise et enregistrée automatiquement.',
-      zoom: [1, 1.4], focus: [195, 290], ring: { at: 1.4, x: 10, y: 196, w: 280, h: 176 },
-      pill: { at: 3.5, text: 'Plus aucun client perdu', x: 195, y: 470 },
+      type: 'phone', dur: 9.47, app: 'wa', src: 'assets/m-recap-whatsapp.png',
+      title: 'Tu écris *« récap »*', sub: 'La cliente touche « Je confirme » : commande enregistrée.',
+      zoom: [1, 1.3], focus: [230, 560], ring: { at: 1.4, x: 78, y: 641, w: 306, h: 44 }, tap: { at: 3.2, x: 230, y: 663 },
+      pill: { at: 4, text: 'Plus rien à recopier', x: 195, y: 470 },
     },
     { type: 'hook', dur: 6.6, size: 0.7, text: 'Tes pubs Facebook :\ncommandes *enregistrées*\net tu vois *ce qui vend*' },
     { type: 'hook', dur: 3.41, size: 0.7, text: 'Tu paies seulement\nles commandes\n*enregistrées pour toi*' },

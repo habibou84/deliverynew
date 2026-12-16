@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+/* « récap » après une discussion WhatsApp (numéro officiel, donc avec boutons), vu du WhatsApp de la boutique.
+   Textes de app/Services/WhatsApp/RecapOrders.php et app/Services/Live/LiveCheckout.php::recap (dépôt ecommerce). */
+*{box-sizing:border-box}body{margin:0;width:390px;height:844px;font-family:Inter,system-ui,sans-serif;background:#efeae2;display:flex;flex-direction:column}
+.top{background:#075e54;color:#fff;padding:44px 14px 12px;display:flex;align-items:center;gap:10px}.av{width:40px;height:40px;border-radius:99px;background:#c4b5fd;display:grid;place-items:center;font-size:16px;font-weight:700;color:#4c1d95}
+.top b{display:block;font-size:17px}.top span{font-size:13px;color:#cfe9e5}
+.chat{flex:1;padding:12px 10px;display:flex;flex-direction:column;gap:7px;background-image:radial-gradient(#00000008 1px,transparent 1px);background-size:14px 14px}
+.m{max-width:84%;padding:7px 10px 5px;border-radius:10px;font-size:14.5px;line-height:1.36;box-shadow:0 1px 1px #0002;background:#fff;align-self:flex-start}
+.me{align-self:flex-end;background:#d9fdd3}
+.m i{display:block;text-align:right;font-size:11px;color:#667781;font-style:normal;margin-top:1px}
+.recap{width:300px;padding:0;overflow:hidden}.recap .img{height:92px;display:flex;gap:4px;padding:4px}.recap .img div{flex:1;border-radius:6px;background:center/cover}
+.recap .t{padding:6px 10px 4px}
+.btn{width:300px;align-self:flex-end;background:#d9fdd3;border-radius:10px;box-shadow:0 1px 1px #0002;text-align:center;color:#027eb5;font-weight:600;font-size:15px;padding:9px;margin-top:-4px}
+.tap{background:#c8f2bf;outline:3px solid #25d366}
+.day{align-self:center;background:#fff;border-radius:8px;padding:4px 10px;font-size:12px;color:#54656f}
+.bar{background:#f0f2f5;padding:10px;display:flex;gap:8px}.bar div{flex:1;background:#fff;border-radius:99px;padding:10px 14px;color:#8696a0;font-size:15px}
+</style></head><body>
+<div class="top"><span style="font-size:22px">‹</span><div class="av">FB</div><div><b>Fatou Bamba</b><span>en ligne</span></div></div>
+<div class="chat">
+<div class="m">Bonsoir, la robe wax en M et le sac cuir svp 🙏<i>19:02</i></div>
+<div class="m me">Bonsoir Fatou ! Oui, disponibles. Vous êtes où ?<i>19:03 ✓✓</i></div>
+<div class="m">Yopougon Niangon<i>19:03</i></div>
+<div class="m me"><b>récap</b><i>19:04 ✓✓</i></div>
+<div class="m me recap"><div class="img"><div style="background-image:url(robe.jpg)"></div><div style="background-image:url(sac.jpg)"></div></div>
+<div class="t">🧾 <b>COMMANDE N° C-2741</b><br>🛵 Livraison (Yopougon Niangon) : 1&nbsp;500&nbsp;F<br>💰 <b>Total à payer : 24&nbsp;500&nbsp;F</b><br><span style="color:#54656f"><i style="display:inline;font-style:italic;font-size:14px;color:#54656f">Paiement à la livraison</i></span><br><br>👇 <b>Touchez « Je confirme » pour valider</b><i>19:04 ✓✓</i></div></div>
+<div class="btn tap">✅ Je confirme</div>
+<div class="btn">Changer l'adresse</div>
+<div class="btn">Ajouter un article</div>
+<div class="m">✅ Je confirme<i>19:05</i></div>
+</div>
+<div class="bar"><div>Message</div></div>
+</body></html>
