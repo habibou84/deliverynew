@@ -23,9 +23,15 @@ window.SCENE = {
       zoom: [1, 1.4], focus: [195, 380], ring: { at: 1.3, x: 14, y: 258, w: 362, h: 262 },
     },
     {
-      type: 'phone', dur: 2.07, app: 'marchand', src: 'assets/m-livraisons.png',
+      type: 'phone', dur: 1.88, app: 'marchand', src: 'assets/m-livraisons.png',
       title: 'Tes livraisons, *en un toucher*', sub: 'Ton livreur ou une entreprise de livraison.',
       zoom: [1, 1.5], focus: [195, 180], ring: { at: 1.2, x: 14, y: 76, w: 362, h: 62 }, tap: { at: 2.4, x: 278, y: 106 },
+    },
+    {
+      type: 'phone', dur: 9.04, app: 'marchand', src: 'assets/m-annuaire.png',
+      title: 'Pas de livreur ? *L’annuaire*', sub: 'Leurs prix depuis ton quartier, leurs vrais résultats.',
+      zoom: [1, 1.45], focus: [195, 320], ring: { at: 1.3, x: 14, y: 280, w: 362, h: 84 }, tap: { at: 5.6, x: 312, y: 322 },
+      pill: { at: 3.2, text: 'Connecter en un toucher', x: 195, y: 460 },
     },
     {
       type: 'phone', dur: 3.18, app: 'boutique', src: 'assets/m-boutique-en-ligne.png',

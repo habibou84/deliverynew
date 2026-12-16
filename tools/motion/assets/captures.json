@@ -258,5 +258,10 @@
     "app": "maquette",
     "taken": "2026-12-15T22:42:47.654Z",
     "screens": null
+  },
+  "m-annuaire": {
+    "app": "marchand",
+    "taken": "2026-12-16T05:56:05.557Z",
+    "screens": "2026-12-15T15:07:57+00:00"
   }
 }

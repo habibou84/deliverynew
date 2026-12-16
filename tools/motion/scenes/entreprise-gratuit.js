@@ -22,9 +22,19 @@ window.SCENE = {
       zoom: [1, 1.45], focus: [195, 380], ring: { at: 1.3, x: 14, y: 305, w: 362, h: 148 },
     },
     {
-      type: 'phone', dur: 3.04, app: 'suivi', src: 'assets/j-suivi.png',
+      type: 'phone', dur: 2.88, app: 'suivi', src: 'assets/j-suivi.png',
       title: 'Le client *suit son colis*', sub: 'Et aide le livreur à le trouver.',
       zoom: [1, 1.4], focus: [195, 420], ring: { at: 1.3, x: 14, y: 368, w: 362, h: 164 },
+    },
+    {
+      type: 'phone', dur: 7.36, app: 'marchand', src: 'assets/m-annuaire.png',
+      title: 'De *nouveaux clients* viennent à vous', sub: 'Les e-commerçants de Jibiat Marchand vous trouvent dans l’annuaire.',
+      zoom: [1, 1.45], focus: [195, 320], ring: { at: 1.3, x: 14, y: 280, w: 362, h: 84 }, tap: { at: 4.6, x: 312, y: 322 },
+    },
+    {
+      type: 'phone', dur: 2.21, app: 'jibiat', src: 'assets/j-reglages-annuaire.png',
+      title: 'Leurs commandes *arrivent chez vous*', sub: 'Gratuit : cochez « Figurer dans l’annuaire ».',
+      zoom: [1, 1.4], focus: [195, 330], ring: { at: 0.6, x: 33, y: 270, w: 324, h: 110 },
     },
     { type: 'hook', dur: 4.29, size: 0.6, text: '*0 F*, pour toujours\n*Rien* à installer\n*Un téléphone* suffit' },
     { type: 'hook', dur: 2.41, text: 'Pour aller plus loin :\n*le Pro*' },

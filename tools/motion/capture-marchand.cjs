@@ -54,6 +54,12 @@ const PAGES = { commandes: 'Commandes', whatsapp: 'WhatsApp', live: 'Live', livr
     await page.waitForTimeout(2500)
     await shot('nouvelle-commande')
   }
+  // Annuaire des entreprises de livraison (Livraisons › Entreprises) : fiches, prix depuis le point de départ, réussite
+  if (want('annuaire')) {
+    await page.goto(`${MARCHAND}/gestion/livraisons/entreprises`)
+    await page.waitForTimeout(3500)
+    await shot('annuaire')
+  }
   if (want('boutique-en-ligne')) {
     await page.goto(`${MARCHAND}/`)
     await page.waitForTimeout(2500)

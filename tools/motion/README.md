@@ -282,14 +282,15 @@ début de sa phrase, d'après les temps des mots donnés par ElevenLabs. On dit 
 3. Tes commandes, notées en dix secondes : tu colles le message du client, et tout se remplit.
 4. Ton stock se met à jour automatiquement.
 5. Tes livraisons partent en un toucher.
-6. Ta boutique en ligne, ouverte jour et nuit, à ton nom.
-7. Tout ce que tu fais toi-même ne te coûte rien.
-8. Et si tu veux aller plus loin, Jibiat Marchand prend les commandes à ta place.
-9. Pendant ton live, le client envoie le code de l'article sur WhatsApp : la pièce est gardée et la commande enregistrée automatiquement. Tu restes devant la caméra, et tu vends plus en un seul live.
-10. Sur ton WhatsApp, le client choisit dans ton catalogue : la commande est prise et enregistrée automatiquement, même quand tu dors. Plus aucun client perdu parce que tu as répondu trop tard.
-11. Les commandes de tes pubs Facebook arrivent enregistrées, et tu vois combien chaque pub t'a rapporté. Ton argent va sur ce qui vend.
-12. Tu paies seulement les commandes enregistrées pour toi. (Pas de prix dans la vidéo.)
-13. Crée ta boutique gratuitement : sur le site Jibiat Marchand point com, ou en écrivant « Inscription » sur WhatsApp, au numéro à l'écran.
+6. Pas de livreur ? Des entreprises de livraison t'attendent dans l'annuaire : tu vois leurs prix depuis ton quartier et leurs vrais résultats, et tu te connectes en un toucher.
+7. Ta boutique en ligne, ouverte jour et nuit, à ton nom.
+8. Tout ce que tu fais toi-même ne te coûte rien.
+9. Et si tu veux aller plus loin, Jibiat Marchand prend les commandes à ta place.
+10. Pendant ton live, le client envoie le code de l'article sur WhatsApp : la pièce est gardée et la commande enregistrée automatiquement. Tu restes devant la caméra, et tu vends plus en un seul live.
+11. Sur ton WhatsApp, le client choisit dans ton catalogue : la commande est prise et enregistrée automatiquement, même quand tu dors. Plus aucun client perdu parce que tu as répondu trop tard.
+12. Les commandes de tes pubs Facebook arrivent enregistrées, et tu vois combien chaque pub t'a rapporté. Ton argent va sur ce qui vend.
+13. Tu paies seulement les commandes enregistrées pour toi. (Pas de prix dans la vidéo.)
+14. Crée ta boutique gratuitement : sur le site Jibiat Marchand point com, ou en écrivant « Inscription » sur WhatsApp, au numéro à l'écran.
 
 **marchand-live-auto** (voix « Tony », `voix/campagne/marchand-live-auto.mp3` → `voix/campagne/marchand-live-auto-voix.m4a`)
 1. (3,64 s) Deux cents messages pendant ton live, et tu n'en notes aucun.
@@ -307,15 +308,16 @@ début de sa phrase, d'après les temps des mots donnés par ElevenLabs. On dit 
 3. L'application de vos livreurs : itinéraire, missions et argent, tout est clair.
 4. La caisse, les reversements et la paie, au franc près.
 5. Le client suit son colis, et aide le livreur à le trouver.
-6. Zéro franc, pour toujours. Rien à installer : un téléphone suffit.
-7. Et si vous voulez aller plus loin, passez au Pro.
-8. Vos e-commerçants écrivent à votre numéro WhatsApp : la commande est prise et la course enregistrée automatiquement. Vous traitez beaucoup plus de commandes, sans personne de plus pour les saisir.
-9. Chaque course est confiée automatiquement au bon livreur, ou à son remplaçant s'il ne répond pas. Vous n'avez rien à faire, et vos livreurs partent plus tôt.
-10. Le matin, chaque client confirme sa livraison sur WhatsApp et dit comment il paiera. Moins de clients absents, moins de courses échouées.
-11. Prenez les paiements Wave et Orange Money directement à la porte : ils sont vérifiés automatiquement. Moins de cash dans la main de vos livreurs, moins d'argent qui manque le soir.
-12. Les appels du livreur au client sont notés sur la course, avec l'heure et la durée réelles. Un client « injoignable » a-t-il vraiment été appelé ? Vous le savez. Moins de courses échouées pour rien, et des livreurs plus sérieux. (Phrase ajoutée : voix/campagne/entreprise-gratuit.mp3 est déjà monté.)
-13. En fin de tournée, le chemin retour confie à vos livreurs des colis à livrer en rentrant. Chaque trajet rapporte : plus de livraisons par jour, avec la même équipe.
-14. Le Pro se paie seulement à la course livrée. Commencez gratuitement, sur jibiat point com.
+6. Et de nouveaux clients viennent à vous : les e-commerçants de Jibiat Marchand trouvent votre entreprise dans l'annuaire, se connectent en un toucher, et leurs commandes arrivent chez vous. (Annuaire : gratuit.)
+7. Zéro franc, pour toujours. Rien à installer : un téléphone suffit.
+8. Et si vous voulez aller plus loin, passez au Pro.
+9. Vos e-commerçants écrivent à votre numéro WhatsApp : la commande est prise et la course enregistrée automatiquement. Vous traitez beaucoup plus de commandes, sans personne de plus pour les saisir.
+10. Chaque course est confiée automatiquement au bon livreur, ou à son remplaçant s'il ne répond pas. Vous n'avez rien à faire, et vos livreurs partent plus tôt.
+11. Le matin, chaque client confirme sa livraison sur WhatsApp et dit comment il paiera. Moins de clients absents, moins de courses échouées.
+12. Prenez les paiements Wave et Orange Money directement à la porte : ils sont vérifiés automatiquement. Moins de cash dans la main de vos livreurs, moins d'argent qui manque le soir.
+13. Les appels du livreur au client sont notés sur la course, avec l'heure et la durée réelles. Un client « injoignable » a-t-il vraiment été appelé ? Vous le savez. Moins de courses échouées pour rien, et des livreurs plus sérieux. (Phrases ajoutées après coup (annuaire, preuve d'appel) : voix/campagne/entreprise-gratuit.mp3 est déjà monté.)
+14. En fin de tournée, le chemin retour confie à vos livreurs des colis à livrer en rentrant. Chaque trajet rapporte : plus de livraisons par jour, avec la même équipe.
+15. Le Pro se paie seulement à la course livrée. Commencez gratuitement, sur jibiat point com.
 
 **entreprise-dispatch-main** (voix « Tony », `voix/campagne/entreprise-dispatch-main.mp3` → `voix/campagne/entreprise-dispatch-main-voix.m4a`)
 1. (4,04 s) De huit heures à vingt heures au téléphone, pour dire qui livre quoi ?
