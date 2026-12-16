@@ -130,7 +130,7 @@
           s.words = words(inner, shot.text, scene.brand)
         } else if (shot.type === 'phone') {
           s.scrim = el('div', 'scrim', s.root)
-          if (shot.title) s.words = words(el('div', 'headline', s.root), shot.title, scene.brand)
+          if (shot.title) { s.head = el('div', 'headline', s.root); s.words = words(s.head, shot.title, scene.brand) }
           if (shot.sub) { s.sub = el('div', 'sub', s.root, shot.sub) }
           const r = phoneRect(fmt)
           s.phone = el('div', 'phone', s.root)
@@ -381,7 +381,19 @@
       window.render = render
       window.DURATION = duration
       const images = [...document.images]
-      window.MOTION_READY = Promise.all(images.map((img) => (img.complete ? null : new Promise((ok) => { img.onload = img.onerror = ok })))).then(() => document.fonts.ready)
+      // Titre long (trois lignes) : il ne doit jamais chevaucher le sous-titre. On réduit le titre (jusqu'à 72 %),
+      // puis, s'il le faut encore, on descend le sous-titre sous le titre.
+      const fitTitles = () => {
+        for (const s of shots) {
+          if (!s.head || !s.sub) continue
+          const gap = 24
+          const bottom = () => s.head.offsetTop + s.head.offsetHeight
+          const base = parseFloat(getComputedStyle(s.head).fontSize)
+          for (let k = 1; bottom() + gap > s.sub.offsetTop && k > 0.72; k -= 0.04) s.head.style.fontSize = `${base * (k - 0.04)}px`
+          if (bottom() + gap > s.sub.offsetTop) s.sub.style.top = `${bottom() + gap}px`
+        }
+      }
+      window.MOTION_READY = Promise.all(images.map((img) => (img.complete ? null : new Promise((ok) => { img.onload = img.onerror = ok })))).then(() => document.fonts.ready).then(fitTitles)
       render(0)
 
       if (play) {
