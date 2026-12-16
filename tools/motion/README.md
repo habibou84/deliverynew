@@ -287,7 +287,7 @@ début de sa phrase, d'après les temps des mots donnés par ElevenLabs. On dit 
 8. Tout ce que tu fais toi-même ne te coûte rien.
 9. Et si tu veux aller plus loin, Jibiat Marchand prend les commandes à ta place.
 10. Pendant ton live, le client envoie le code de l'article sur WhatsApp : la pièce est gardée et la commande enregistrée automatiquement. Tu restes devant la caméra, et tu vends plus en un seul live.
-11. Sur ton WhatsApp, le client choisit dans ton catalogue : la commande est prise et enregistrée automatiquement, même quand tu dors. Plus aucun client perdu parce que tu as répondu trop tard.
+11. Sur WhatsApp, tu discutes avec ta cliente, puis tu écris « récap ». Le récapitulatif part automatiquement, avec les photos et le total. Elle touche « Je confirme » : la commande est enregistrée. Plus rien à recopier, plus d'erreur de commande.
 12. Les commandes de tes pubs Facebook arrivent enregistrées, et tu vois combien chaque pub t'a rapporté. Ton argent va sur ce qui vend.
 13. Tu paies seulement les commandes enregistrées pour toi. (Pas de prix dans la vidéo.)
 14. Crée ta boutique gratuitement : sur le site Jibiat Marchand point com, ou en écrivant « Inscription » sur WhatsApp, au numéro à l'écran.
