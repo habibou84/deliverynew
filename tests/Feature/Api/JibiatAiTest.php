@@ -137,7 +137,7 @@ class JibiatAiTest extends TestCase
         $ai = app(JibiatAi::class);
         $this->readMessage();
         $this->travelTo(CarbonImmutable::parse('2026-11-01 02:00', 'Africa/Abidjan'));
-        $this->artisan('billing:invoice')->assertSuccessful();
+        $this->artisan('billing:invoice --month=2026-10')->assertSuccessful();
         $invoice = PlatformInvoice::query()->sole();
         $this->assertSame(0, $invoice->ai_amount);
         $this->assertSame(60000, $invoice->total);

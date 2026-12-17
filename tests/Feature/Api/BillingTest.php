@@ -56,7 +56,7 @@ class BillingTest extends TestCase
     private function invoiceOctober(): PlatformInvoice
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-01 02:00', 'Africa/Abidjan'));
-        $this->artisan('billing:invoice')->expectsOutputToContain('1 facture(s) créée(s) pour 2026-10')->assertSuccessful();
+        $this->artisan('billing:invoice --month=2026-10')->expectsOutputToContain('1 facture(s) créée(s) pour 2026-10')->assertSuccessful();
 
         return PlatformInvoice::query()->sole();
     }
@@ -211,52 +211,52 @@ class BillingTest extends TestCase
         $this->getJson("/api/v1/subscription/invoices/{$other->id}")->assertNotFound();
     }
 
-    public function test_weekly_billing_from_the_next_monday_without_billing_a_day_twice(): void
+    public function test_weekly_billing_at_the_next_renewal_without_billing_a_day_twice(): void
     {
         Notification::fake();
+        // Formule commencée le 1er octobre : période du 1er au 30 octobre, payée d'avance le jour même
+        $this->company->forceFill(['plan_started_at' => '2026-10-01'])->save();
+        $this->travelTo(CarbonImmutable::parse('2026-10-01 02:00', 'Africa/Abidjan'));
+        $this->artisan('billing:invoice')->assertSuccessful();
+        $month = PlatformInvoice::query()->sole();
+        $this->assertSame(['2026-10-01', 'monthly', '2026-10-01', '2026-10-30', 25000, 2, '2026-10-01'], [
+            $month->period, $month->cycle, $month->period_start->toDateString(), $month->period_end->toDateString(),
+            $month->base_amount, $month->included_orders, $month->due_at->toDateString(),
+        ]);
+        $this->assertSame('du 01/10/2026 au 30/10/2026', $month->periodLabel());
+
+        // À la semaine au prochain renouvellement ; la semaine coûte le mois ramené à la semaine (12 mois = 52 semaines)
         $this->travelTo(CarbonImmutable::parse('2026-10-14 10:00', 'Africa/Abidjan'));
         Sanctum::actingAs($this->admin);
-
-        // À la semaine à partir du lundi suivant ; la semaine coûte le mois ramené à la semaine (12 mois = 52 semaines)
         $this->putJson('/api/v1/subscription/billing-cycle', ['billing_cycle' => 'weekly'])->assertOk()
-            ->assertJsonPath('data.billing_period.cycle', 'monthly')->assertJsonPath('data.billing_period.next_cycle', 'weekly')
-            ->assertJsonPath('data.billing_period.next_cycle_from', '2026-10-19')->assertJsonPath('data.plan.price_weekly', 5770);
+            ->assertJsonPath('data.billing_period.cycle', 'monthly')->assertJsonPath('data.billing_period.period_end', '2026-10-30')
+            ->assertJsonPath('data.billing_period.next_cycle', 'weekly')
+            ->assertJsonPath('data.billing_period.next_cycle_from', '2026-10-31')->assertJsonPath('data.plan.price_weekly', 5770);
         $this->dispatcherCannotChangeCycle();
 
-        $this->orderOn('2026-10-10');
-        $this->orderOn('2026-10-20');
-        $this->orderOn('2026-10-21');
-
-        // Lundi : facture de la semaine écoulée (du 19 au 25), à régler sous 4 jours
-        $this->travelTo(CarbonImmutable::parse('2026-10-26 02:00', 'Africa/Abidjan'));
-        $this->artisan('billing:invoice')->expectsOutputToContain('1 facture(s) créée(s) pour 2026-W43')->assertSuccessful();
-        $week = PlatformInvoice::query()->where('period', '2026-W43')->sole();
-        $this->assertSame(['FAC-2026W43-0001', 'weekly', '2026-10-19', '2026-10-25', 5770, 0, 2, 60, 5830, '2026-10-30'], [
+        // Deux jours avant : la première semaine, du 31/10 au 06/11, à payer le 31
+        $this->travelTo(CarbonImmutable::parse('2026-10-29 02:00', 'Africa/Abidjan'));
+        $this->artisan('billing:invoice')->expectsOutputToContain('1 facture(s) payée(s) d\'avance')->assertSuccessful();
+        $week = PlatformInvoice::query()->where('period', '2026-10-31')->sole();
+        $this->assertSame(['FAC-20261031-0001', 'weekly', '2026-10-31', '2026-11-06', 5770, 0, '2026-10-31'], [
             $week->number, $week->cycle, $week->period_start->toDateString(), $week->period_end->toDateString(),
-            $week->base_amount, $week->included_orders, $week->orders_count, $week->overage_amount, $week->total, $week->due_at->toDateString(),
+            $week->base_amount, $week->included_orders, $week->due_at->toDateString(),
         ]);
-        $this->assertSame('semaine du 19/10 au 25/10/2026', $week->periodLabel());
-
-        // Le 1er : octobre facturé au mois seulement jusqu'au 18 (18 jours sur 31)
-        $this->travelTo(CarbonImmutable::parse('2026-11-01 02:00', 'Africa/Abidjan'));
-        $this->artisan('billing:invoice')->expectsOutputToContain('1 facture(s) créée(s) pour 2026-10')->assertSuccessful();
-        $month = PlatformInvoice::query()->where('period', '2026-10')->sole();
-        $this->assertSame(['monthly', '2026-10-01', '2026-10-18', 14516, 1, 1, 14516], [
-            $month->cycle, $month->period_start->toDateString(), $month->period_end->toDateString(),
-            $month->base_amount, $month->included_orders, $month->orders_count, $month->total,
-        ]);
+        $this->assertSame('du 31/10/2026 au 06/11/2026', $week->periodLabel());
+        $this->artisan('billing:invoice')->expectsOutputToContain('0 facture(s) payée(s) d\'avance')->assertSuccessful();
 
         // Pas d'aller-retour : un seul changement toutes les cinq semaines
         $this->travelTo(CarbonImmutable::parse('2026-11-02 09:00', 'Africa/Abidjan'));
         Sanctum::actingAs($this->admin);
         $this->putJson('/api/v1/subscription/billing-cycle', ['billing_cycle' => 'monthly'])->assertJsonValidationErrors('billing_cycle');
-        $this->getJson('/api/v1/subscription')->assertJsonPath('data.billing_period.cycle', 'weekly')->assertJsonPath('data.usage.included_orders', 0);
+        $this->getJson('/api/v1/subscription')->assertJsonPath('data.billing_period.cycle', 'weekly')
+            ->assertJsonPath('data.billing_period.period_start', '2026-10-31')->assertJsonPath('data.usage.included_orders', 0);
 
-        // Console : une semaine pas encore commencée ne se facture pas
+        // Console : une semaine pas encore commencée ne se facture pas ; une semaine déjà payée d'avance non plus
         Sanctum::actingAs($this->root);
         $this->postJson('/api/v1/console/invoices/generate', ['period' => '2026-W46'])->assertJsonValidationErrors('period');
-        $this->postJson('/api/v1/console/invoices/generate', ['period' => '2026-W44'])->assertCreated()->assertJsonPath('data.created', 1);
-        $this->getJson('/api/v1/console/invoices')->assertJsonPath('data.0.period_label', 'semaine du 26/10 au 01/11/2026');
+        $this->postJson('/api/v1/console/invoices/generate', ['period' => '2026-W44'])->assertCreated()->assertJsonPath('data.created', 0);
+        $this->getJson('/api/v1/console/invoices?period=2026-10')->assertJsonCount(2, 'data');
     }
 
     public function test_a_pending_change_can_be_cancelled_before_it_starts(): void

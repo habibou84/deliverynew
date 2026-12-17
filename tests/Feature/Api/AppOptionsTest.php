@@ -42,7 +42,8 @@ class AppOptionsTest extends TestCase
             'apps' => ['android' => 'option', 'android_price' => 10000, 'ios' => 'none'], 'position' => 1]);
         $this->pro = Plan::create(['name' => 'Pro', 'price_monthly' => 60000, 'included_orders' => null, 'overage_per_order' => 0, 'features' => [],
             'apps' => ['android' => 'included', 'ios' => 'option', 'ios_price' => 15000], 'position' => 2]);
-        $this->company->forceFill(['plan_id' => $this->essential->id, 'created_at' => '2026-01-01 00:00:00', 'trial_ends_at' => null])->save();
+        // Formule commencée le 1er novembre : période du 1er au 30 novembre
+        $this->company->forceFill(['plan_id' => $this->essential->id, 'created_at' => '2026-01-01 00:00:00', 'trial_ends_at' => null, 'plan_started_at' => '2026-11-01'])->save();
     }
 
     public function test_option_is_requested_accepted_billed_then_stopped(): void

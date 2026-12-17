@@ -37,7 +37,7 @@ class PlanChoiceTest extends TestCase
         $this->company->forceFill(['created_at' => '2026-01-10 08:00:00'])->save();
     }
 
-    public function test_unlimited_stays_free_and_without_plan_the_company_chooses_and_pays_the_rest_of_the_month(): void
+    public function test_unlimited_stays_free_and_without_plan_the_company_chooses_and_pays_thirty_days(): void
     {
         // Illimité (comme avant) : rien ne limite, rien à choisir
         Sanctum::actingAs($this->admin);
@@ -55,9 +55,9 @@ class PlanChoiceTest extends TestCase
             ->assertJsonPath('data.plan_offers.0.name', 'Essentiel');
         $this->getJson('/api/v1/auth/me')->assertJsonPath('data.company.billing_state', 'choose');
 
-        // Elle choisit : formule dès aujourd'hui, reste de décembre (26 jours sur 31) à payer tout de suite
+        // Elle choisit : formule dès aujourd'hui, 30 jours (jusqu'au 4 janvier) à payer tout de suite, sans prorata
         $invoice = $this->postJson('/api/v1/subscription/plan', ['plan_id' => $this->plan->id])->assertCreated()->json('data.invoice');
-        $this->assertSame(['open', 26000, '2026-12-06', '2026-12-31'], [$invoice['status'], $invoice['total'], $invoice['period_start'], $invoice['period_end']]);
+        $this->assertSame(['open', 31000, '2026-12-06', '2027-01-04'], [$invoice['status'], $invoice['total'], $invoice['period_start'], $invoice['period_end']]);
         $company = $this->company->fresh();
         $this->assertSame([$this->plan->id, false, '2026-12-06'], [$company->plan_id, $company->must_choose_plan, $company->plan_started_at->toDateString()]);
         $this->assertFalse(app(Billing::class)->isRestricted($company));
@@ -85,16 +85,17 @@ class PlanChoiceTest extends TestCase
         $this->getJson('/api/v1/console/companies')->assertOk()->assertJsonPath('data.0.must_choose_plan', false);
     }
 
-    public function test_a_plan_given_by_the_console_in_the_middle_of_the_month_is_billed_from_that_day(): void
+    public function test_a_plan_given_by_the_console_is_billed_thirty_days_from_that_day(): void
     {
         // Entreprise en illimité depuis janvier ; la console lui attribue une formule le 6 décembre
         Sanctum::actingAs($this->root);
         $this->patchJson("/api/v1/companies/{$this->company->id}", ['plan_id' => $this->plan->id])->assertOk();
         $this->assertSame('2026-12-06', $this->company->fresh()->plan_started_at->toDateString());
 
-        // Facture de décembre : du 6 au 31 (26 jours sur 31), pas le mois entier
-        $invoice = app(Billing::class)->invoiceMonth($this->company->fresh(), '2026-12');
-        $this->assertSame(['2026-12-06', '2026-12-31', 26000], [$invoice->period_start->toDateString(), $invoice->period_end->toDateString(), $invoice->base_amount]);
+        // Facture d'avance la nuit suivante : du 6 décembre au 4 janvier, forfait entier
+        $this->artisan('billing:invoice')->assertSuccessful();
+        $invoice = PlatformInvoice::query()->sole();
+        $this->assertSame(['2026-12-06', '2027-01-04', 31000, true], [$invoice->period_start->toDateString(), $invoice->period_end->toDateString(), $invoice->base_amount, $invoice->prepaid]);
 
         // Changer de formule ne déplace pas le départ ; la retirer l'efface
         $other = Plan::create(['name' => 'Pro', 'price_monthly' => 62000, 'included_orders' => 500, 'overage_per_order' => 100, 'is_active' => true, 'position' => 2, 'features' => []]);

@@ -19,10 +19,11 @@ use Tests\Concerns\BuildsDeliveryWorld;
 use Tests\TestCase;
 
 /**
- * Tout prépayé : facture de la période suivante émise 5 jours avant (2 pour une semaine), à payer au premier jour,
+ * Tout prépayé, périodes de 30 jours à partir du jour payé : facture de la période suivante émise 5 jours avant (2
+ * pour une semaine), à payer au premier jour, période inchangée si elle est payée en retard,
  * 3 jours de grâce ; achats payés tout de suite (livreur en plus au prorata, pack de courses, pack de points IA),
- * pris en compte au paiement ; courses limitées à la formule et aux packs ; passage au prépayé sans rien facturer deux
- * fois ; formule « À la livraison » restée après coup.
+ * pris en compte au paiement ; courses limitées à la formule et aux packs ; formule « À la livraison » restée après
+ * coup.
  */
 class PrepaidBillingTest extends TestCase
 {
@@ -42,8 +43,10 @@ class PrepaidBillingTest extends TestCase
             'name' => 'Pro', 'price_monthly' => 60000, 'included_orders' => 3, 'overage_per_order' => 25,
             'max_couriers' => 2, 'extra_courier_price' => 3000, 'features' => [], 'ai_points' => 100,
         ]);
-        $this->company->forceFill(['plan_id' => $this->plan->id, 'created_at' => '2026-01-01 00:00:00'])->save();
+        $this->company->forceFill(['plan_id' => $this->plan->id, 'created_at' => '2026-01-01 00:00:00', 'plan_started_at' => '2026-11-02'])->save();
         $this->root = User::factory()->withRole(Role::SuperAdmin)->create(['company_id' => null, 'phone' => '+2250700000099']);
+        // Formule payée le 2 novembre : période du 2 novembre au 1er décembre, la suivante du 2 au 31 décembre
+        $this->pay(app(Billing::class)->invoiceFor($this->company->fresh(), '2026-11-02', true));
     }
 
     private function pay(PlatformInvoice $invoice): void
@@ -53,10 +56,10 @@ class PrepaidBillingTest extends TestCase
 
     private function prepaidDecember(): PlatformInvoice
     {
-        $this->travelTo(CarbonImmutable::parse('2026-11-26 01:30', 'Africa/Abidjan'));
+        $this->travelTo(CarbonImmutable::parse('2026-11-27 01:30', 'Africa/Abidjan'));
         $this->artisan('billing:invoice')->assertSuccessful();
 
-        return PlatformInvoice::query()->where('period', '2026-12')->sole();
+        return PlatformInvoice::query()->where('period', '2026-12-02')->sole();
     }
 
     private function pickedUpOrder(): Order
@@ -67,53 +70,59 @@ class PrepaidBillingTest extends TestCase
         return $order;
     }
 
-    public function test_the_next_month_is_invoiced_five_days_before_and_due_on_the_first(): void
+    public function test_the_next_period_is_invoiced_five_days_before_and_due_on_its_first_day(): void
     {
-        // Le 25 : trop tôt (6 jours avant)
-        $this->travelTo(CarbonImmutable::parse('2026-11-25 01:30', 'Africa/Abidjan'));
-        $this->artisan('billing:invoice')->assertSuccessful();
-        $this->assertSame(0, PlatformInvoice::count());
-
-        $december = $this->prepaidDecember();
-        $this->assertTrue($december->prepaid);
-        $this->assertSame(['subscription', '2026-12-01', '2026-12-01', 60000, 3, 0], [
-            $december->kind, $december->due_at->toDateString(), $december->period_start->toDateString(), $december->total, $december->included_orders, $december->overage_amount,
+        $first = PlatformInvoice::query()->sole();
+        $this->assertSame(['2026-11-02', '2026-11-02', '2026-12-01', 60000, 'du 02/11/2026 au 01/12/2026'], [
+            $first->period, $first->period_start->toDateString(), $first->period_end->toDateString(), $first->total, $first->periodLabel(),
         ]);
-        // Une seule fois
+
+        // Le 26 : trop tôt (6 jours avant)
+        $this->travelTo(CarbonImmutable::parse('2026-11-26 01:30', 'Africa/Abidjan'));
         $this->artisan('billing:invoice')->assertSuccessful();
         $this->assertSame(1, PlatformInvoice::count());
 
-        // Le 1er : novembre (passage au prépayé) facturé après coup ; décembre déjà payé d'avance, pas refait
+        // 30 jours, pas le mois civil : du 2 au 31 décembre, forfait entier, à payer le 2
+        $december = $this->prepaidDecember();
+        $this->assertTrue($december->prepaid);
+        $this->assertSame(['subscription', '2026-12-02', '2026-12-02', '2026-12-31', 60000, 3, 0], [
+            $december->kind, $december->due_at->toDateString(), $december->period_start->toDateString(), $december->period_end->toDateString(),
+            $december->total, $december->included_orders, $december->overage_amount,
+        ]);
+        // Une seule fois
+        $this->artisan('billing:invoice')->assertSuccessful();
+        $this->assertSame(2, PlatformInvoice::count());
+
+        // Le 1er : rien après coup pour novembre (déjà payé d'avance)
         $this->travelTo(CarbonImmutable::parse('2026-12-01 01:30', 'Africa/Abidjan'));
         $this->artisan('billing:invoice')->assertSuccessful();
-        $this->assertSame(['2026-11', '2026-12'], PlatformInvoice::query()->orderBy('period')->pluck('period')->all());
-        $this->assertFalse(PlatformInvoice::query()->where('period', '2026-11')->sole()->prepaid);
+        $this->assertSame(2, PlatformInvoice::count());
 
-        // Fin décembre : janvier d'avance ; le 1er janvier, rien pour décembre (déjà payé d'avance)
+        // Fin décembre : la période du 1er au 30 janvier d'avance ; le 1er janvier, rien pour décembre
         $this->travelTo(CarbonImmutable::parse('2026-12-27 01:30', 'Africa/Abidjan'));
         $this->artisan('billing:invoice')->assertSuccessful();
         $this->travelTo(CarbonImmutable::parse('2027-01-01 01:30', 'Africa/Abidjan'));
         $this->artisan('billing:invoice')->assertSuccessful();
-        $this->assertSame(1, PlatformInvoice::query()->where('period', '2026-12')->count());
-        $this->assertTrue(PlatformInvoice::query()->where('period', '2027-01')->sole()->prepaid);
+        $this->assertSame(['2026-11-02', '2026-12-02', '2027-01-01'], PlatformInvoice::query()->orderBy('period')->pluck('period')->all());
+        $this->assertSame('2027-01-30', PlatformInvoice::query()->where('period', '2027-01-01')->sole()->period_end->toDateString());
     }
 
-    public function test_three_days_of_grace_then_no_new_orders_until_paid(): void
+    public function test_three_days_of_grace_then_no_new_orders_until_paid_without_moving_the_period(): void
     {
         $december = $this->prepaidDecember();
         $billing = app(Billing::class);
         Sanctum::actingAs($this->admin);
         $state = fn () => $this->getJson('/api/v1/auth/me')->json('data.company.billing_state');
 
-        // Dû le 1er ; bandeau dès le 2 ; encore des courses jusqu'au 3
-        $this->travelTo(CarbonImmutable::parse('2026-12-02 09:00', 'Africa/Abidjan'));
-        $this->assertSame('warning', $state());
+        // Dû le 2 ; bandeau dès le 3 ; encore des courses jusqu'au 4
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00', 'Africa/Abidjan'));
+        $this->assertSame('warning', $state());
+        $this->travelTo(CarbonImmutable::parse('2026-12-04 09:00', 'Africa/Abidjan'));
         $this->assertFalse($billing->isRestricted($this->company->fresh()));
         $this->createOrder([], $this->admin);
 
-        // Le 4 : plus de nouvelles courses
-        $this->travelTo(CarbonImmutable::parse('2026-12-04 09:00', 'Africa/Abidjan'));
+        // Le 5 : plus de nouvelles courses
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 09:00', 'Africa/Abidjan'));
         $this->assertSame('restricted', $state());
         try {
             $this->createOrder([], $this->admin);
@@ -122,20 +131,21 @@ class PrepaidBillingTest extends TestCase
             $this->assertStringContainsString('Mon abonnement', $e->getMessage());
         }
 
-        // Payé : tout redevient normal
+        // Payé : tout redevient normal ; payé en retard, la période reste du 2 au 31, la suivante commence le 1er janvier
         $this->pay($december);
         $this->assertFalse($billing->isRestricted($this->company->fresh()));
         $this->createOrder([], $this->admin);
+        $current = Billing::currentPeriod($this->company->fresh());
+        $this->assertSame(['2026-12-02', '2026-12-31'], [$current['start']->toDateString(), $current['end']->toDateString()]);
+        $this->getJson('/api/v1/subscription')->assertJsonPath('data.billing_period.period_start', '2026-12-02')
+            ->assertJsonPath('data.billing_period.period_end', '2026-12-31');
     }
 
     public function test_a_prepaid_month_limits_orders_until_a_pack_is_bought(): void
     {
         $december = $this->prepaidDecember();
         $this->pay($december);
-        $this->travelTo(CarbonImmutable::parse('2026-12-02 09:00', 'Africa/Abidjan'));
-        // Novembre (après coup) payé aussi
-        $this->artisan('billing:invoice', ['--month' => '2026-11'])->assertSuccessful();
-        $this->pay(PlatformInvoice::query()->where('period', '2026-11')->sole());
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00', 'Africa/Abidjan'));
 
         foreach ([1, 2, 3] as $n) {
             $this->pickedUpOrder();
@@ -167,16 +177,16 @@ class PrepaidBillingTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-12-17 09:00', 'Africa/Abidjan'));
         Sanctum::actingAs($this->admin->fresh());
 
-        // 15 jours sur 31 de 3 000 F
-        $courier = $this->postJson('/api/v1/subscription/purchases', ['kind' => 'courier'])->assertCreated()->assertJsonPath('data.total', 1452)->json('data');
+        // Seul achat au prorata : 15 jours restants (du 17 au 31) sur 30, de 3 000 F
+        $courier = $this->postJson('/api/v1/subscription/purchases', ['kind' => 'courier'])->assertCreated()->assertJsonPath('data.total', 1500)->json('data');
         $this->assertSame(0, $this->company->fresh()->extra_couriers);
         $this->pay(PlatformInvoice::find($courier['id']));
         $this->assertSame(1, $this->company->fresh()->extra_couriers);
 
-        // Janvier : forfait + le livreur en plus, pour tout le mois
+        // Période suivante : forfait + le livreur en plus, en entier
         $this->travelTo(CarbonImmutable::parse('2026-12-27 01:30', 'Africa/Abidjan'));
         $this->artisan('billing:invoice')->assertSuccessful();
-        $january = PlatformInvoice::query()->where('period', '2027-01')->sole();
+        $january = PlatformInvoice::query()->where('period', '2027-01-01')->sole();
         $this->assertSame([3000, 63000], [$january->extra_couriers_amount, $january->total]);
     }
 
@@ -201,25 +211,27 @@ class PrepaidBillingTest extends TestCase
         $this->deleteJson("/api/v1/subscription/purchases/{$december->id}")->assertUnprocessable();
 
         // Le mois suivant : retour aux points de la formule
-        $this->travelTo(CarbonImmutable::parse('2026-12-02 09:00', 'Africa/Abidjan'));
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00', 'Africa/Abidjan'));
         $this->assertSame(100, $ai->monthlyPoints($this->company->fresh()));
     }
 
     public function test_the_trial_end_is_invoiced_in_advance_and_the_per_delivery_plan_stays_after_the_fact(): void
     {
-        // Essai jusqu'au 22/11 : reste de novembre (8 jours sur 30) facturé d'avance, dû le 23
-        $this->company->forceFill(['trial_ends_at' => '2026-11-22'])->save();
+        // Essai jusqu'au 22/11 : 30 jours à partir du 23 facturés d'avance, forfait entier, dû le 23
+        PlatformInvoice::query()->delete();
+        $this->company->forceFill(['trial_ends_at' => '2026-11-22', 'plan_started_at' => null])->save();
         $this->artisan('billing:invoice')->assertSuccessful();
-        $november = PlatformInvoice::query()->where('period', '2026-11')->sole();
+        $november = PlatformInvoice::query()->sole();
         $this->assertTrue($november->prepaid);
-        $this->assertSame(['2026-11-23', '2026-11-23', 16000], [$november->period_start->toDateString(), $november->due_at->toDateString(), $november->total]);
+        $this->assertSame(['2026-11-23', '2026-11-23', '2026-12-22', '2026-11-23', 60000], [$november->period, $november->period_start->toDateString(),
+            $november->period_end->toDateString(), $november->due_at->toDateString(), $november->total]);
 
         // À la livraison : pas d'avance possible
         $percent = Plan::create(['name' => 'À la livraison', 'pricing' => Plan::PERCENT, 'price_monthly' => 0, 'percent_rate' => 100, 'features' => []]);
         $this->company->forceFill(['plan_id' => $percent->id, 'trial_ends_at' => null])->save();
         $this->travelTo(CarbonImmutable::parse('2026-11-27 01:30', 'Africa/Abidjan'));
         $this->artisan('billing:invoice')->assertSuccessful();
-        $this->assertSame(0, PlatformInvoice::query()->where('period', '2026-12')->count());
+        $this->assertSame(1, PlatformInvoice::count());
     }
 
     public function test_the_console_sets_the_grace_days_the_notice_and_the_orders_pack(): void
@@ -232,16 +244,16 @@ class PrepaidBillingTest extends TestCase
             ->assertJsonPath('data.prepaid.grace_days', 5)->assertJsonPath('data.prepaid.orders_pack', 50)->assertJsonPath('data.prepaid.warning_days', 1);
         $this->putJson('http://admin.jibiat.test/api/v1/console/settings', ['prepaid' => ['grace_days' => -1]])->assertJsonValidationErrors('prepaid.grace_days');
 
-        // Préavis de 7 jours : décembre facturé dès le 24
-        $this->travelTo(CarbonImmutable::parse('2026-11-24 01:30', 'Africa/Abidjan'));
+        // Préavis de 7 jours : la période du 2 décembre facturée dès le 25 novembre
+        $this->travelTo(CarbonImmutable::parse('2026-11-25 01:30', 'Africa/Abidjan'));
         $this->artisan('billing:invoice')->assertSuccessful();
-        $december = PlatformInvoice::query()->where('period', '2026-12')->sole();
+        $december = PlatformInvoice::query()->where('period', '2026-12-02')->sole();
 
-        // Grâce de 5 jours : encore des courses le 5, plus le 6
+        // Grâce de 5 jours : encore des courses le 6, plus le 7
         $billing = app(Billing::class);
-        $this->travelTo(CarbonImmutable::parse('2026-12-05 09:00', 'Africa/Abidjan'));
-        $this->assertFalse($billing->isRestricted($this->company->fresh()));
         $this->travelTo(CarbonImmutable::parse('2026-12-06 09:00', 'Africa/Abidjan'));
+        $this->assertFalse($billing->isRestricted($this->company->fresh()));
+        $this->travelTo(CarbonImmutable::parse('2026-12-07 09:00', 'Africa/Abidjan'));
         $this->assertTrue($billing->isRestricted($this->company->fresh()));
         $this->pay($december);
 

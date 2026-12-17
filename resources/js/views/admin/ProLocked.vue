@@ -1,7 +1,22 @@
 <template>
-  <!-- Module du Pro à l'arrêt : la page reste dans le menu et dit pourquoi elle est fermée -->
+  <!-- Module du Pro à l'arrêt, ou d'une formule payante : la page reste dans le menu et dit pourquoi elle est fermée -->
   <div class="mx-auto max-w-xl">
-    <section class="card space-y-4 p-6 text-center">
+    <section v-if="!pro" class="card space-y-4 p-6 text-center">
+      <p class="text-4xl" aria-hidden="true">🔒</p>
+      <h1 class="text-xl font-bold">{{ module.label }}</h1>
+      <p class="font-semibold text-amber-700">Disponible avec {{ planName ? `la formule ${planName}` : 'une formule payante' }}</p>
+      <p class="text-slate-600">{{ module.text }}</p>
+      <p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+        Votre formule actuelle ne le comprend pas. Vos courses, vos livreurs et votre caisse continuent comme d'habitude :
+        prenez {{ planName ? `la formule ${planName}` : 'une formule payante' }} pour l'ouvrir, dès le paiement validé.
+      </p>
+      <div class="flex flex-wrap justify-center gap-2">
+        <RouterLink v-if="auth.can('settings.manage')" to="/admin/abonnement" class="btn-primary">Voir les formules</RouterLink>
+        <p v-else class="text-sm text-slate-600">Parlez-en à l'administrateur de votre entreprise.</p>
+        <RouterLink to="/admin" class="btn-secondary">Retour à l'accueil</RouterLink>
+      </div>
+    </section>
+    <section v-else class="card space-y-4 p-6 text-center">
       <p class="text-4xl" aria-hidden="true">🔒</p>
       <h1 class="text-xl font-bold">{{ module.label }} fait partie du Pro</h1>
       <p class="text-slate-600">{{ module.text }}</p>
@@ -35,7 +50,9 @@ const route = useRoute()
 const router = useRouter()
 const pro = computed(() => auth.pro)
 const key = computed(() => String(route.query.module || ''))
-const module = computed(() => MODULES[key.value] ?? { label: 'Ce module', text: 'Avec le Pro, Jibiat travaille à votre place.' })
+const planName = computed(() => auth.planPro?.plans?.[key.value] ?? null)
+const module = computed(() => MODULES[key.value]
+  ?? { label: auth.planPro?.labels?.[key.value] ?? 'Ce module', text: pro.value ? 'Avec le Pro, Jibiat travaille à votre place.' : 'Un module de plus pour que Jibiat travaille à votre place.' })
 
 // Le Pro marche (de nouveau) : on va à la page demandée
 watchEffect(() => {

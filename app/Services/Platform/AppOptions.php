@@ -291,7 +291,7 @@ class AppOptions
      *
      * @return array{amount: int, lines: list<array{platform: string, label: string, days: int, price: int, amount: int}>}
      */
-    public function billable(Company $company, Plan $plan, CarbonImmutable $first, CarbonImmutable $last, string $cycle = PlatformInvoice::MONTHLY): array
+    public function billable(Company $company, Plan $plan, CarbonImmutable $first, CarbonImmutable $last, string $cycle = PlatformInvoice::MONTHLY, int $monthDays = 0): array
     {
         $tz = $company->timezone;
         $lines = [];
@@ -311,7 +311,7 @@ class AppOptions
             if ($days <= 0) {
                 continue;
             }
-            $perDay = $cycle === PlatformInvoice::WEEKLY ? $option->price * 12 / 52 / 7 : $option->price / $first->daysInMonth;
+            $perDay = $cycle === PlatformInvoice::WEEKLY ? $option->price * 12 / 52 / 7 : $option->price / ($monthDays ?: $first->daysInMonth);
             $lines[] = [
                 'platform' => $option->platform,
                 'label' => self::label($option->platform),

@@ -32,13 +32,14 @@ use Illuminate\Validation\ValidationException;
 /**
  * Facturation des entreprises par la plateforme, tout prépayé.
  *
- * Abonnement : la facture de la période (mois ou semaine, au choix de l'entreprise) est émise avant qu'elle commence
- * (prepare), à payer au premier jour : forfait au prorata des jours hors essai, livreurs en plus achetés, options. Les
- * courses au-delà de la formule se paient d'avance en packs ; sans pack, plus de nouvelles courses jusqu'à la période
- * suivante.
+ * Abonnement : une période dure 30 jours (7 au rythme de la semaine) à partir du jour où la formule est payée ou
+ * commence (payée le 17/12 : jusqu'au 15/01 compris), puis la suivante enchaîne sans trou, même payée en retard. Sa
+ * facture est émise avant qu'elle commence (prepare), à payer au premier jour : forfait entier, livreurs en plus
+ * achetés, options. Les courses au-delà de la formule se paient d'avance en packs ; sans pack, plus de nouvelles
+ * courses jusqu'à la période suivante. Les anciennes périodes (mois civil AAAA-MM, semaine AAAA-Wss) restent lisibles.
  *
- * Achats payés tout de suite (purchase) : livreur en plus (au prorata de la période en cours, puis repris à chaque
- * renouvellement), pack de courses, pack de points Jibiat IA. Pris en compte dès le paiement validé.
+ * Achats payés tout de suite (purchase) : livreur en plus (seul achat au prorata des jours restants de la période en
+ * cours, puis repris en entier à chaque renouvellement), pack de courses, pack de points Jibiat IA. Pris en compte dès le paiement validé.
  *
  * Après coup (generate) : seulement ce qui n'a pas été payé d'avance, c'est-à-dire la période en cours au passage au
  * prépayé et la formule « À la livraison » (pourcentage de chaque course, retirée des nouvelles inscriptions).
@@ -60,6 +61,12 @@ class Billing
 
     /** Sans formule, invitée à choisir la sienne : plus de nouvelles courses d'ici là */
     public const CHOOSE = 'choose';
+
+    /** Durée d'une période au mois : 30 jours à partir du jour payé */
+    public const MONTH_DAYS = 30;
+
+    /** Durée d'une période à la semaine */
+    public const WEEK_DAYS = 7;
 
     /**
      * Factures de la période de toutes les entreprises actives qui ont une formule : un mois (AAAA-MM) pour celles
@@ -87,7 +94,7 @@ class Billing
      * Facture d'une période (mois AAAA-MM ou semaine AAAA-Wss) d'une entreprise ; existante si déjà faite, null si
      * rien à facturer (pas de formule, période facturée sur l'autre rythme, en essai ou avant la création, montant nul).
      */
-    public function invoiceFor(Company $company, string $period, bool $prepaid = false): ?PlatformInvoice
+    public function invoiceFor(Company $company, string $period, bool $prepaid = false, ?CarbonImmutable $from = null): ?PlatformInvoice
     {
         if ($existing = PlatformInvoice::query()->subscriptions()->where('company_id', $company->id)->where('period', $period)->first()) {
             return $existing;
@@ -100,27 +107,45 @@ class Billing
         }
 
         $tz = $company->timezone;
-        [$cycle, $periodStart, $periodEnd] = self::bounds($period, $tz);
+        if (self::isRolling($period)) {
+            // Période glissante : ses bornes viennent de l'entreprise (début, essai, factures précédentes)
+            $bounds = self::currentPeriod($company, CarbonImmutable::parse($period, $tz));
+            if ($bounds['period'] !== $period) {
+                return null;
+            }
+            [$cycle, $periodStart, $periodEnd] = [$bounds['cycle'], $bounds['start'], $bounds['end']];
+        } else {
+            [$cycle, $periodStart, $periodEnd] = self::bounds($period, $tz);
+        }
+        $rolling = self::isRolling($period);
         $range = $this->billedDays($company, $cycle, $periodStart, $periodEnd);
         if ($range === null) {
             return null;
         }
         [$start, $end] = $range;
+        // Pas avant ce jour (période en cours facturée en route)
+        if ($from !== null && $from->gt($start)) {
+            if ($from->gt($end)) {
+                return null;
+            }
+            $start = $from->startOfDay();
+        }
 
         $days = (int) $start->diffInDays($end) + 1;
-        // Part de la période facturée : jours sur 7 (semaine) ou sur les jours du mois ; les montants du mois sont
-        // ramenés à la semaine (12 mois = 52 semaines)
-        $share = $cycle === PlatformInvoice::WEEKLY ? $days / 7 * 12 / 52 : $days / $periodStart->daysInMonth;
+        // Part de la période facturée : jours sur 7 (semaine), sur 30 (période glissante) ou sur les jours du mois
+        // civil ; les montants du mois sont ramenés à la semaine (12 mois = 52 semaines)
+        $monthDays = $rolling ? self::MONTH_DAYS : $periodStart->daysInMonth;
+        $share = $cycle === PlatformInvoice::WEEKLY ? $days / 7 * 12 / 52 : $days / $monthDays;
         // Payé d'avance : forfait et livreurs en plus achetés, sans courses en plus (vendues en packs) ; après coup :
         // courses prises en charge et livreurs en plus relevés chaque jour
         $amounts = $prepaid ? $this->prepaidAmounts($plan, $share, $cycle) : $this->amounts($plan, $company, $start, $end->addDay(), $share, $cycle);
-        $extra = $prepaid ? $this->prepaidCouriers($plan, $company, $days, $periodStart, $cycle) : $this->extraCouriers($plan, $company, $start, $end, $cycle);
+        $extra = $prepaid ? $this->prepaidCouriers($plan, $company, $days, $monthDays, $cycle) : $this->extraCouriers($plan, $company, $start, $end, $cycle);
         // Cartes Membre Premium payées par l'entreprise, offertes jusqu'à la fin de la période
         $premium = app(PremiumCards::class)->billable($company, $end->addDay());
         // Options « Applications à votre nom » actives sur la période
-        $apps = app(AppOptions::class)->billable($company, $plan, $start, $end, $cycle);
+        $apps = app(AppOptions::class)->billable($company, $plan, $start, $end, $cycle, $rolling ? self::MONTH_DAYS : 0);
         // Jibiat IA : abonnement, courses au-delà du volume, recharges
-        $ai = app(JibiatAi::class)->billable($company, $start, $end, $cycle);
+        $ai = app(JibiatAi::class)->billable($company, $start, $end, $cycle, $rolling ? self::MONTH_DAYS : 0);
         // Outil live : part de Jibiat sur les lives, forfaits et fiches des e-commerçants
         $live = app(LiveStudio::class)->billable($company, $end);
 
@@ -259,7 +284,7 @@ class Billing
      *
      * @return array{days: int, price: int, amount: int}
      */
-    public function extraCouriers(Plan $plan, Company $company, CarbonImmutable $first, CarbonImmutable $last, string $cycle = PlatformInvoice::MONTHLY): array
+    public function extraCouriers(Plan $plan, Company $company, CarbonImmutable $first, CarbonImmutable $last, string $cycle = PlatformInvoice::MONTHLY, int $monthDays = 0): array
     {
         if (! $plan->allowsExtraCouriers()) {
             return ['days' => 0, 'price' => 0, 'amount' => 0];
@@ -268,13 +293,14 @@ class Billing
             ->whereBetween('day', [$first->toDateString(), $last->toDateString()])
             ->where('couriers', '>', $plan->max_couriers)
             ->sum(DB::raw('couriers - '.(int) $plan->max_couriers));
-        $perDay = $cycle === PlatformInvoice::WEEKLY ? $plan->extra_courier_price * 12 / 52 / 7 : $plan->extra_courier_price / $first->daysInMonth;
+        $perDay = $cycle === PlatformInvoice::WEEKLY ? $plan->extra_courier_price * 12 / 52 / 7 : $plan->extra_courier_price / ($monthDays ?: $first->daysInMonth);
 
         return ['days' => $days, 'price' => (int) $plan->extra_courier_price, 'amount' => (int) round($days * $perDay)];
     }
 
     /**
-     * Payé d'avance : forfait de la période (au prorata des jours), courses comprises ; pas de courses en plus.
+     * Payé d'avance : forfait de la période (entier, sauf période raccourcie : fin d'essai, changement de rythme),
+     * courses comprises ; pas de courses en plus.
      *
      * @return array{base: int, included: ?int, orders: int, overage_orders: int, overage_amount: int, deliveries_amount: int, cap_applied: bool}
      */
@@ -291,22 +317,22 @@ class Billing
      *
      * @return array{days: int, price: int, amount: int}
      */
-    private function prepaidCouriers(Plan $plan, Company $company, int $days, CarbonImmutable $periodStart, string $cycle): array
+    private function prepaidCouriers(Plan $plan, Company $company, int $days, int $monthDays, string $cycle): array
     {
         $count = (int) $company->extra_couriers;
         if (! $plan->allowsExtraCouriers() || $count === 0) {
             return ['days' => 0, 'price' => 0, 'amount' => 0];
         }
-        $perDay = $cycle === PlatformInvoice::WEEKLY ? $plan->extra_courier_price * 12 / 52 / 7 : $plan->extra_courier_price / $periodStart->daysInMonth;
+        $perDay = $cycle === PlatformInvoice::WEEKLY ? $plan->extra_courier_price * 12 / 52 / 7 : $plan->extra_courier_price / $monthDays;
 
         return ['days' => $count * $days, 'price' => (int) $plan->extra_courier_price, 'amount' => (int) round($count * $days * $perDay)];
     }
 
     /**
      * Factures d'abonnement payées d'avance : pour chaque entreprise active avec une formule (hors « À la livraison »),
-     * la période suivante quand elle commence dans les jours de préavis (5 pour un mois, 2 pour une semaine), et la
-     * fin de la période en cours quand l'essai s'y termine. La période en cours déjà commencée sans facture d'avance
-     * (passage au prépayé) reste facturée après coup.
+     * la période en cours si elle n'a pas encore de facture (formule attribuée par la console, fin d'essai), à payer
+     * tout de suite, et la période suivante (30 ou 7 jours enchaînés) quand elle commence dans les jours de préavis
+     * (5 pour un mois, 2 pour une semaine).
      *
      * @return Collection<int, PlatformInvoice> factures créées
      */
@@ -317,17 +343,15 @@ class Billing
             ->flatMap(function (Company $company) {
                 $today = CarbonImmutable::now($company->timezone)->startOfDay();
                 $current = self::currentPeriod($company);
-                $nextStart = $current['end']->addDay();
-                $next = self::cycleOn($company, $nextStart) === PlatformInvoice::WEEKLY ? $nextStart->isoFormat('GGGG-[W]WW') : $nextStart->format('Y-m');
-                $notice = BillingSettings::get(self::cycleOn($company, $nextStart) === PlatformInvoice::WEEKLY ? 'weekly_notice_days' : 'notice_days');
                 $created = [];
-                // Fin d'essai dans la période en cours : le reste de la période, d'avance
-                $trialEnd = $company->trial_ends_at ? CarbonImmutable::parse($company->trial_ends_at->toDateString(), $company->timezone) : null;
-                if ($trialEnd !== null && $trialEnd->gte($today) && $trialEnd->lt($current['end']) && $today->diffInDays($trialEnd->addDay()) <= $notice) {
-                    $created[] = $this->invoiceFor($company, $current['period'], true);
+                // Période en cours sans facture : d'avance, sur ses jours restants hors essai
+                if (self::isRolling($current['period']) && ! self::periodInvoices($company)->where('period', $current['period'])->exists()) {
+                    $created[] = $this->invoiceFor($company, $current['period'], true, $today);
                 }
-                if ($today->diffInDays($nextStart) <= $notice) {
-                    $created[] = $this->invoiceFor($company, $next, true);
+                $next = self::currentPeriod($company, $current['end']->addDay());
+                $notice = BillingSettings::get($next['cycle'] === PlatformInvoice::WEEKLY ? 'weekly_notice_days' : 'notice_days');
+                if ($today->diffInDays($next['start']) <= $notice) {
+                    $created[] = $this->invoiceFor($company, $next['period'], true);
                 }
 
                 return array_filter($created, fn (?PlatformInvoice $invoice) => $invoice?->wasRecentlyCreated);
@@ -341,8 +365,8 @@ class Billing
      */
     public function currentInvoice(Company $company): ?PlatformInvoice
     {
-        return PlatformInvoice::query()->subscriptions()->where('company_id', $company->id)
-            ->where('period', self::currentPeriod($company)['period'])->where('status', '!=', PlatformInvoice::VOID)->first();
+        return self::periodInvoices($company)->where('period', self::currentPeriod($company)['period'])
+            ->orderByRaw('CASE WHEN kind = ? THEN 0 ELSE 1 END', [PlatformInvoice::SUBSCRIPTION])->orderByDesc('id')->first();
     }
 
     /**
@@ -372,15 +396,19 @@ class Billing
     }
 
     /**
-     * Courses de la formule gratuite dans la période en cours : courses créées (ni supprimées, ni annulées, ni
+     * Courses de la formule gratuite dans le mois civil (ou la semaine) : courses créées (ni supprimées, ni annulées, ni
      * refusées). Null : formule sans limite de courses.
      *
      * @return array{included: int, packs: int, used: int, left: int}|null
      */
     private function freeQuota(Company $company, Plan $plan): ?array
     {
-        $current = self::currentPeriod($company);
-        $included = $current['cycle'] === PlatformInvoice::WEEKLY ? $plan->weeklyIncludedOrders() : $plan->included_orders;
+        // Mois civil (ou semaine du lundi au dimanche) : la formule gratuite n'a pas de jour de paiement
+        $today = CarbonImmutable::now($company->timezone)->startOfDay();
+        $weekly = self::cycleOn($company, $today) === PlatformInvoice::WEEKLY;
+        $start = $weekly ? $today->startOfWeek(CarbonImmutable::MONDAY) : $today->startOfMonth();
+        $current = ['start' => $start, 'end' => $weekly ? $start->addDays(6) : $today->endOfMonth()->startOfDay()];
+        $included = $weekly ? $plan->weeklyIncludedOrders() : $plan->included_orders;
         if ($included === null) {
             return null;
         }
@@ -392,8 +420,8 @@ class Billing
     }
 
     /**
-     * Formules payantes proposées à une entreprise sur la formule gratuite, avec le prix du reste de la période en
-     * cours (à payer pour qu'elle s'applique). Null : l'entreprise n'est pas sur une formule gratuite.
+     * Formules payantes proposées à une entreprise sur la formule gratuite, avec le prix d'une période entière
+     * (30 jours, ou 7 au rythme de la semaine) à partir du paiement. Null : l'entreprise n'est pas sur une formule gratuite.
      *
      * @return list<array{plan: Plan, amount: int, from: string, to: string}>|null
      */
@@ -406,13 +434,14 @@ class Billing
 
         return Plan::query()->where('is_active', true)->whereKeyNot($current->id)->orderBy('position')->orderBy('price_monthly')->get()
             ->reject(fn (Plan $plan) => $plan->isFree() || $plan->isPercent())
-            ->map(fn (Plan $plan) => ['plan' => $plan, ...$this->restOfPeriod($company, $plan)])
+            ->map(fn (Plan $plan) => ['plan' => $plan, ...$this->fullPeriod($company, $plan)])
             ->values()->all();
     }
 
     /**
-     * L'entreprise sur la formule gratuite prend une formule payante : facture du reste de la période en cours, à
-     * payer tout de suite ; la formule s'applique au paiement validé (jusque-là, la formule gratuite continue).
+     * L'entreprise sur la formule gratuite prend une formule payante : facture d'une période entière, à payer tout de
+     * suite ; la formule s'applique au paiement validé, et sa période commence ce jour-là (jusque-là, la formule
+     * gratuite continue).
      */
     public function upgrade(Company $company, Plan $plan): PlatformInvoice
     {
@@ -420,24 +449,24 @@ class Billing
         if ($offer === null) {
             throw ValidationException::withMessages(['plan_id' => 'Cette formule n\'est pas proposée pour votre entreprise en ce moment.']);
         }
-        $current = self::currentPeriod($company);
         $today = CarbonImmutable::now($company->timezone);
 
-        return DB::transaction(function () use ($company, $plan, $offer, $current, $today) {
+        return DB::transaction(function () use ($company, $plan, $offer, $today) {
             // Une seule formule demandée à la fois : la précédente, pas encore payée, est remplacée
             PlatformInvoice::query()->where('company_id', $company->id)->where('kind', PlatformInvoice::PLAN)->unpaid()
                 ->where('amount_paid', 0)->get()->each(fn (PlatformInvoice $i) => $this->void($i, 'Remplacée par la formule '.$plan->name));
 
             $invoice = PlatformInvoice::create([
                 'company_id' => $company->id,
-                'number' => $this->nextNumber($current['period']),
-                'period' => $current['period'],
-                'cycle' => $current['cycle'],
+                'number' => $this->nextNumber($offer['from']),
+                'period' => $offer['from'],
+                'cycle' => $offer['cycle'],
                 'pricing' => Plan::FLAT,
                 'period_start' => $offer['from'],
                 'period_end' => $offer['to'],
                 'plan_name' => $plan->name,
                 'base_amount' => $offer['amount'],
+                'included_orders' => $offer['included'],
                 'orders_count' => 0, 'overage_orders' => 0, 'overage_per_order' => 0, 'overage_amount' => 0,
                 'total' => $offer['amount'],
                 'status' => $offer['amount'] === 0 ? PlatformInvoice::PAID : PlatformInvoice::OPEN,
@@ -448,7 +477,7 @@ class Billing
                 'kind' => PlatformInvoice::PLAN,
                 'prepaid' => true,
                 'purchase' => ['quantity' => 1, 'unit_price' => $offer['amount'], 'plan_id' => $plan->id, 'label' => 'Formule '.$plan->name,
-                    'detail' => 'Du '.CarbonImmutable::parse($offer['from'])->format('d/m').' au '.CarbonImmutable::parse($offer['to'])->format('d/m/Y').', puis à chaque période ; active dès le paiement validé'],
+                    'detail' => ($offer['cycle'] === PlatformInvoice::WEEKLY ? '7' : self::MONTH_DAYS).' jours à partir du paiement validé, puis à chaque renouvellement'],
             ]);
             if ($invoice->status === PlatformInvoice::PAID) {
                 $this->applyPurchase($invoice);
@@ -459,18 +488,18 @@ class Billing
     }
 
     /**
-     * Prix d'une formule pour le reste de la période en cours (aujourd'hui compris), comme la facture d'avance.
+     * Prix d'une formule pour une période entière à partir d'aujourd'hui, comme la facture d'avance.
      *
-     * @return array{amount: int, from: string, to: string}
+     * @return array{amount: int, included: ?int, cycle: string, from: string, to: string}
      */
-    private function restOfPeriod(Company $company, Plan $plan): array
+    private function fullPeriod(Company $company, Plan $plan): array
     {
-        $current = self::currentPeriod($company);
         $today = CarbonImmutable::now($company->timezone)->startOfDay();
-        $days = (int) $today->diffInDays($current['end']) + 1;
-        $share = $current['cycle'] === PlatformInvoice::WEEKLY ? $days / 7 * 12 / 52 : $days / $current['start']->daysInMonth;
+        $cycle = self::cycleOn($company, $today);
+        $amounts = $this->prepaidAmounts($plan, $cycle === PlatformInvoice::WEEKLY ? 12 / 52 : 1.0, $cycle);
 
-        return ['amount' => $this->prepaidAmounts($plan, $share, $current['cycle'])['base'], 'from' => $today->toDateString(), 'to' => $current['end']->toDateString()];
+        return ['amount' => $amounts['base'], 'included' => $amounts['included'], 'cycle' => $cycle, 'from' => $today->toDateString(),
+            'to' => $today->addDays(self::periodDays($cycle) - 1)->toDateString()];
     }
 
     /**
@@ -496,14 +525,15 @@ class Billing
         $prepaid = (bool) $this->currentInvoice($company)?->prepaid;
 
         if ($plan->allowsExtraCouriers()) {
+            // Seul achat au prorata : les jours restants de la période en cours (aujourd'hui compris)
             $days = (int) $today->diffInDays($current['end']) + 1;
-            $periodDays = $current['cycle'] === PlatformInvoice::WEEKLY ? 7 : $current['start']->daysInMonth;
+            $periodDays = $current['cycle'] === PlatformInvoice::WEEKLY ? 7 : (self::isRolling($current['period']) ? self::MONTH_DAYS : $current['start']->daysInMonth);
             $monthly = $current['cycle'] === PlatformInvoice::WEEKLY ? $plan->extra_courier_price * 12 / 52 : $plan->extra_courier_price;
             // Période facturée après coup (passage au prépayé) : le livreur y est compté à la fin
             $price = $prepaid ? (int) round($monthly * $days / $periodDays) : 0;
             $options[] = ['kind' => PlatformInvoice::COURIER, 'label' => 'Un livreur en plus', 'quantity' => 1, 'unit_price' => $price, 'total' => $price,
                 'detail' => $prepaid
-                    ? number_format((int) $plan->extra_courier_price, 0, ',', ' ').' F par mois, au prorata jusqu\'au '.$current['end']->format('d/m').', puis repris à chaque renouvellement'
+                    ? number_format((int) $plan->extra_courier_price, 0, ',', ' ').' F par période, au prorata des '.$days.' jour(s) restant(s) jusqu\'au '.$current['end']->format('d/m').', puis repris en entier à chaque renouvellement'
                     : 'Compté sur la facture de fin de période, puis repris à chaque renouvellement'];
         }
         if ($prepaid && ! $plan->isPercent() && $plan->included_orders !== null && $plan->overage_per_order > 0) {
@@ -599,9 +629,9 @@ class Billing
     }
 
     /**
-     * Formule payante payée : elle remplace la formule gratuite. Le reste de la période étant payé par cette facture,
-     * la formule n'est facturée qu'à partir de la période suivante (facture d'avance habituelle). Les livreurs
-     * suspendus par la formule gratuite sont réactivés dans la limite de la nouvelle formule.
+     * Formule payante payée : elle remplace la formule gratuite. Sa période commence le jour du paiement validé
+     * (30 jours, ou 7) ; la suivante est facturée d'avance comme d'habitude. Les livreurs suspendus par la formule
+     * gratuite sont réactivés dans la limite de la nouvelle formule.
      */
     private function applyPlan(PlatformInvoice $invoice): void
     {
@@ -611,10 +641,15 @@ class Billing
         if ($plan === null || ($company->plan_id !== null && ! $company->loadMissing('plan')->plan?->isFree())) {
             return;
         }
-        $next = CarbonImmutable::parse($invoice->period_end->toDateString(), $company->timezone)->addDay()->toDateString();
+        $paid = CarbonImmutable::now($company->timezone)->startOfDay();
+        $invoice->forceFill([
+            'period' => $paid->toDateString(),
+            'period_start' => $paid->toDateString(),
+            'period_end' => $paid->addDays(self::periodDays($invoice->cycle ?: PlatformInvoice::MONTHLY) - 1)->toDateString(),
+        ])->save();
         $company->forceFill([
             'plan_id' => $plan->id,
-            'plan_started_at' => $next,
+            'plan_started_at' => $paid->toDateString(),
             'must_choose_plan' => false,
             'trial_ends_at' => null,
             'extra_couriers' => 0,
@@ -680,8 +715,8 @@ class Billing
     }
 
     /**
-     * L'entreprise sans formule choisit la sienne (« Mon abonnement ») : facturée à partir d'aujourd'hui. Le reste de
-     * la période en cours est à payer tout de suite (formule « À la livraison » : après coup, comme toujours).
+     * L'entreprise sans formule choisit la sienne (« Mon abonnement ») : sa période commence aujourd'hui, à payer
+     * tout de suite (formule « À la livraison » : après coup, comme toujours).
      *
      * @return PlatformInvoice|null facture à payer, s'il y en a une
      */
@@ -768,20 +803,87 @@ class Billing
     }
 
     /**
-     * Période en cours d'une entreprise selon son rythme, et son identifiant.
+     * Période d'une entreprise un jour donné (aujourd'hui par défaut), et son identifiant :
+     * - celle de la facture d'abonnement (ou de la formule payée) qui couvre ce jour ;
+     * - sinon une période glissante de 30 jours (7 à la semaine) comptée depuis le dernier point de départ : début de
+     *   la formule (choisie, payée, retour à la formule par défaut), fin de l'essai, création, changement de mode ou
+     *   de rythme, lendemain de la dernière facture. Elle s'arrête la veille du point de départ suivant.
+     * Identifiant : la date du premier jour (AAAA-MM-JJ).
      *
      * @return array{period: string, cycle: string, start: CarbonImmutable, end: CarbonImmutable}
      */
-    public static function currentPeriod(Company $company): array
+    public static function currentPeriod(Company $company, ?CarbonImmutable $day = null): array
     {
-        $today = CarbonImmutable::now($company->timezone)->startOfDay();
-        if (self::cycleOn($company, $today) === PlatformInvoice::WEEKLY) {
-            $start = $today->startOfWeek(CarbonImmutable::MONDAY);
-
-            return ['period' => $start->isoFormat('GGGG-[W]WW'), 'cycle' => PlatformInvoice::WEEKLY, 'start' => $start, 'end' => $start->addDays(6)];
+        $tz = $company->timezone;
+        $day = ($day ?? CarbonImmutable::now($tz))->startOfDay();
+        $date = $day->toDateString();
+        $covering = self::periodInvoices($company)->where('period_start', '<=', $date)->where('period_end', '>=', $date)
+            ->orderByDesc('period_start')->orderByDesc('id')->first();
+        if ($covering !== null) {
+            return ['period' => $covering->period, 'cycle' => $covering->cycle ?: PlatformInvoice::MONTHLY,
+                'start' => CarbonImmutable::parse($covering->period_start->toDateString(), $tz), 'end' => CarbonImmutable::parse($covering->period_end->toDateString(), $tz)];
         }
 
-        return ['period' => $today->format('Y-m'), 'cycle' => PlatformInvoice::MONTHLY, 'start' => $today->startOfMonth(), 'end' => $today->endOfMonth()->startOfDay()];
+        // Formule « À la livraison » : toujours facturée après coup, au mois (ou à la semaine) civil
+        if ($company->plan_id !== null && $company->loadMissing('plan')->plan?->isPercent()) {
+            if (self::cycleOn($company, $day) === PlatformInvoice::WEEKLY) {
+                $start = $day->startOfWeek(CarbonImmutable::MONDAY);
+
+                return ['period' => $start->isoFormat('GGGG-[W]WW'), 'cycle' => PlatformInvoice::WEEKLY, 'start' => $start, 'end' => $start->addDays(6)];
+            }
+
+            return ['period' => $day->format('Y-m'), 'cycle' => PlatformInvoice::MONTHLY, 'start' => $day->startOfMonth(), 'end' => $day->endOfMonth()->startOfDay()];
+        }
+        $marks = collect([
+            CarbonImmutable::parse($company->created_at ?? $day)->setTimezone($tz)->toDateString(),
+            $company->trial_ends_at?->copy()->addDay()->toDateString(),
+            $company->billing_mode_since?->toDateString(),
+            $company->plan_started_at?->toDateString(),
+            $company->billing_cycle_from?->toDateString(),
+        ]);
+        $lastEnd = self::periodInvoices($company)->where('period_end', '<', $date)->max('period_end');
+        if ($lastEnd !== null) {
+            $marks->push(CarbonImmutable::parse($lastEnd)->addDay()->toDateString());
+        }
+        $marks = $marks->filter()->map(fn (string $d) => substr($d, 0, 10));
+        $anchor = CarbonImmutable::parse($marks->filter(fn (string $d) => $d <= $date)->max() ?? $date, $tz)->startOfDay();
+        $cycle = self::cycleOn($company, $day);
+        $length = self::periodDays($cycle);
+        $start = $anchor->addDays(intdiv((int) $anchor->diffInDays($day), $length) * $length);
+        $end = $start->addDays($length - 1);
+        // Point de départ suivant (fin d'essai, facture déjà émise, changement de rythme) : la période s'arrête la veille
+        $nextInvoice = self::periodInvoices($company)->where('period_start', '>', $date)->min('period_start');
+        $next = $marks->push($nextInvoice ? substr((string) $nextInvoice, 0, 10) : null)->filter(fn (?string $d) => $d !== null && $d > $date)->min();
+        if ($next !== null && $next <= $end->toDateString()) {
+            $end = CarbonImmutable::parse($next, $tz)->startOfDay()->subDay();
+        }
+
+        return ['period' => $start->toDateString(), 'cycle' => $cycle, 'start' => $start, 'end' => $end];
+    }
+
+    /** Identifiant d'une période glissante (AAAA-MM-JJ), pas d'un mois ni d'une semaine civils */
+    public static function isRolling(string $period): bool
+    {
+        return (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $period);
+    }
+
+    /** Jours d'une période glissante selon le rythme */
+    public static function periodDays(string $cycle): int
+    {
+        return $cycle === PlatformInvoice::WEEKLY ? self::WEEK_DAYS : self::MONTH_DAYS;
+    }
+
+    /**
+     * Factures qui fixent les périodes d'une entreprise : abonnement non annulé (même impayé : payée en retard, la
+     * période ne bouge pas), formule payée.
+     *
+     * @return Builder<PlatformInvoice>
+     */
+    public static function periodInvoices(Company $company): Builder
+    {
+        return PlatformInvoice::query()->where('company_id', $company->id)->where(fn (Builder $q) => $q
+            ->where(fn (Builder $q) => $q->where('kind', PlatformInvoice::SUBSCRIPTION)->where('status', '!=', PlatformInvoice::VOID))
+            ->orWhere(fn (Builder $q) => $q->where('kind', PlatformInvoice::PLAN)->where('status', PlatformInvoice::PAID)));
     }
 
     /**
@@ -799,8 +901,8 @@ class Billing
     }
 
     /**
-     * Changement de rythme, à partir du lundi suivant : la période en cours finit sur l'ancien rythme, la suivante
-     * commence sur le nouveau, sans jour facturé deux fois. Un changement pas encore commencé peut être annulé.
+     * Changement de rythme au prochain renouvellement : la période en cours (et la suivante si sa facture est déjà
+     * émise) finit sur l'ancien rythme, la suivante commence sur le nouveau, sans jour facturé deux fois. Un changement pas encore commencé peut être annulé.
      */
     public function setCycle(Company $company, string $cycle): Company
     {
@@ -822,7 +924,12 @@ class Billing
             throw ValidationException::withMessages(['billing_cycle' => 'Le rythme a changé il y a moins de cinq semaines. Réessayez à partir du '.$from->addDays(36)->format('d/m/Y').'.']);
         }
 
-        $company->forceFill(['billing_cycle' => $cycle, 'billing_cycle_from' => $today->next(CarbonImmutable::MONDAY)->toDateString()])->save();
+        $next = self::currentPeriod($company)['end']->addDay();
+        $issued = self::periodInvoices($company)->where('period_start', $next->toDateString())->max('period_end');
+        if ($issued !== null) {
+            $next = CarbonImmutable::parse($issued, $company->timezone)->addDay();
+        }
+        $company->forceFill(['billing_cycle' => $cycle, 'billing_cycle_from' => $next->toDateString()])->save();
 
         return $company;
     }
@@ -871,14 +978,16 @@ class Billing
         } elseif ($cycle !== ($company->billing_cycle ?: PlatformInvoice::MONTHLY)) {
             return null;
         }
-        // Jamais deux fois le même jour sur ce rythme (les deux rythmes se partagent les jours ci-dessus)
-        $last = PlatformInvoice::query()->subscriptions()->where('company_id', $company->id)->where('cycle', $cycle)
-            ->where('status', '!=', PlatformInvoice::VOID)->where('period_end', '<=', $end->toDateString())->max('period_end');
-        if ($last !== null) {
-            $afterLast = CarbonImmutable::parse($last, $tz)->addDay()->startOfDay();
-            if ($afterLast->gt($start)) {
-                $start = $afterLast;
-            }
+        // Jamais deux fois le même jour : factures de ce rythme (les deux rythmes se partagent les jours ci-dessus) et
+        // périodes glissantes, quel que soit leur rythme
+        $overlapping = self::periodInvoices($company)->where('period_start', '<=', $end->toDateString())->where('period_end', '>=', $start->toDateString())
+            ->where(fn (Builder $q) => $q->where('cycle', $cycle)->orWhere('period', 'like', '____-__-__'));
+        $firstStart = (clone $overlapping)->min('period_start');
+        if ($firstStart !== null && CarbonImmutable::parse($firstStart, $tz)->startOfDay()->gt($start)) {
+            // Jours avant une période déjà facturée : seulement eux
+            $end = CarbonImmutable::parse($firstStart, $tz)->startOfDay()->subDay();
+        } elseif (($last = $overlapping->max('period_end')) !== null) {
+            $start = CarbonImmutable::parse($last, $tz)->addDay()->startOfDay();
         }
 
         return $start->gt($end) ? null : [$start, $end];
