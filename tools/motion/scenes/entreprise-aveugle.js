@@ -39,6 +39,6 @@ window.SCENE = {
       zoom: [1, 1.3], focus: [195, 640], ring: { at: 1.2, x: 12, y: 640, w: 366, h: 150 },
     },
     { type: 'hook', dur: 1.64, text: 'Arrêtez de livrer\n*à l’aveugle*' },
-    { type: 'end', dur: 6.27, brands: ['jibiat'], tagline: '*0 F*, pour toujours', cta: 'Créer mon espace gratuit · jibiat.com' },
+    { type: 'end', dur: 11.1, brands: ['jibiat'], tagline: 'Gratuit en saisie manuelle\n*Pro* : abonnement mensuel', cta: 'Créer mon espace gratuit · jibiat.com' },
   ],
 }
