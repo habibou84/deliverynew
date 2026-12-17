@@ -336,7 +336,7 @@ class ReturnTrips
      *
      * @param  Collection<int, int|null>  $parents
      */
-    private function top(?int $id, Collection $parents): ?int
+    public function top(?int $id, Collection $parents): ?int
     {
         if ($id === null) {
             return null;

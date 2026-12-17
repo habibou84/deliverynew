@@ -90,6 +90,8 @@ Schedule::command('cash:close-reminder')->everyFifteenMinutes()->withoutOverlapp
 Schedule::command('orders:unassigned')->everyMinute()->withoutOverlapping();
 // Livreurs libres ou bientôt libres avec des ramassages près d'eux : mission ramassage possible
 Schedule::command('couriers:available')->everyMinute()->withoutOverlapping();
+// Disponibilité en direct : webhook aux e-commerçants quand le niveau près de leur lieu de ramassage change
+Schedule::command('availability:notify')->everyMinute()->withoutOverlapping();
 // Colis gardés par le livreur après une mission ramassage : leur livraison lui est confiée le jour prévu
 // Planning des livreurs : rattrapage de l'assignation automatique, message du matin
 Schedule::command('assignments:auto')->everyFiveMinutes()->withoutOverlapping();
