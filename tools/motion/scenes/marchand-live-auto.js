@@ -1,5 +1,5 @@
 // E-commerçants (acte 3, automatiser) : pendant le live TikTok, les codes envoyés sur WhatsApp deviennent des
-// commandes toutes seules. Slogan du site : « Toi, tu fais ton live sur TikTok. Jibiat Marchand enregistre les commandes. »
+// commandes automatiquement. Slogan du site : « Toi, tu fais ton live sur TikTok. Jibiat Marchand enregistre les commandes. »
 // Captures : capture-marchand.cjs (écrans actuels ; la conversation WhatsApp est une maquette au nom de la boutique).
 window.SCENE = {
   brand: 'marchand',
@@ -22,19 +22,19 @@ window.SCENE = {
     },
     {
       type: 'phone', dur: 2.08, app: 'wa', src: 'assets/m-live-whatsapp-4.png',
-      title: 'Il donne son quartier, *c’est noté*', sub: 'Prix, livraison et total : la réponse part toute seule.',
+      title: 'Il donne son quartier, *c’est noté*', sub: 'Prix, livraison et total : la réponse part automatiquement.',
       zoom: [1, 1.3], focus: [195, 360], ring: { at: 1.4, x: 8, y: 386, w: 300, h: 164 },
     },
     {
-      type: 'phone', dur: 3.6, app: 'marchand', src: 'assets/m-commandes.png',
-      title: 'La commande *arrive toute seule*', sub: 'Rien à recopier : tu restes devant la caméra.',
+      type: 'phone', dur: 4.38, app: 'marchand', src: 'assets/m-commandes.png',
+      title: 'La commande *s’enregistre automatiquement*', sub: 'Rien à recopier : tu restes devant la caméra.',
       zoom: [1, 1.45], focus: [195, 620], ring: { at: 1.3, x: 14, y: 543, w: 362, h: 229 },
     },
     {
-      type: 'phone', dur: 3.28, app: 'marchand', src: 'assets/m-livraisons.png',
+      type: 'phone', dur: 3.21, app: 'marchand', src: 'assets/m-livraisons.png',
       title: 'À la fin du live, *tout part au livreur*', sub: 'Un toucher sur « Faire livrer ».',
       zoom: [1, 1.5], focus: [195, 180], ring: { at: 1.2, x: 14, y: 76, w: 362, h: 62 }, tap: { at: 2.3, x: 278, y: 106 },
     },
-    { type: 'end', dur: 7.51, brands: ['marchand'], tagline: 'Toi, tu fais ton live. *Jibiat Marchand enregistre les commandes.*', cta: '50 commandes offertes pour commencer' },
+    { type: 'end', dur: 7.28, brands: ['marchand'], tagline: 'Toi, tu fais ton live. *Jibiat Marchand enregistre les commandes.*', cta: '50 commandes offertes pour commencer' },
   ],
 }

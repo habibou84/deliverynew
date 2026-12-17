@@ -298,7 +298,7 @@ début de sa phrase, d'après les temps des mots donnés par ElevenLabs. On dit 
 3. (2,96 s) Le client envoie le code de l'article sur ton WhatsApp.
 4. (2,72 s) Jibiat Marchand lui répond, et garde la pièce.
 5. (2,08 s) Il donne son quartier : c'est noté.
-6. (3,6 s) La commande arrive toute seule, pendant que tu restes devant la caméra.
+6. La commande s'enregistre automatiquement, pendant que tu restes devant la caméra.
 7. (3,28 s) À la fin du live, tout part au livreur, en un toucher.
 8. (7,51 s) Toi, tu fais ton live : Jibiat Marchand enregistre les commandes, et tes cinquante premières sont offertes.
 
@@ -323,10 +323,10 @@ début de sa phrase, d'après les temps des mots donnés par ElevenLabs. On dit 
 1. (4,04 s) De huit heures à vingt heures au téléphone, pour dire qui livre quoi ?
 2. (2,44 s) Cent courses confiées à la main, c'est votre journée.
 3. (3,36 s) Avec le Pro, le planning dit qui ramasse et qui livre où.
-4. (2,36 s) Chaque course part toute seule au bon livreur.
+4. Chaque course est confiée automatiquement au bon livreur.
 5. (2,84 s) Au moindre souci, Jibiat vous prévient tout de suite.
 6. (1,4 s) Récupérez vos journées.
-7. (5,51 s) Le Pro se paie seulement à la course livrée, et une course échouée ne coûte rien.
+7. Le Pro, c'est un abonnement au mois. Et la saisie de vos courses reste gratuite, pour toujours.
 
 **entreprise-chiffres**
 1. (2,6 s) Votre entreprise, en vrais chiffres.
