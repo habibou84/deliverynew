@@ -40,7 +40,10 @@ class PlatformInvoice extends Model
     // Pack de courses Pro (facturation à la course livrée), actions Jibiat IA comprises
     public const PRO_PACK = 'pro_pack';
 
-    public const PURCHASES = [self::COURIER, self::ORDERS, self::AI_POINTS, self::PRO_PACK];
+    /** Formule payante choisie depuis la formule gratuite : appliquée au paiement validé */
+    public const PLAN = 'plan';
+
+    public const PURCHASES = [self::COURIER, self::ORDERS, self::AI_POINTS, self::PRO_PACK, self::PLAN];
 
     // Petite facture reportée sur la suivante (rien à payer à part)
     public const CARRIED = 'carried';

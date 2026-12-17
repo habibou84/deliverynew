@@ -63,6 +63,10 @@ Schedule::command('billing:invoice')->dailyAt('01:30')->withoutOverlapping();
 // Livreurs actifs de chaque jour (livreurs en plus de la formule, facturés au prorata des jours)
 Schedule::command('billing:couriers')->hourly()->withoutOverlapping();
 Schedule::command('billing:remind')->dailyAt('08:05')->withoutOverlapping();
+// Formule payante impayée après le délai de grâce : retour à la formule par défaut, à minuit (jamais en journée) ;
+// chaque heure, livreurs en trop suspendus dès qu'ils n'ont plus de colis ni d'argent à remettre
+Schedule::command('billing:downgrade')->dailyAt('00:10')->withoutOverlapping();
+Schedule::command('billing:downgrade --pending')->hourlyAt(40)->withoutOverlapping();
 // Fonctionnalités offertes ou coupées par la console : fin à la date prévue, rappel trois jours avant la fin d'une offre
 Schedule::command('features:expire')->hourlyAt(10)->withoutOverlapping();
 // Accès WhatsApp du bouton « Connecter WhatsApp » (60 jours) : relais par la plateforme ou alerte avant l'échéance

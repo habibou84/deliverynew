@@ -48,6 +48,7 @@ class ConsolePlanController extends Controller
         unset($data['feature_modes'], $data['feature_options']);
         $plan = Plan::create($data);
         $plan->update($plan->withModes($modes, $prices));
+        $this->onlyDefault($plan);
 
         return response()->json(['data' => $this->planData($plan->loadCount('companies'))], 201);
     }
@@ -60,6 +61,7 @@ class ConsolePlanController extends Controller
         unset($data['feature_modes'], $data['feature_options']);
         $plan->fill($data);
         $plan->fill($plan->withModes($modes, $prices))->save();
+        $this->onlyDefault($plan);
 
         return response()->json(['data' => $this->planData($plan->loadCount('companies'))]);
     }
@@ -121,8 +123,11 @@ class ConsolePlanController extends Controller
             'apps.android_price' => ['nullable', 'integer', 'min:0', 'max:10000000', Rule::requiredIf(fn () => $request->input('apps.android') === AppOptions::OPTION)],
             'apps.ios_price' => ['nullable', 'integer', 'min:0', 'max:10000000', Rule::requiredIf(fn () => $request->input('apps.ios') === AppOptions::OPTION)],
             'is_active' => ['sometimes', 'boolean'],
+            // Formule par défaut : attribuée aux nouvelles entreprises, reprise quand une formule payante n'est pas
+            // payée (une seule, forcément active)
+            'is_default' => ['sometimes', 'boolean', Rule::prohibitedIf(fn () => $request->boolean('is_default') && ! $request->boolean('is_active', $plan?->is_active ?? true))],
             'position' => ['sometimes', 'integer', 'min:0', 'max:1000'],
-        ], [], [
+        ], ['is_default.prohibited' => 'La formule par défaut doit rester proposée (active).'], [
             'name' => 'nom',
             'price_monthly' => 'prix mensuel',
             'included_orders' => 'courses incluses',
@@ -154,6 +159,14 @@ class ConsolePlanController extends Controller
         }
 
         return $data;
+    }
+
+    /** Une seule formule par défaut : cochée sur celle-ci, retirée des autres */
+    private function onlyDefault(Plan $plan): void
+    {
+        if ($plan->is_default) {
+            Plan::query()->whereKeyNot($plan->id)->where('is_default', true)->update(['is_default' => false]);
+        }
     }
 
     /**
@@ -188,6 +201,8 @@ class ConsolePlanController extends Controller
             'ai_cost_cap' => $p->ai_cost_cap,
             'apps' => AppOptions::normalize($p->apps ?? []),
             'is_active' => $p->is_active,
+            'is_default' => (bool) $p->is_default,
+            'is_free' => $p->isFree(),
             'position' => $p->position,
             'companies_count' => $p->companies_count,
         ];

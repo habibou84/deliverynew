@@ -41,12 +41,17 @@ class Courier extends Model
         'shift_ends_at',
         // Chemin retour : communes traversées pour rentrer, dans l'ordre du trajet
         'return_zone_ids',
+        // Formule par défaut aux livreurs limités : gardé au choix de l'entreprise
+        'kept_on_free',
     ];
 
     protected function casts(): array
     {
         return [
             'cash_alerted_at' => 'datetime',
+            'kept_on_free' => 'boolean',
+            'plan_suspended_at' => 'datetime',
+            'plan_suspension_due_at' => 'datetime',
             'vehicle_type' => VehicleType::class,
             'is_available' => 'boolean',
             'current_lat' => 'float',

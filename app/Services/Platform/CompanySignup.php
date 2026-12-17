@@ -108,8 +108,10 @@ class CompanySignup
         }
 
         [$company, $user] = DB::transaction(function () use ($data, $ip) {
-            $trialDays = (int) config('platform.trial_days');
             $perDelivery = $this->perDelivery();
+            // Sans formule choisie : la formule par défaut ; formule gratuite : pas d'essai (rien à offrir)
+            $plan = $perDelivery ? null : Plan::find($data['plan_id'] ?? null) ?? Plan::fallback();
+            $trialDays = $plan?->isFree() ? 0 : (int) config('platform.trial_days');
 
             $company = Company::create([
                 'name' => $data['name'],
@@ -117,7 +119,7 @@ class CompanySignup
                 'phone' => $data['phone'],
                 'email' => $data['email'] ?? null,
                 // À la course livrée : ni formule ni essai, des courses Pro offertes au départ
-                'plan_id' => $perDelivery ? null : $data['plan_id'],
+                'plan_id' => $plan?->id,
                 'trial_ends_at' => ! $perDelivery && $trialDays > 0 ? now()->addDays($trialDays)->toDateString() : null,
             ]);
             $company->forceFill(['source' => self::SOURCE, 'signup_ip' => $ip, 'billing_mode' => $perDelivery ? DeliveryBilling::DELIVERY : DeliveryBilling::SUBSCRIPTION])->save();

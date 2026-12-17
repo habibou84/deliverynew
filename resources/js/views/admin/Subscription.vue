@@ -32,6 +32,65 @@
         </div>
       </div>
 
+      <!-- Formule gratuite : passer à une formule payante, active dès le paiement validé -->
+      <div v-if="summary.upgrade_offers?.length" class="card space-y-3 p-4 text-sm">
+        <div>
+          <h2 class="font-semibold">🚀 Passer à une formule payante</h2>
+          <p class="text-slate-600">
+            Vous êtes sur la formule {{ summary.plan.name }}. Le reste de la période en cours est à payer tout de suite ; la nouvelle formule
+            s'applique dès que le paiement est confirmé, puis elle se renouvelle à chaque période.
+          </p>
+        </div>
+        <p v-if="summary.pending_plan" class="rounded bg-amber-50 p-2 text-amber-900">
+          Formule {{ summary.pending_plan.plan_name }} demandée : facture {{ summary.pending_plan.number }} de {{ money(summary.pending_plan.total - (summary.pending_plan.amount_paid ?? 0)) }} à payer
+          (voir « Factures » ci-dessous). Elle s'applique dès le paiement confirmé.
+        </p>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div v-for="o in summary.upgrade_offers" :key="o.id" class="flex flex-col gap-1 rounded-lg border p-3">
+            <p class="font-semibold">{{ o.name }}</p>
+            <p class="text-base font-bold">{{ money(o.price_monthly) }} / mois</p>
+            <p v-if="o.description" class="text-slate-600">{{ o.description }}</p>
+            <p class="flex-1 text-xs text-slate-600">
+              {{ o.included_orders !== null ? `${o.included_orders} courses incluses par mois` : 'Courses illimitées' }}
+              <template v-if="o.max_couriers"> · {{ o.max_couriers }} livreur{{ o.max_couriers > 1 ? 's' : '' }}</template>
+              <template v-else> · livreurs illimités</template>
+            </p>
+            <p class="text-xs">Aujourd'hui : <b>{{ money(o.amount) }}</b> jusqu'au {{ day(o.to) }}</p>
+            <button class="btn-primary !py-1" :disabled="choosing" @click="upgrade(o)">Prendre cette formule</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Livreurs gardés si la formule payante n'est pas payée (retour à la formule par défaut) -->
+      <div v-if="summary.fallback?.couriers && !summary.fallback.current" :class="['card space-y-3 p-4 text-sm', summary.billing.amount_due ? 'ring-2 ring-amber-300' : '']">
+        <div>
+          <h2 class="font-semibold">🛵 Vos livreurs avec la formule {{ summary.fallback.name }}</h2>
+          <p class="text-slate-600">
+            Une facture impayée {{ summary.prepaid?.grace_days ?? 3 }} jours après son échéance ramène votre entreprise à la formule {{ summary.fallback.name }},
+            qui permet {{ summary.fallback.couriers.limit }} livreur{{ summary.fallback.couriers.limit > 1 ? 's' : '' }} actif{{ summary.fallback.couriers.limit > 1 ? 's' : '' }}
+            (vous en avez {{ summary.fallback.couriers.active }}). Choisissez ceux que vous gardez : les autres seront suspendus à minuit, sans rien perdre,
+            et réactivés dès que vous reprenez une formule payante. Un livreur qui a encore des colis ou de l'argent à remettre termine d'abord.
+          </p>
+        </div>
+        <ul class="divide-y rounded-lg border">
+          <li v-for="c in summary.fallback.couriers.list" :key="c.id" class="flex items-center justify-between gap-2 p-2">
+            <label class="flex items-center gap-2">
+              <input type="checkbox" :checked="keptIds.includes(c.id)" :disabled="!keptIds.includes(c.id) && keptIds.length >= summary.fallback.couriers.limit" @change="toggleKept(c.id)">
+              <span>{{ c.name }}</span>
+            </label>
+            <span :class="['text-xs', c.kept ? 'text-emerald-700' : 'text-slate-500']">{{ c.kept ? 'Gardé' : 'Suspendu' }}</span>
+          </li>
+        </ul>
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs text-slate-600">Sans choix de votre part : ceux qui ont des colis ou de l'argent, puis ceux qui ont le plus livré ces 30 derniers jours.</p>
+          <button class="btn-secondary !py-1" :disabled="savingKept" @click="saveKept">Enregistrer mon choix</button>
+        </div>
+      </div>
+      <p v-if="summary.fallback?.leaving?.length" class="card p-3 text-sm text-amber-900 ring-2 ring-amber-200">
+        Au-delà des livreurs de votre formule : {{ summary.fallback.leaving.map((c) => c.name).join(', ') }} termine{{ summary.fallback.leaving.length > 1 ? 'nt' : '' }}
+        les courses en cours, puis {{ summary.fallback.leaving.length > 1 ? 'leurs comptes seront suspendus' : 'son compte sera suspendu' }}. Aucune nouvelle course ne leur est confiée.
+      </p>
+
       <!-- À payer -->
       <div v-if="summary.billing.amount_due" :class="['card p-4 space-y-2', summary.billing.state === 'ok' ? '' : 'ring-2', ringClass]">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -125,13 +184,17 @@
           <h2 class="font-semibold">💳 Tout est payé d'avance</h2>
           <p class="text-slate-600">
             Votre abonnement se paie avant chaque {{ summary.billing_period.cycle === 'weekly' ? 'semaine' : 'mois' }} : la facture arrive quelques jours avant, à payer le premier jour
-            ({{ summary.prepaid.grace_days }} jours de délai, ensuite plus de nouvelles courses jusqu'au paiement). Un achat en plus se paie tout de suite et compte dès que le paiement est confirmé.
+            ({{ summary.prepaid.grace_days }} jours de délai, ensuite
+            {{ summary.fallback ? `retour à la formule ${summary.fallback.name}` : 'plus de nouvelles courses jusqu\'au paiement' }}).
+            Un achat en plus se paie tout de suite et compte dès que le paiement est confirmé.
           </p>
         </div>
         <div v-if="summary.prepaid.quota">
           <div class="mb-1 flex justify-between"><span>Courses de la période</span><b>{{ summary.prepaid.quota.left }} restantes sur {{ summary.prepaid.quota.included + summary.prepaid.quota.packs }}</b></div>
           <div class="h-2.5 overflow-hidden rounded-full bg-slate-100"><div :class="['h-full rounded-full', quotaPercent >= 80 ? 'bg-amber-500' : 'bg-emerald-600']" :style="{ width: `${quotaPercent}%` }" /></div>
-          <p v-if="!summary.prepaid.quota.left" class="mt-2 rounded bg-red-50 p-2 text-red-800">Plus de nouvelles courses pour cette période : achetez un pack de courses.</p>
+          <p v-if="!summary.prepaid.quota.left" class="mt-2 rounded bg-red-50 p-2 text-red-800">
+            Plus de nouvelles courses pour cette période : {{ summary.plan.is_free ? 'passez à une formule payante.' : 'achetez un pack de courses.' }}
+          </p>
         </div>
         <p v-if="summary.prepaid.extra_couriers" class="text-slate-600">Livreurs en plus achetés : <b>{{ summary.prepaid.extra_couriers }}</b> (repris à chaque renouvellement).</p>
         <div v-if="summary.prepaid.purchases.length" class="grid gap-2 sm:grid-cols-3">
@@ -343,7 +406,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import http, { apiErrorMessage } from '../../bootstrap/axios'
 import InvoiceStatus from '../../components/InvoiceStatus.vue'
@@ -507,7 +570,46 @@ async function stopApps(a, question) {
 onMounted(load)
 
 // Achats payés tout de suite : la facture est créée, puis le paiement Wave s'ouvre
-const PURCHASE_ICONS = { courier: '🛵', orders: '📦', ai_points: '✨', pro_pack: '🚀' }
+const PURCHASE_ICONS = { courier: '🛵', orders: '📦', ai_points: '✨', pro_pack: '🚀', plan: '🚀' }
+const day = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
+
+// Formule gratuite : formule payante demandée, appliquée dès le paiement confirmé
+async function upgrade(offer) {
+  if (!await confirmDialog(`Prendre la formule ${offer.name} ? ${money(offer.amount)} à payer maintenant jusqu'au ${day(offer.to)}, puis ${money(offer.price_monthly)} par mois. Elle s'applique dès le paiement confirmé.`)) return
+  choosing.value = true
+  try {
+    const invoice = (await http.post('/subscription/upgrade', { plan_id: offer.id })).data.data.invoice
+    await Promise.all([load(), useAuthStore().fetchUser().catch(() => {})])
+    if (invoice.status === 'open' && summary.value.wave) {
+      openWave(invoice)
+    } else {
+      toasts.success(invoice.status === 'paid' ? `Formule ${offer.name} en place.` : `Facture ${invoice.number} à payer : la formule ${offer.name} s'applique dès le paiement.`)
+    }
+  } catch (e) {
+    toasts.error(apiErrorMessage(e))
+  } finally {
+    choosing.value = false
+  }
+}
+
+// Livreurs gardés en cas de retour à la formule par défaut : choix de l'entreprise (au plus sa limite)
+const keptIds = ref([])
+const savingKept = ref(false)
+watch(() => summary.value?.fallback?.couriers, (c) => { keptIds.value = c ? c.list.filter((x) => x.chosen).map((x) => x.id) : [] }, { immediate: true })
+function toggleKept(id) {
+  keptIds.value = keptIds.value.includes(id) ? keptIds.value.filter((x) => x !== id) : [...keptIds.value, id]
+}
+async function saveKept() {
+  savingKept.value = true
+  try {
+    summary.value.fallback = (await http.put('/subscription/kept-couriers', { courier_ids: keptIds.value })).data.data
+    toasts.success('Choix enregistré.')
+  } catch (e) {
+    toasts.error(apiErrorMessage(e))
+  } finally {
+    savingKept.value = false
+  }
+}
 const buying = ref(false)
 const quotaPercent = computed(() => {
   const q = summary.value?.prepaid?.quota

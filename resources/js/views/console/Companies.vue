@@ -149,7 +149,7 @@
             <option :value="null">Illimité (aucune limite, aucune facture)</option>
             <option v-for="p in plans" :key="p.id" :value="p.id">{{ p.name }} · {{ money(p.price_monthly) }} / mois</option>
           </select>
-          <p v-if="form.plan_id && trialDays" class="text-xs text-slate-600 mt-1">Essai gratuit de {{ trialDays }} jours, puis facturation mensuelle.</p>
+          <p v-if="form.plan_id && trialDays && plans.find((p) => p.id === form.plan_id)?.price_monthly" class="text-xs text-slate-600 mt-1">Essai gratuit de {{ trialDays }} jours, puis facturation mensuelle.</p>
           <p v-if="!plans.length" class="text-xs text-slate-600 mt-1"><RouterLink to="/console/formules" class="text-blue-600">Créer les formules</RouterLink> pour les proposer ici.</p>
         </div>
         <fieldset class="border rounded p-3 space-y-2">
@@ -262,6 +262,8 @@ async function openCreate() {
   const { data } = await http.get('/console/plans')
   plans.value = data.data.filter((p) => p.is_active)
   trialDays.value = data.meta.trial_days
+  // Formule par défaut cochée d'avance
+  form.plan_id = plans.value.find((p) => p.is_default)?.id ?? null
 }
 
 // Adresse proposée d'après le nom, tant qu'elle n'a pas été modifiée

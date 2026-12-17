@@ -122,6 +122,9 @@ class Subscription
                 'max_couriers' => $plan->max_couriers,
                 'extra_courier_price' => $plan->allowsExtraCouriers() ? $plan->extra_courier_price : null,
                 'pricing' => $plan->pricing ?: Plan::FLAT,
+                // Formule gratuite (0 F, courses incluses = limite) ; formule par défaut des nouvelles entreprises
+                'is_free' => $plan->isFree(),
+                'is_default' => (bool) $plan->is_default,
                 'percent_rate' => $plan->percent_rate,
                 'percent_min' => (int) $plan->percent_min,
                 'percent_max' => $plan->percent_max,
