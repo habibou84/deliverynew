@@ -39,6 +39,8 @@ class CompanySignupController extends Controller
             'open' => $open,
             'domain' => Tenancy::enabled() ? Tenancy::domain() : null,
             'trial_days' => (int) config('platform.trial_days'),
+            // Formule cochée d'avance (formule par défaut de la console)
+            'default_plan_id' => $open && ! $this->signup->perDelivery() ? Plan::fallback()?->id : null,
             // À la course livrée : tout le travail manuel gratuit, Pro en packs de courses ; pas de formule à choisir
             'delivery' => $open && $this->signup->perDelivery() ? ['welcome' => DeliveryBilling::settings()['welcome'], 'packs' => app(DeliveryBilling::class)->packs()] : null,
             'plans' => $open && ! $this->signup->perDelivery() ? $this->signup->plans()->map(fn (Plan $p) => [
@@ -87,7 +89,8 @@ class CompanySignupController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:255'],
             'slug' => ['required', ...Company::slugRules()],
-            'plan_id' => [$this->signup->perDelivery() ? 'nullable' : 'required', 'integer', Rule::exists('plans', 'id')->where('is_active', true)],
+            // Sans choix : la formule par défaut, s'il y en a une
+            'plan_id' => [$this->signup->perDelivery() || Plan::fallback() !== null ? 'nullable' : 'required', 'integer', Rule::exists('plans', 'id')->where('is_active', true)],
             'admin_name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', new PhoneNumber],
             'email' => ['nullable', 'email', 'max:255'],

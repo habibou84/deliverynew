@@ -142,7 +142,8 @@ class DeliveryChooser
     private function candidates(Order $order, Company $company, CarbonImmutable $now, array $exclude): Collection
     {
         $absent = [...$this->planning->absentOn($company->id, $now->toDateString()), ...$exclude];
-        $couriers = Courier::forCompany($company->id)->where('is_available', true)
+        // Livreur en attente de suspension (formule par défaut) : plus de nouvelle course
+        $couriers = Courier::forCompany($company->id)->where('is_available', true)->whereNull('plan_suspension_due_at')
             ->with(['user.company', 'zones', 'activeAssignments' => fn ($q) => $q->where('type', AssignmentType::Delivery->value)
                 ->with(['order' => fn ($o) => $o->withoutGlobalScopes()->select('id', 'delivery_zone_id', 'cod_amount')])])
             ->get()

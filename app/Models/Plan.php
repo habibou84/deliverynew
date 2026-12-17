@@ -24,6 +24,7 @@ class Plan extends Model
         'feature_options',
         'apps',
         'is_active',
+        'is_default',
         'position',
         'pricing',
         'percent_rate',
@@ -54,6 +55,7 @@ class Plan extends Model
             'feature_options' => 'array',
             'apps' => 'array',
             'is_active' => 'boolean',
+            'is_default' => 'boolean',
             'position' => 'integer',
             'percent_rate' => 'integer',
             'percent_min' => 'integer',
@@ -95,6 +97,21 @@ class Plan extends Model
     public function allowsExtraCouriers(): bool
     {
         return $this->max_couriers !== null && $this->extra_courier_price !== null;
+    }
+
+    /**
+     * Formule par défaut : attribuée aux nouvelles entreprises et reprise quand une formule payante n'est pas payée
+     * (une seule, active). Null : aucune, comme avant.
+     */
+    public static function fallback(): ?self
+    {
+        return self::query()->where('is_default', true)->where('is_active', true)->first();
+    }
+
+    /** Formule gratuite : forfait à 0 F (jamais de facture) ; ses courses incluses sont une limite par période */
+    public function isFree(): bool
+    {
+        return ! $this->isPercent() && (int) $this->price_monthly === 0;
     }
 
     public function isPercent(): bool

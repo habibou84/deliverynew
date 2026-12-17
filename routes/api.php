@@ -640,6 +640,8 @@ Route::prefix('v1')->name('v1.')->group(function () {
         Route::delete('subscription/apps/{platform}', [SubscriptionController::class, 'stopApps'])->middleware('can:settings.manage')->name('subscription.apps.stop');
         Route::get('subscription/invoices/{invoice}', [SubscriptionController::class, 'invoice'])->middleware('can:settings.manage')->name('subscription.invoice');
         Route::post('subscription/plan', [SubscriptionController::class, 'choosePlan'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.plan');
+        Route::post('subscription/upgrade', [SubscriptionController::class, 'upgrade'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.upgrade');
+        Route::put('subscription/kept-couriers', [SubscriptionController::class, 'keepCouriers'])->middleware(['can:settings.manage', 'throttle:20,1'])->name('subscription.kept-couriers');
         Route::post('subscription/purchases', [SubscriptionController::class, 'purchase'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.purchase');
         Route::delete('subscription/purchases/{invoice}', [SubscriptionController::class, 'cancelPurchase'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('subscription.purchase.cancel');
         Route::post('subscription/pro/intro-seen', [SubscriptionController::class, 'proIntroSeen'])->name('subscription.pro.intro-seen');
