@@ -92,12 +92,13 @@
                     <div class="flex flex-wrap items-baseline justify-between gap-2">
                       <span class="font-semibold">{{ p.name }}</span>
                       <span v-if="p.percent_summary" class="font-bold">À la livraison</span>
+                      <span v-else-if="!p.price_monthly" class="font-bold">Gratuit</span>
                       <span v-else class="font-bold">{{ money(p.price_monthly) }} <span class="text-sm font-normal text-slate-600">/ mois</span></span>
                     </div>
                     <p v-if="p.description" class="text-sm text-slate-600">{{ p.description }}</p>
                     <p class="mt-1 text-xs text-slate-600">
                       <template v-if="p.percent_summary">{{ p.percent_summary }}</template>
-                      <template v-else>{{ p.included_orders ? `${p.included_orders} courses incluses` : 'Courses illimitées' }}</template><template v-if="!p.percent_summary && p.included_orders && p.overage_per_order">, puis {{ money(p.overage_per_order) }} la course</template>
+                      <template v-else>{{ p.included_orders ? `${p.included_orders} courses ${p.price_monthly ? 'incluses' : 'par mois'}` : 'Courses illimitées' }}</template><template v-if="!p.percent_summary && p.included_orders && p.overage_per_order">, puis {{ money(p.overage_per_order) }} la course</template>
                       · {{ p.max_couriers ? `${p.max_couriers} livreurs` : 'livreurs illimités' }}
                       <template v-if="p.features.length"> · {{ p.features.join(', ') }}</template>
                     </p>
@@ -273,8 +274,9 @@ onMounted(async () => {
   } catch {
     options.value = { open: false, plans: [] }
   }
-  // Formule choisie sur la page des tarifs (?formule=…), sinon la première
+  // Formule choisie sur la page des tarifs (?formule=…), sinon la formule par défaut, sinon la première
   const chosen = Number(new URLSearchParams(window.location.search).get('formule'))
-  if (options.value.plans?.length) form.plan_id = options.value.plans.find((p) => p.id === chosen)?.id ?? options.value.plans[0].id
+  const plans = options.value.plans ?? []
+  if (plans.length) form.plan_id = (plans.find((p) => p.id === chosen) ?? plans.find((p) => p.id === options.value.default_plan_id) ?? plans[0]).id
 })
 </script>

@@ -224,6 +224,25 @@ Les entreprises peuvent aussi **s'inscrire seules** sur `https://admin.jibiat.co
 `jibiat.com` (bouton « Essayer gratuitement »). Dans la console, **Entreprises** > « Inscription en
 ligne » : **Fermer** pour la suspendre ; il faut au moins une formule active dans **Formules**.
 
+### Formule par défaut (par exemple « Gratuit »)
+
+Dans **Formules**, la case **Formule par défaut** (une seule formule, forcément proposée) :
+
+- les nouvelles entreprises la reçoivent (inscription en ligne sans choix, formule cochée d'avance dans la console) ;
+- une formule à **0 F** est une formule gratuite : jamais de facture, pas d'essai ; ses **courses incluses par mois**
+  sont une limite (courses créées dans le mois, hors annulées : au-delà, plus de nouvelles courses jusqu'au mois
+  suivant) et ses **livreurs actifs au plus** aussi ;
+- sur la formule gratuite, l'entreprise passe seule à une formule payante (« Mon abonnement ») : elle paie le reste de
+  la période en cours et la formule **s'applique au paiement validé**, puis se renouvelle comme d'habitude ;
+- une formule payante **impayée** après le délai de grâce ne bloque plus les courses : la nuit (`billing:downgrade`,
+  00 h 10), l'entreprise **revient à la formule par défaut**. Les factures impayées sans paiement sont annulées (leurs
+  lignes en attente repartent sur la suivante). Les livreurs au-delà de la limite sont suspendus : d'abord gardés ceux
+  choisis par l'entreprise dans « Mon abonnement », puis ceux qui ont des colis ou de l'argent à remettre, puis ceux
+  qui ont le plus livré sur 30 jours. Un livreur encore occupé ne reçoit plus de course et n'est suspendu qu'une fois
+  libre (vérifié chaque heure). Ils sont réactivés dès que l'entreprise reprend une formule payante.
+
+Sans formule par défaut, rien ne change : impayé, plus de nouvelles courses après le délai de grâce.
+
 ---
 
 ## Domaines personnalisés (marque blanche)

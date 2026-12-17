@@ -75,9 +75,12 @@ class OrderService
         }
         // Courses de la période payée d'avance épuisées (formule + packs)
         if ($merchant->company && ($quota = app(Billing::class)->orderQuota($merchant->company)) !== null && $quota['left'] <= 0) {
-            throw new BusinessRuleException($actor->merchant_id
-                ? 'La création de courses est momentanément suspendue. Contactez votre entreprise de livraison.'
-                : 'Les courses comprises dans votre formule pour cette période sont épuisées : achetez un pack de courses dans « Mon abonnement ».');
+            $plan = $merchant->company->plan;
+            throw new BusinessRuleException(match (true) {
+                (bool) $actor->merchant_id => 'La création de courses est momentanément suspendue. Contactez votre entreprise de livraison.',
+                (bool) $plan?->isFree() => "Les {$quota['included']} courses de la formule « {$plan->name} » pour cette période sont atteintes : passez à une formule payante dans « Mon abonnement ».",
+                default => 'Les courses comprises dans votre formule pour cette période sont épuisées : achetez un pack de courses dans « Mon abonnement ».',
+            });
         }
 
         return DB::transaction(function () use ($actor, $merchant, $data, $source) {

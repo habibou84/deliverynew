@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\PlatformFeature;
 use App\Http\Controllers\Controller;
+use App\Models\Company;
+use App\Models\Courier;
 use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Models\PlatformSetting;
@@ -13,6 +15,7 @@ use App\Services\Platform\AppOptions;
 use App\Services\Platform\Billing;
 use App\Services\Platform\BillingSettings;
 use App\Services\Platform\DeliveryBilling;
+use App\Services\Platform\PlanCouriers;
 use App\Services\Platform\Subscription;
 use App\Services\Platform\WavePayments;
 use App\Services\Platform\WaveSettings;
@@ -26,7 +29,7 @@ use Illuminate\Validation\Rule;
  */
 class SubscriptionController extends Controller
 {
-    public function show(Request $request, Subscription $subscription, Billing $billing, WaveSettings $wave): JsonResponse
+    public function show(Request $request, Subscription $subscription, Billing $billing, WaveSettings $wave, PlanCouriers $couriers): JsonResponse
     {
         $company = $request->user()->company;
         abort_if($company === null, 404, 'Aucune entreprise.');
@@ -37,9 +40,14 @@ class SubscriptionController extends Controller
             'payment_instructions' => PlatformSetting::get('payment_instructions'),
             // Formule à choisir : celles proposées, avec leurs conditions
             'plan_offers' => $company->awaitsPlan() ? Plan::query()->where('is_active', true)->orderBy('position')->orderBy('price_monthly')->get()
-                ->map(fn (Plan $p) => ['id' => $p->id, 'name' => $p->name, 'description' => $p->description, 'pricing' => $p->pricing ?: Plan::FLAT,
-                    'price_monthly' => $p->price_monthly, 'included_orders' => $p->included_orders, 'overage_per_order' => $p->overage_per_order,
-                    'max_couriers' => $p->max_couriers, 'percent_rate' => $p->percent_rate])->values() : null,
+                ->map(fn (Plan $p) => self::offer($p))->values() : null,
+            // Sur la formule gratuite : formules payantes, avec le prix du reste de la période (active au paiement)
+            'upgrade_offers' => ($offers = $billing->upgradeOffers($company)) === null ? null
+                : array_map(fn (array $o) => [...self::offer($o['plan']), 'amount' => $o['amount'], 'from' => $o['from'], 'to' => $o['to']], $offers),
+            'pending_plan' => ($pending = PlatformInvoice::query()->where('company_id', $company->id)->where('kind', PlatformInvoice::PLAN)->unpaid()->latest('id')->first())
+                ? ConsoleBillingController::invoiceData($pending) : null,
+            // Formule par défaut, reprise si la formule payante n'est pas payée, et livreurs qui resteraient actifs
+            'fallback' => self::fallback($company, $couriers),
             // Paiement par le lien marchand Wave (QR code pour payer depuis un ordinateur)
             'wave' => $wave->enabled() ? ['qr_url' => $wave->qrUrl()] : null,
             // Paiements Wave annoncés et pas encore vérifiés, par facture
@@ -175,6 +183,38 @@ class SubscriptionController extends Controller
     }
 
     /**
+     * Sur la formule gratuite, l'entreprise prend une formule payante : facture du reste de la période, la formule
+     * s'applique dès le paiement validé.
+     */
+    public function upgrade(Request $request, Billing $billing): JsonResponse
+    {
+        $company = $request->user()->company;
+        abort_if($company === null, 404, 'Aucune entreprise.');
+        $data = $request->validate(['plan_id' => ['required', 'integer', Rule::exists('plans', 'id')->where('is_active', true)]], [], ['plan_id' => 'formule']);
+        $invoice = $billing->upgrade($company, Plan::findOrFail($data['plan_id']));
+
+        return response()->json(['data' => ['invoice' => ConsoleBillingController::invoiceData($invoice)]], 201);
+    }
+
+    /**
+     * Livreurs que l'entreprise garde si elle repasse à la formule par défaut (au plus sa limite).
+     */
+    public function keepCouriers(Request $request, PlanCouriers $couriers): JsonResponse
+    {
+        $company = $request->user()->company;
+        abort_if($company === null, 404, 'Aucune entreprise.');
+        $limit = Plan::fallback()?->max_couriers;
+        abort_if($limit === null, 404, 'Aucune limite de livreurs à préparer.');
+        $data = $request->validate([
+            'courier_ids' => ['present', 'array', 'max:'.$limit],
+            'courier_ids.*' => ['integer', 'distinct', Rule::exists('couriers', 'id')->where('company_id', $company->id)],
+        ], ['courier_ids.max' => "Votre entreprise pourra garder {$limit} livreur(s) au plus."], ['courier_ids' => 'livreurs gardés']);
+        $couriers->keep($company, array_map('intval', $data['courier_ids']));
+
+        return response()->json(['data' => self::fallback($company, $couriers)]);
+    }
+
+    /**
      * « Payer avec Wave » : le paiement est annoncé (le validateur est prévenu), puis le lien et le QR code s'affichent.
      */
     public function waveStart(Request $request, PlatformInvoice $invoice, WavePayments $payments, WaveSettings $wave): JsonResponse
@@ -208,6 +248,49 @@ class SubscriptionController extends Controller
         abort_unless($payment->company_id === $request->user()->company_id, 404, 'Paiement introuvable.');
 
         return response()->json(['data' => self::wavePayment($payments->claim($payment), $wave)]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function offer(Plan $p): array
+    {
+        return ['id' => $p->id, 'name' => $p->name, 'description' => $p->description, 'pricing' => $p->pricing ?: Plan::FLAT,
+            'price_monthly' => $p->price_monthly, 'included_orders' => $p->included_orders, 'overage_per_order' => $p->overage_per_order,
+            'max_couriers' => $p->max_couriers, 'percent_rate' => $p->percent_rate];
+    }
+
+    /**
+     * Formule par défaut vue d'une entreprise qui n'y est pas : ses limites, et ses livreurs actifs dans l'ordre où ils
+     * seraient gardés (choix de l'entreprise d'abord) quand ils dépassent sa limite. Livreurs en attente de
+     * suspension (déjà repassée à cette formule) : ceux qui terminent leurs courses.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function fallback(Company $company, PlanCouriers $couriers): ?array
+    {
+        $plan = Plan::fallback();
+        if ($plan === null) {
+            return null;
+        }
+        $preview = $couriers->preview($company, $plan);
+        $leaving = Courier::withoutGlobalScopes()->where('company_id', $company->id)->whereNotNull('plan_suspension_due_at')->with('user:id,name')->get();
+
+        return [
+            'id' => $plan->id,
+            'name' => $plan->name,
+            'current' => $company->plan_id === $plan->id,
+            'max_couriers' => $plan->max_couriers,
+            'included_orders' => $plan->included_orders,
+            'couriers' => $preview === null ? null : [
+                'limit' => $preview['limit'],
+                'active' => $preview['active'],
+                'list' => $couriers->ranked($company)->map(fn (Courier $c) => [
+                    'id' => $c->id, 'name' => $c->user?->name, 'chosen' => (bool) $c->kept_on_free, 'kept' => in_array($c->id, $preview['kept'], true),
+                ])->values(),
+            ],
+            'leaving' => $leaving->map(fn (Courier $c) => ['id' => $c->id, 'name' => $c->user?->name])->values(),
+        ];
     }
 
     /**

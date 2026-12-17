@@ -13,6 +13,7 @@ use App\Models\CourierAbsence;
 use App\Models\Order;
 use App\Models\OrderAssignment;
 use App\Models\User;
+use App\Services\Platform\PlanCouriers;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
@@ -49,6 +50,10 @@ class OrderDispatcher
 
             if ($courier->company_id !== $order->company_id || ! $courier->user?->isActive()) {
                 throw new BusinessRuleException('Ce livreur n\'est pas disponible pour cette entreprise.', 'courier_id');
+            }
+            // Au-delà des livreurs de la formule : il termine ce qu'il a en main, puis il est suspendu
+            if (PlanCouriers::leaving($courier)) {
+                throw new BusinessRuleException('Ce livreur dépasse le nombre de livreurs de votre formule : il termine ses courses en cours, puis son compte est suspendu. Voir « Mon abonnement ».', 'courier_id');
             }
 
             if (! in_array($from, self::ALLOWED_FROM[$type->value], true)) {
