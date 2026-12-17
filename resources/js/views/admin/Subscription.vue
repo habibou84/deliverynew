@@ -15,7 +15,7 @@
       <div v-if="summary.plan_offers" class="card space-y-3 p-4 text-sm ring-2 ring-red-300">
         <div>
           <h2 class="font-semibold">Choisissez votre formule</h2>
-          <p class="text-slate-600">La création de courses est suspendue tant qu'aucune formule n'est choisie. La formule commence aujourd'hui : le reste de la période en cours est à payer tout de suite.</p>
+          <p class="text-slate-600">La création de courses est suspendue tant qu'aucune formule n'est choisie. La formule commence aujourd'hui pour 30 jours, à payer tout de suite.</p>
         </div>
         <p v-if="!summary.plan_offers.length" class="text-slate-600">Aucune formule n'est proposée pour le moment : contactez-nous.</p>
         <div class="grid gap-3 sm:grid-cols-2">
@@ -37,8 +37,8 @@
         <div>
           <h2 class="font-semibold">🚀 Passer à une formule payante</h2>
           <p class="text-slate-600">
-            Vous êtes sur la formule {{ summary.plan.name }}. Le reste de la période en cours est à payer tout de suite ; la nouvelle formule
-            s'applique dès que le paiement est confirmé, puis elle se renouvelle à chaque période.
+            Vous êtes sur la formule {{ summary.plan.name }}. La nouvelle formule se paie pour 30 jours entiers (pas de prorata) : elle
+            s'applique dès que le paiement est confirmé et ses 30 jours commencent ce jour-là, puis elle se renouvelle.
           </p>
         </div>
         <p v-if="summary.pending_plan" class="rounded bg-amber-50 p-2 text-amber-900">
@@ -306,7 +306,7 @@
           </label>
         </div>
         <p v-if="summary.billing_period.next_cycle" class="rounded bg-amber-50 p-2 text-amber-900">
-          Passage {{ summary.billing_period.next_cycle === 'weekly' ? 'à la semaine' : 'au mois' }} le lundi {{ date(summary.billing_period.next_cycle_from) }}. D'ici là, la facturation continue {{ summary.billing_period.cycle === 'weekly' ? 'à la semaine' : 'au mois' }}.
+          Passage {{ summary.billing_period.next_cycle === 'weekly' ? 'à la semaine' : 'au mois' }} au renouvellement du {{ date(summary.billing_period.next_cycle_from) }}. D'ici là, la facturation continue {{ summary.billing_period.cycle === 'weekly' ? 'à la semaine' : 'au mois' }}.
         </p>
         <p class="text-xs text-slate-600">Seules les courses prises en charge sont facturées : ramassées par un livreur ou préparées à l'entrepôt. Une course annulée, refusée ou jamais traitée n'est pas comptée.</p>
       </div>
@@ -454,8 +454,8 @@ const cheapest = computed(() => {
 })
 
 const CYCLES = [
-  { value: 'monthly', label: 'Au mois', help: 'Payé d\'avance : la facture arrive 5 jours avant le mois, à payer le 1er.' },
-  { value: 'weekly', label: 'À la semaine', help: 'Payé d\'avance : la facture arrive 2 jours avant la semaine, à payer le lundi.' },
+  { value: 'monthly', label: 'Au mois', help: 'Payé d\'avance pour 30 jours : la facture arrive 5 jours avant, à payer le premier jour.' },
+  { value: 'weekly', label: 'À la semaine', help: 'Payé d\'avance pour 7 jours : la facture arrive 2 jours avant, à payer le premier jour.' },
 ]
 // Rythme choisi : le prochain s'il change, sinon celui en cours
 const chosenCycle = computed(() => summary.value?.billing_period.next_cycle ?? summary.value?.billing_period.cycle)
@@ -466,7 +466,7 @@ async function changeCycle(cycle) {
   try {
     const { data } = await http.put('/subscription/billing-cycle', { billing_cycle: cycle })
     summary.value = { ...summary.value, ...data.data }
-    toasts.success(data.data.billing_period.next_cycle ? `Facturation ${cycle === 'weekly' ? 'à la semaine' : 'au mois'} à partir du lundi ${date(data.data.billing_period.next_cycle_from)}.` : 'Rythme de facturation inchangé.')
+    toasts.success(data.data.billing_period.next_cycle ? `Facturation ${cycle === 'weekly' ? 'à la semaine' : 'au mois'} à partir du ${date(data.data.billing_period.next_cycle_from)}.` : 'Rythme de facturation inchangé.')
   } catch (e) {
     toasts.error(apiErrorMessage(e))
     await load()
@@ -635,7 +635,7 @@ async function buy(p) {
   }
 }
 
-// Entreprise sans formule : elle choisit la sienne, puis paie le reste de la période en cours
+// Entreprise sans formule : elle choisit la sienne, puis paie ses 30 premiers jours
 const choosing = ref(false)
 async function choosePlan(offer) {
   if (!await confirmDialog(`Choisir la formule ${offer.name} ? Elle commence aujourd'hui. Pour en changer ensuite, il faudra nous contacter.`)) return

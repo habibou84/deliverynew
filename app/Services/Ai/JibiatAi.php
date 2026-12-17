@@ -321,7 +321,7 @@ class JibiatAi
      *
      * @return array{amount: int, lines: list<array<string, mixed>>, recharge_ids: list<int>}
      */
-    public function billable(Company $company, CarbonImmutable $first, CarbonImmutable $last, string $cycle = PlatformInvoice::MONTHLY): array
+    public function billable(Company $company, CarbonImmutable $first, CarbonImmutable $last, string $cycle = PlatformInvoice::MONTHLY, int $monthDays = 0): array
     {
         $tz = $this->tz($company);
         $lines = [];
@@ -343,7 +343,7 @@ class JibiatAi
                 $to = $stop ? min($last->startOfDay(), $stop) : $last->startOfDay();
                 $days = $to < $from ? 0 : (int) $from->diffInDays($to) + 1;
                 if ($days > 0) {
-                    $perDay = $cycle === PlatformInvoice::WEEKLY ? $tier['price'] * 12 / 52 / 7 : $tier['price'] / $first->daysInMonth;
+                    $perDay = $cycle === PlatformInvoice::WEEKLY ? $tier['price'] * 12 / 52 / 7 : $tier['price'] / ($monthDays ?: $first->daysInMonth);
                     $lines[] = ['kind' => 'subscription', 'label' => $tier['name'], 'days' => $days, 'price' => $tier['price'], 'amount' => (int) round($days * $perDay)];
                 }
             }
