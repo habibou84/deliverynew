@@ -99,7 +99,7 @@
                 <option value="monthly">Au mois</option>
                 <option value="weekly">À la semaine</option>
               </select>
-              <p v-if="company.subscription.billing_period.next_cycle" class="mt-1 text-xs text-amber-700">Changement le lundi {{ company.subscription.billing_period.next_cycle_from }}.</p>
+              <p v-if="company.subscription.billing_period.next_cycle" class="mt-1 text-xs text-amber-700">Changement au renouvellement du {{ company.subscription.billing_period.next_cycle_from }}.</p>
             </div>
           </div>
           <form v-if="can('owner')" class="space-y-3" @submit.prevent="saveSubscription">

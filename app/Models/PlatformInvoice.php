@@ -106,12 +106,16 @@ class PlatformInvoice extends Model
     }
 
     /**
-     * Période lisible : « octobre 2026 » ou « semaine du 19/10 au 25/10/2026 ».
+     * Période lisible : « du 17/12/2026 au 15/01/2027 » (période glissante), « octobre 2026 » ou « semaine du 19/10 au
+     * 25/10/2026 ».
      */
     public function periodLabel(): string
     {
         if ($this->isPurchase()) {
             return 'achat du '.$this->issued_at->format('d/m/Y');
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $this->period)) {
+            return 'du '.$this->period_start->format('d/m/Y').' au '.$this->period_end->format('d/m/Y');
         }
         if ($this->cycle === self::WEEKLY) {
             return 'semaine du '.$this->period_start->format('d/m').' au '.$this->period_end->format('d/m/Y');

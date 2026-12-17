@@ -4,6 +4,7 @@ namespace Tests\Feature\Api;
 
 use App\Enums\AssignmentType;
 use App\Enums\OrderStatus;
+use App\Enums\PlatformFeature;
 use App\Enums\Role;
 use App\Enums\UserStatus;
 use App\Exceptions\BusinessRuleException;
@@ -124,12 +125,12 @@ class DefaultPlanTest extends TestCase
         $this->company->forceFill(['plan_id' => $this->free->id])->save();
         Sanctum::actingAs($this->admin);
         $data = $this->getJson('/api/v1/subscription')->assertOk()->json('data');
-        // 26 jours sur 31 de 31 000 F
-        $this->assertSame(['Pro', 26000, '2026-12-06', '2026-12-31'], [$data['upgrade_offers'][0]['name'], $data['upgrade_offers'][0]['amount'], $data['upgrade_offers'][0]['from'], $data['upgrade_offers'][0]['to']]);
+        // Pas de prorata : 30 jours de 31 000 F
+        $this->assertSame(['Pro', 31000, '2026-12-06', '2027-01-04'], [$data['upgrade_offers'][0]['name'], $data['upgrade_offers'][0]['amount'], $data['upgrade_offers'][0]['from'], $data['upgrade_offers'][0]['to']]);
         $this->assertTrue($data['plan']['is_free']);
 
         $invoice = $this->postJson('/api/v1/subscription/upgrade', ['plan_id' => $this->pro->id])->assertCreated()
-            ->assertJsonPath('data.invoice.total', 26000)->assertJsonPath('data.invoice.kind', 'plan')->json('data.invoice');
+            ->assertJsonPath('data.invoice.total', 31000)->assertJsonPath('data.invoice.kind', 'plan')->json('data.invoice');
         // Pas encore payée : toujours la formule gratuite, rien de bloqué
         $this->assertSame($this->free->id, $this->company->fresh()->plan_id);
         $this->assertFalse(app(Billing::class)->isRestricted($this->company->fresh()));
@@ -137,27 +138,34 @@ class DefaultPlanTest extends TestCase
         // La formule gratuite ne se prend pas comme « formule payante »
         $this->postJson('/api/v1/subscription/upgrade', ['plan_id' => $this->free->id])->assertJsonValidationErrors('plan_id');
 
+        // Payée le 8 : ses 30 jours commencent le 8 (du 08/12 au 06/01)
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 11:00', 'Africa/Abidjan'));
         $this->pay(PlatformInvoice::find($invoice['id']));
         $company = $this->company->fresh();
-        $this->assertSame([$this->pro->id, '2027-01-01'], [$company->plan_id, $company->plan_started_at->toDateString()]);
+        $this->assertSame([$this->pro->id, '2026-12-08'], [$company->plan_id, $company->plan_started_at->toDateString()]);
+        $paid = PlatformInvoice::find($invoice['id']);
+        $this->assertSame(['2026-12-08', '2027-01-06'], [$paid->period_start->toDateString(), $paid->period_end->toDateString()]);
         $this->assertNull(app(Billing::class)->orderQuota($company));
         // Plus de formule payante à prendre seule
         Sanctum::actingAs($this->admin->fresh());
-        $this->getJson('/api/v1/subscription')->assertJsonPath('data.upgrade_offers', null);
+        $this->getJson('/api/v1/subscription')->assertJsonPath('data.upgrade_offers', null)
+            ->assertJsonPath('data.billing_period.period_start', '2026-12-08')->assertJsonPath('data.billing_period.period_end', '2027-01-06');
 
-        // Décembre n'est pas refacturé ; janvier l'est d'avance, en entier
+        // Rien de refacturé d'ici là ; la période du 7 janvier d'avance, en entier
         $this->travelTo(CarbonImmutable::parse('2026-12-27 01:30', 'Africa/Abidjan'));
         $this->artisan('billing:invoice')->assertSuccessful();
-        $this->travelTo(CarbonImmutable::parse('2027-01-01 01:30', 'Africa/Abidjan'));
+        $this->travelTo(CarbonImmutable::parse('2027-01-02 01:30', 'Africa/Abidjan'));
         $this->artisan('billing:invoice')->assertSuccessful();
-        $this->assertSame(0, PlatformInvoice::query()->subscriptions()->where('period', '2026-12')->count());
-        $this->assertSame(31000, PlatformInvoice::query()->subscriptions()->where('period', '2027-01')->sole()->total);
+        $next = PlatformInvoice::query()->subscriptions()->sole();
+        $this->assertSame(['2027-01-07', '2027-01-07', 31000], [$next->period, $next->due_at->toDateString(), $next->total]);
     }
 
     public function test_an_unpaid_plan_goes_back_to_the_default_plan_with_its_couriers(): void
     {
         $this->makeDefault($this->free);
-        $this->company->forceFill(['plan_id' => $this->pro->id])->save();
+        $this->company->forceFill(['plan_id' => $this->pro->id, 'plan_started_at' => '2026-12-06'])->save();
+        // Période du 6 décembre au 4 janvier payée
+        $this->pay(app(Billing::class)->invoiceFor($this->company->fresh(), '2026-12-06', true));
         // Cinq livreurs : A, B (déjà là), C, D, E ; B a des colis en main
         $c = $this->courier('Chantal');
         $d = $this->courier('Didier');
@@ -165,10 +173,10 @@ class DefaultPlanTest extends TestCase
         $held = $this->createOrder([], $this->admin);
         $held->forceFill(['status' => OrderStatus::PickedUp, 'picked_up_at' => now(), 'held_by_courier_id' => $this->courierB->id])->save();
 
-        // Janvier facturé d'avance, pas payé
-        $this->travelTo(CarbonImmutable::parse('2026-12-27 01:30', 'Africa/Abidjan'));
+        // Période suivante (du 5 janvier) facturée d'avance, pas payée
+        $this->travelTo(CarbonImmutable::parse('2026-12-31 01:30', 'Africa/Abidjan'));
         $this->artisan('billing:invoice')->assertSuccessful();
-        $january = PlatformInvoice::query()->subscriptions()->where('period', '2027-01')->sole();
+        $january = PlatformInvoice::query()->subscriptions()->where('period', '2027-01-05')->sole();
 
         // L'entreprise choisit de garder Didier ; l'écran montre qui resterait
         Sanctum::actingAs($this->admin);
@@ -179,15 +187,15 @@ class DefaultPlanTest extends TestCase
         $this->assertEqualsCanonicalizing([$d->id, $this->courierB->id], $kept);
 
         // Rappel : il dit la formule qui prendra le relais, pas un blocage
-        $this->travelTo(CarbonImmutable::parse('2027-01-02 09:00', 'Africa/Abidjan'));
+        $this->travelTo(CarbonImmutable::parse('2027-01-06 09:00', 'Africa/Abidjan'));
         $this->artisan('billing:remind')->assertSuccessful();
-        Notification::assertSentTo($this->admin, fn (PlatformBillingNotice $n) => str_contains($n->toArray($this->admin)['body'], 'formule « Gratuit » le 04/01/2027'));
+        Notification::assertSentTo($this->admin, fn (PlatformBillingNotice $n) => str_contains($n->toArray($this->admin)['body'], 'formule « Gratuit » le 08/01/2027'));
 
-        // Le 4 à minuit : jamais bloquée, repassée à la formule gratuite
-        $this->travelTo(CarbonImmutable::parse('2027-01-03 23:00', 'Africa/Abidjan'));
+        // Le 8 à minuit : jamais bloquée, repassée à la formule gratuite
+        $this->travelTo(CarbonImmutable::parse('2027-01-07 23:00', 'Africa/Abidjan'));
         $this->artisan('billing:downgrade')->assertSuccessful();
         $this->assertSame($this->pro->id, $this->company->fresh()->plan_id);
-        $this->travelTo(CarbonImmutable::parse('2027-01-04 00:10', 'Africa/Abidjan'));
+        $this->travelTo(CarbonImmutable::parse('2027-01-08 00:10', 'Africa/Abidjan'));
         $this->assertFalse(app(Billing::class)->isRestricted($this->company->fresh()));
         $this->artisan('billing:downgrade')->assertSuccessful();
 
@@ -205,8 +213,41 @@ class DefaultPlanTest extends TestCase
         $upgrade = $this->postJson('/api/v1/subscription/upgrade', ['plan_id' => $this->pro->id])->assertCreated()->json('data.invoice');
         $this->pay(PlatformInvoice::find($upgrade['id']));
         $this->assertSame($this->pro->id, $this->company->fresh()->plan_id);
+        // Revenue d'une formule gratuite : sa période commence le jour du paiement
+        $this->assertSame(['2027-01-08', '2027-02-06'], [Billing::currentPeriod($this->company->fresh())['start']->toDateString(), Billing::currentPeriod($this->company->fresh())['end']->toDateString()]);
         $this->assertSame([UserStatus::Active, UserStatus::Active, UserStatus::Active], [$status($this->courierA), $status($c), $status($e)]);
         $this->assertSame(0, Courier::query()->whereNotNull('plan_suspended_at')->count());
+    }
+
+    public function test_modules_of_paid_plans_stay_marked_pro(): void
+    {
+        $this->makeDefault($this->free);
+        $this->pro->update(['features' => ['stock', 'api']]);
+        $this->free->update(['features' => ['api']]);
+        $this->company->forceFill(['plan_id' => $this->free->id])->save();
+
+        // Formule gratuite : le stock (seulement dans la formule Pro) est marqué « PRO », avec la formule qui l'a ;
+        // l'API, déjà dans la formule gratuite, non
+        Sanctum::actingAs($this->admin);
+        $pro = $this->getJson('/api/v1/auth/me')->assertOk()->json('data.company.plan_pro');
+        $this->assertContains('stock', $pro['features']);
+        $this->assertNotContains('api', $pro['features']);
+        $this->assertSame('Pro', $pro['plans']['stock']);
+        $this->assertFalse($this->company->fresh()->hasFeature(PlatformFeature::Stock));
+
+        // Formule Pro payée : toujours marqué « PRO », compris dans la formule
+        $invoice = $this->postJson('/api/v1/subscription/upgrade', ['plan_id' => $this->pro->id])->assertCreated()->json('data.invoice');
+        $this->pay(PlatformInvoice::find($invoice['id']));
+        Sanctum::actingAs($this->admin->fresh());
+        $pro = $this->getJson('/api/v1/auth/me')->json('data.company.plan_pro');
+        $this->assertContains('stock', $pro['features']);
+        $this->assertArrayNotHasKey('stock', $pro['plans']);
+        $this->assertTrue($this->company->fresh()->hasFeature(PlatformFeature::Stock));
+
+        // À la course livrée : le Pro de ce mode (company.pro), pas celui des formules
+        $this->company->forceFill(['billing_mode' => 'delivery'])->save();
+        Sanctum::actingAs($this->admin->fresh());
+        $this->assertNull($this->getJson('/api/v1/auth/me')->json('data.company.plan_pro'));
     }
 
     public function test_a_busy_courier_finishes_then_is_suspended(): void

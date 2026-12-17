@@ -127,6 +127,47 @@ class Features
             : $state(true, self::BY_NO_PLAN);
     }
 
+    /**
+     * À l'abonnement, modules « PRO » : compris dans une formule payante proposée mais pas dans la formule par défaut
+     * (sans formule par défaut : ceux qui manquent à la formule de l'entreprise). Marqués « PRO » dans le menu et les
+     * réglages ; un module qui manque y reste, et sa page dit quelle formule le contient. Null : à la course livrée
+     * (voir DeliveryBilling::glance) ou sans formule.
+     *
+     * @return array{features: list<string>, plans: array<string, string>, labels: array<string, string>}|null
+     */
+    public function planPro(Company $company): ?array
+    {
+        if ($company->isPerDelivery() || $company->plan_id === null) {
+            return null;
+        }
+        $paid = Plan::query()->where('is_active', true)->orderBy('position')->orderBy('price_monthly')->get()
+            ->reject(fn (Plan $plan) => $plan->isFree() || $plan->isPercent());
+        $base = Plan::fallback();
+        $features = [];
+        $plans = [];
+        $labels = [];
+        foreach (PlatformFeature::modules() as $feature) {
+            if ($feature->parent() !== null || ! $this->enabled($feature)) {
+                continue;
+            }
+            $offer = $paid->first(fn (Plan $plan) => $plan->mode($feature) === Plan::INCLUDED);
+            if ($offer === null || ($base !== null && $base->mode($feature) === Plan::INCLUDED)) {
+                continue;
+            }
+            $has = $company->hasFeature($feature);
+            if ($base === null && $has) {
+                continue;
+            }
+            $features[] = $feature->value;
+            $labels[$feature->value] = $feature->label();
+            if (! $has) {
+                $plans[$feature->value] = $offer->name;
+            }
+        }
+
+        return ['features' => $features, 'plans' => $plans, 'labels' => $labels];
+    }
+
     /** Interrupteur général : allumée tant qu'elle n'a pas été éteinte pour toute la plateforme */
     public function enabled(PlatformFeature $feature): bool
     {

@@ -232,8 +232,8 @@ Dans **Formules**, la case **Formule par défaut** (une seule formule, forcémen
 - une formule à **0 F** est une formule gratuite : jamais de facture, pas d'essai ; ses **courses incluses par mois**
   sont une limite (courses créées dans le mois, hors annulées : au-delà, plus de nouvelles courses jusqu'au mois
   suivant) et ses **livreurs actifs au plus** aussi ;
-- sur la formule gratuite, l'entreprise passe seule à une formule payante (« Mon abonnement ») : elle paie le reste de
-  la période en cours et la formule **s'applique au paiement validé**, puis se renouvelle comme d'habitude ;
+- sur la formule gratuite, l'entreprise passe seule à une formule payante (« Mon abonnement ») : elle paie 30 jours
+  entiers et la formule **s'applique au paiement validé**, ses 30 jours commençant ce jour-là, puis se renouvelle ;
 - une formule payante **impayée** après le délai de grâce ne bloque plus les courses : la nuit (`billing:downgrade`,
   00 h 10), l'entreprise **revient à la formule par défaut**. Les factures impayées sans paiement sont annulées (leurs
   lignes en attente repartent sur la suivante). Les livreurs au-delà de la limite sont suspendus : d'abord gardés ceux
@@ -242,6 +242,27 @@ Dans **Formules**, la case **Formule par défaut** (une seule formule, forcémen
   libre (vérifié chaque heure). Ils sont réactivés dès que l'entreprise reprend une formule payante.
 
 Sans formule par défaut, rien ne change : impayé, plus de nouvelles courses après le délai de grâce.
+
+Modules **PRO** à l'abonnement : un module compris dans une formule payante mais pas dans la formule par défaut porte
+la pastille « PRO » (menu, réglages). S'il manque à la formule de l'entreprise, il reste au menu et sa page dit quelle
+formule le contient, avec un lien vers « Mon abonnement ».
+
+### Périodes de 30 jours (pas de mois civil)
+
+Une formule se paie pour **30 jours à partir du jour où elle est payée ou commence** (7 jours au rythme de la semaine) :
+payée le 17/12, elle court jusqu'au 15/01 compris. Il n'y a **pas de prorata** sur les formules : choix d'une formule,
+passage depuis la formule gratuite, fin d'essai, formule attribuée par la console, toujours une période entière.
+
+- La période suivante enchaîne sans trou : sa facture arrive 5 jours avant (2 à la semaine), à payer le premier jour.
+  Payée en retard (pendant la grâce), la période ne bouge pas.
+- Une entreprise revenue de la formule gratuite repart du jour de son paiement.
+- **Seul l'achat d'un livreur en plus est au prorata** : les jours restants de la période en cours, sur 30. Il est
+  ensuite repris en entier à chaque renouvellement.
+- Changement de rythme (mois / semaine) : au prochain renouvellement.
+- La limite de courses de la formule gratuite reste comptée par mois civil.
+- Les anciennes factures (mois `AAAA-MM`, semaine `AAAA-Wss`) restent lisibles ; une période glissante a pour
+  identifiant sa date de début (`AAAA-MM-JJ`). La facturation après coup (formule « À la livraison ») reste au mois
+  civil, le 1er, et ne refacture jamais un jour déjà couvert.
 
 ---
 

@@ -103,9 +103,9 @@ class Subscription
             [$base, $included, $overageOrders, $overageAmount] = [0, null, 0, 0];
         }
         // Livreurs en plus de la formule depuis le début de la période
-        $extra = $plan ? $this->billing->extraCouriers($plan, $company, $current['start'], CarbonImmutable::now($company->timezone)->startOfDay(), $current['cycle']) : ['days' => 0, 'amount' => 0];
+        $extra = $plan ? $this->billing->extraCouriers($plan, $company, $current['start'], CarbonImmutable::now($company->timezone)->startOfDay(), $current['cycle'], Billing::isRolling($current['period']) ? Billing::MONTH_DAYS : 0) : ['days' => 0, 'amount' => 0];
         // Options « Applications à votre nom » de la période entière
-        $apps = $plan ? app(AppOptions::class)->billable($company, $plan, $current['start'], $current['end'], $current['cycle']) : ['amount' => 0];
+        $apps = $plan ? app(AppOptions::class)->billable($company, $plan, $current['start'], $current['end'], $current['cycle'], Billing::isRolling($current['period']) ? Billing::MONTH_DAYS : 0) : ['amount' => 0];
         $couriers = $this->activeCouriers($company);
         $from = $company->billing_cycle_from;
 

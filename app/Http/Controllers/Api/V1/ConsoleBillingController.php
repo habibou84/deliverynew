@@ -35,7 +35,9 @@ class ConsoleBillingController extends Controller
             ->when($request->string('status')->toString() === 'overdue', fn ($q) => $q->unpaid()->where('due_at', '<', now()->toDateString()))
             ->when(in_array($request->input('status'), [PlatformInvoice::OPEN, PlatformInvoice::PAID, PlatformInvoice::VOID, PlatformInvoice::CARRIED], true), fn ($q) => $q->where('status', $request->input('status')))
             ->when($request->filled('company_id'), fn ($q) => $q->where('company_id', $request->integer('company_id')))
-            ->when($request->filled('period'), fn ($q) => $q->where('period', $request->string('period')))
+            ->when($request->filled('period'), fn ($q) => $q->where(fn ($q) => $q->where('period', $request->string('period'))
+                // Périodes glissantes (AAAA-MM-JJ) commencées dans ce mois
+                ->orWhere('period', 'like', $request->string('period').'-%')))
             ->orderByDesc('period')->orderByDesc('id')
             ->limit(300)->get();
 
