@@ -4,6 +4,7 @@ use App\Enums\ApiScope;
 use App\Http\Controllers\Api\BrandedAppBuildController;
 use App\Http\Controllers\Api\Connect\ConnectController;
 use App\Http\Controllers\Api\Connect\DirectConnectController;
+use App\Http\Controllers\Api\Connect\DirectoryAvailabilityController;
 use App\Http\Controllers\Api\Connect\DirectoryQuoteController;
 use App\Http\Controllers\Api\Connect\DirectoryTariffController;
 use App\Http\Controllers\Api\Connect\PublicConnectController;
@@ -167,6 +168,8 @@ Route::prefix('public/v1')->name('public.')->middleware(['api.key', 'throttle:pu
     Route::get('zones', 'zones')->name('zones');
     Route::get('hubs', 'hubs')->name('hubs');
     Route::get('delivery-day', 'deliveryDay')->name('delivery-day');
+    // Disponibilité en direct des livreurs (contrat 1.26)
+    Route::get('availability', 'availability')->middleware($read)->name('availability');
     Route::post('quotes', 'quote')->name('quotes');
     // Contrat 1.24 : prix du marchand depuis un point de départ
     Route::get('tariffs', 'tariffs')->name('tariffs');
@@ -249,6 +252,7 @@ Route::prefix('public/connect')->name('public.connect.')->controller(PublicConne
 // Devis des entreprises de l'annuaire pour un lieu, et connexion directe de Jibiat Marchand (serveur à serveur,
 // requêtes signées) ; contrat : directory-quotes, connect-direct, connect-decision (habibou84/socle 1.12)
 Route::post('public/directory/quotes', [DirectoryQuoteController::class, '__invoke'])->middleware('throttle:120,1')->name('public.directory.quotes');
+Route::get('public/directory/availability', DirectoryAvailabilityController::class)->middleware('throttle:120,1')->name('public.directory.availability');
 // Contrat 1.24 : tarifs d'une entreprise de l'annuaire depuis un point de départ, lisibles avant la connexion
 Route::get('public/directory/{slug}/tariffs', DirectoryTariffController::class)->middleware('throttle:120,1')
     ->where('slug', '[A-Za-z0-9-]{1,100}')->name('public.directory.tariffs');

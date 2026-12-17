@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Merchant;
 use App\Models\Zone;
+use App\Services\Couriers\LiveAvailability;
 use App\Services\Orders\ZoneResolver;
 use App\Services\Pricing\PricingService;
 use Illuminate\Http\JsonResponse;
@@ -58,6 +59,10 @@ class QuoteController extends Controller
             // Expédition : frais du transporteur en plus, facturés au réel
             'is_shipping' => $deliveryZone->is_shipping,
             'shipping_fee_estimate' => $deliveryZone->is_shipping ? $deliveryZone->shipping_fee_estimate : null,
+            // API publique (Jibiat Marchand, contrat 1.26) : disponibilité en direct des livreurs pour ce trajet
+            ...($request->routeIs('public.*') && $merchantId ? [
+                'availability' => app(LiveAvailability::class)->forMerchant($merchant, isset($data['pickup_zone_id']) ? $pickupZone : null, $deliveryZone),
+            ] : []),
         ]]);
     }
 }
