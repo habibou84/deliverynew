@@ -50,7 +50,10 @@ export const useAuthStore = defineStore('auth', {
     // À la course livrée : solde du Pro, modules qui en dépendent, message d'accueil (null à l'abonnement)
     pro: (state) => state.user?.company?.pro ?? null,
     // Module qui marche avec le Pro et s'arrête sans lui
-    isPro: (state) => (feature) => !!state.user?.company?.pro?.features?.includes(feature),
+    // À l'abonnement : modules des formules payantes (absents de la formule par défaut), et la formule qui les a
+    planPro: (state) => state.user?.company?.plan_pro ?? null,
+    // Module « PRO » : du Pro (à la course livrée) ou d'une formule payante (à l'abonnement)
+    isPro: (state) => (feature) => !!(state.user?.company?.pro?.features?.includes(feature) || state.user?.company?.plan_pro?.features?.includes(feature)),
   },
 
   actions: {

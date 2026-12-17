@@ -12,12 +12,13 @@ class InvoiceCompanies extends Command
         {--month= : mois à facturer (AAAA-MM)}
         {--week= : semaine à facturer (AAAA-Wss, ex. 2026-W43)}';
 
-    protected $description = 'Factures d\'abonnement : chaque jour, celles payées d\'avance de la période suivante ; le 1er du mois et le lundi, ce qui n\'a pas été payé d\'avance (une seule par période)';
+    protected $description = 'Factures d\'abonnement : chaque jour, celles payées d\'avance (période sans facture, période suivante) ; le 1er du mois et le lundi, aussi ce qui n\'a pas été payé d\'avance (une seule par période)';
 
     public function handle(Billing $billing): int
     {
         $periods = array_filter([$this->option('month'), $this->option('week')]);
-        if ($periods === []) {
+        $asked = $periods !== [];
+        if (! $asked) {
             $today = CarbonImmutable::now(config('app.timezone'));
             if ($today->day === 1) {
                 $periods[] = $today->subMonthNoOverflow()->format('Y-m');
@@ -25,11 +26,6 @@ class InvoiceCompanies extends Command
             if ($today->isMonday()) {
                 $periods[] = $today->subWeek()->isoFormat('GGGG-[W]WW');
             }
-        }
-
-        // Tout prépayé : factures de la période suivante, quelques jours avant
-        if ($periods === []) {
-            $this->info($billing->prepare()->count().' facture(s) payée(s) d\'avance créée(s).');
         }
 
         foreach ($periods as $period) {
@@ -40,6 +36,12 @@ class InvoiceCompanies extends Command
             }
             $created = $billing->generate($period);
             $this->info("{$created->count()} facture(s) créée(s) pour {$period}.");
+        }
+
+        // Tout prépayé : chaque jour (les périodes de 30 ou 7 jours commencent n'importe quel jour), après ce qui
+        // n'avait pas été payé d'avance pour que les nouvelles périodes commencent le lendemain
+        if (! $asked) {
+            $this->info($billing->prepare()->count().' facture(s) payée(s) d\'avance créée(s).');
         }
 
         return self::SUCCESS;
