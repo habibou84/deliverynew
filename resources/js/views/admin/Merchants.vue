@@ -6,7 +6,7 @@
         <p class="text-sm text-slate-600">Cliquez sur un e-commerçant pour ouvrir sa fiche : informations, compte de connexion, paiement.</p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <button v-if="auth.user?.company?.jibiat_marchand_url" type="button" class="btn-secondary" @click="openInvite">Inviter sur Jibiat Marchand</button>
+        <button v-if="auth.user?.company?.jibiat_marchand_url" type="button" data-guide="merchant-invite" class="btn-secondary" @click="openInvite">Inviter sur Jibiat Marchand</button>
         <button v-if="auth.can('merchants.manage')" type="button" class="btn-primary" @click="openNew">+ Nouvel e-commerçant</button>
       </div>
     </div>

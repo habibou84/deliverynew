@@ -16,6 +16,7 @@
         <RouterLink
           v-if="auth.can('orders.create')"
           to="/admin/courses/nouvelle"
+          data-guide="menu:new-order" data-guide-label="Nouvelle course" data-guide-button
           class="mb-3 flex min-h-11 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 font-semibold hover:bg-emerald-600"
         >
           <Icone nom="ajouter" /> Nouvelle course
@@ -24,6 +25,7 @@
         <button
           v-if="canInvite"
           type="button"
+          data-guide="menu:invite" data-guide-label="Inviter un e-commerçant" data-guide-button
           class="mb-3 flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-white/30 px-3 py-2 text-sm font-semibold hover:bg-white/10"
           @click="openInvite"
         >
@@ -51,7 +53,7 @@
     <div class="flex-1 flex flex-col min-w-0">
       <header class="flex items-center justify-between bg-white shadow px-4 py-2 gap-2 print:hidden">
         <div class="flex items-center gap-2">
-          <button class="md:hidden grid h-11 w-11 place-items-center rounded-lg bg-[var(--admin-color,#0f172a)] text-white" aria-label="Menu" @click="sidebarOpen = true"><Icone nom="menu" /></button>
+          <button class="md:hidden grid h-11 w-11 place-items-center rounded-lg bg-[var(--admin-color,#0f172a)] text-white" data-guide="menu-toggle" aria-label="Menu" @click="sidebarOpen = true"><Icone nom="menu" /></button>
           <button
             v-if="auth.can('orders.view')"
             class="md:hidden p-2 rounded hover:bg-black/5 text-lg"
@@ -128,11 +130,6 @@
         <span class="font-medium underline">Continuer la mise en route</span>
       </RouterLink>
 
-      <!-- Réglage ouvert depuis la mise en route : y revenir en un geste -->
-      <div v-if="setupReturn" class="flex items-center justify-between gap-2 bg-slate-800 px-4 py-2 text-sm text-white print:hidden">
-        <RouterLink to="/admin/mise-en-route" class="font-medium underline">← Revenir à la mise en route</RouterLink>
-        <button type="button" class="rounded px-2 hover:bg-white/20" aria-label="Fermer" @click="closeSetupReturn"><Icone nom="fermer" taille="petite" /></button>
-      </div>
 
       <main :class="['flex-1 overflow-y-auto p-4 md:p-6 print:overflow-visible', tabs.length ? 'pb-20 md:pb-6' : '']">
         <RouterView />
@@ -169,6 +166,9 @@
       </div>
     </nav>
     <ProIntro />
+    <!-- Mise en route : réglage ouvert depuis le guide (mini-panneau) et visite animée « Montre-moi » -->
+    <GuideDock v-if="setupReturn" @close="closeSetupReturn" />
+    <GuideTour v-if="auth.can('settings.manage')" />
     <InviteMerchant v-if="canInvite" />
     <Toasts />
   </div>
@@ -185,6 +185,9 @@ import InviteMerchant from '../components/InviteMerchant.vue'
 import { openInvite } from '../composables/useInviteMerchant'
 import ProBalance from '../components/pro/ProBalance.vue'
 import ProIntro from '../components/pro/ProIntro.vue'
+import GuideDock from '../components/guide/GuideDock.vue'
+import GuideTour from '../components/guide/GuideTour.vue'
+import { registerTourHooks } from '../composables/useGuideTour'
 import { useRealtime } from '../composables/useRealtime'
 import SidebarGroup from '../components/SidebarGroup.vue'
 import SidebarItem from '../components/SidebarItem.vue'
@@ -198,6 +201,8 @@ import { useDispatchCountStore } from '../stores/dispatchCounts'
 import { branding, loadBranding, spaceColor } from '../composables/useBranding'
 
 const sidebarOpen = ref(false)
+// Visite animée de la mise en route : elle ouvre le tiroir du menu (téléphone) et la page du réglage
+registerTourHooks({ openMenu: (open) => { sidebarOpen.value = open }, navigate: (to) => router.push(to) })
 const search = ref('')
 const searchOpen = ref(false)
 const searchInput = ref(null)
