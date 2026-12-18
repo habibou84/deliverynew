@@ -75,14 +75,14 @@ class FineFeaturesTest extends TestCase
         Sanctum::actingAs($this->admin);
         $this->assertTrue($this->company->hasFeature(PlatformFeature::OrderImport));
 
-        $this->plan->update($this->plan->withModes(['order_import' => Plan::NONE, 'relays' => Plan::NONE]));
+        $this->plan->update($this->plan->withModes(['order_import' => Plan::NONE, 'day_advice' => Plan::NONE]));
         $this->fresh();
         $this->assertFalse($this->company->hasFeature(PlatformFeature::OrderImport));
-        $this->assertFalse($this->company->hasFeature(PlatformFeature::Relays));
+        $this->assertFalse($this->company->hasFeature(PlatformFeature::DayAdvice));
         $this->postJson('/api/v1/orders/import', [])->assertForbidden();
 
         // Revenir à la règle : rien n'est gardé dans la formule
-        $this->plan->update($this->plan->fresh()->withModes(['order_import' => Plan::INCLUDED, 'relays' => Plan::INCLUDED]));
+        $this->plan->update($this->plan->fresh()->withModes(['order_import' => Plan::INCLUDED, 'day_advice' => Plan::INCLUDED]));
         $this->assertSame([], $this->plan->fresh()->features_off);
     }
 
@@ -110,12 +110,12 @@ class FineFeaturesTest extends TestCase
         $this->assertNotContains('auto_pickup', array_column($index->json('meta.features'), 'key'));
         $fine = collect($index->json('meta.fine'))->keyBy('key');
         $this->assertSame(['inherit', 'included', 'none', 'option'], $fine['return_trips']['modes']);
-        $this->assertSame(['included', 'none', 'option'], $fine['relays']['modes']);
+        $this->assertSame(['included', 'none', 'option'], $fine['day_advice']['modes']);
         $this->assertSame(['none', 'included', 'option'], $fine['whatsapp_qr']['modes']);
 
         $this->patchJson('/api/v1/console/plans/'.$this->plan->id, [
             'features' => ['automation', 'door_payment'],
-            'feature_modes' => ['return_trips' => 'none', 'door_orange' => 'none', 'whatsapp_qr' => 'included', 'relays' => 'included', 'auto_pickup' => 'inherit'],
+            'feature_modes' => ['return_trips' => 'none', 'door_orange' => 'none', 'whatsapp_qr' => 'included', 'day_advice' => 'included', 'auto_pickup' => 'inherit'],
         ])->assertOk()
             ->assertJsonPath('data.feature_modes.return_trips', 'none')
             ->assertJsonPath('data.feature_modes.auto_pickup', 'inherit')
