@@ -34,8 +34,8 @@ import { useAuthStore } from '../../../stores/auth'
  */
 const auth = useAuthStore()
 const links = computed(() => [
-  { to: '/admin/planning', icon: 'planning', title: 'Planning des livreurs', text: 'Qui ramasse et qui livre où et quand, les remplaçants, et le bouton pour suspendre l\'automatisation.', permission: 'orders.dispatch' },
-  { to: '/admin/reglages/courses', icon: 'regles-livreurs', title: 'Règles des livreurs', text: 'Relais entre livreurs, code de livraison, hors connexion, retours, dépôt.', permission: 'settings.manage' },
+  { to: '/admin/planning', icon: 'planning', title: 'Planning', text: 'Qui ramasse et qui livre où et quand, les remplaçants, et le bouton pour suspendre l\'automatisation.', permission: 'orders.dispatch' },
+  { to: '/admin/reglages/courses', icon: 'regles-livreurs', title: 'Règles de livraison', text: 'Relais entre livreurs, code de livraison, hors connexion, retours, dépôt.', permission: 'settings.manage' },
   { to: '/admin/paie-livreurs', icon: 'paie', title: 'Règles de paie', text: 'Salaire, montant par étape, primes d\'objectifs.', permission: 'settings.manage' },
   { to: '/admin/livreurs', icon: 'livreur', title: 'Livreurs', text: 'Zones, limites de colis et d\'argent, fin de service de chaque livreur.', permission: 'orders.dispatch' },
 ].filter((l) => auth.can(l.permission)))

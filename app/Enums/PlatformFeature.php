@@ -56,7 +56,7 @@ enum PlatformFeature: string
     {
         return match ($this) {
             self::JibiatAi, self::Live, self::PremiumCards, self::Directory, self::Legacy,
-            self::Relays, self::OrderImport, self::MerchantSignup, self::DayAdvice => self::BASE,
+            self::OrderImport, self::MerchantSignup, self::DayAdvice => self::BASE,
             self::WhatsAppQr, self::MerchantSpace => self::GRANT,
             default => self::MODULE,
         };

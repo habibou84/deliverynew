@@ -100,7 +100,7 @@ const ALL = computed(() => {
       keywords: 'chemin retour communes retour automatisation automatique validation heure limite journée ouvrir fermer conseil tentatives assignation planning acceptation missions refus empêchement injoignable retard livraison jour même plafond',
     },
     {
-      key: 'orders', group: 'orders', icon: '📦', title: 'Règles des livreurs', to: '/admin/reglages/courses', permission: 'settings.manage',
+      key: 'orders', group: 'orders', icon: '📦', title: 'Règles de livraison', to: '/admin/reglages/courses', permission: 'settings.manage',
       also: [{ to: '/admin/livreurs', label: 'Livreurs' }, { to: '/admin/planning', label: 'Planning' }],
       description: 'Relais entre livreurs, code de livraison, hors connexion, retours, garde ou dépôt, fermeture du dépôt, message du soir pour les courses pas ramassées.',
       summary: c && `${c.default_max_attempts} tentatives · code de livraison ${c.require_delivery_code ? 'exigé' : 'non'}`,

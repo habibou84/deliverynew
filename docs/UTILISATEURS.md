@@ -1,4 +1,4 @@
-# Page Utilisateurs (Équipe › Utilisateurs)
+# Page Utilisateurs (Configuration › Utilisateurs)
 
 - **Compteurs** : équipe (par rôle), livreurs (actifs / suspendus), comptes e-commerçants, « À vérifier ».
 - **Onglets** : Équipe, Livreurs, E-commerçants, Suspendus, À vérifier (équipe et livreurs actifs jamais connectés
