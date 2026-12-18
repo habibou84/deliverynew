@@ -1,7 +1,7 @@
 <template>
   <SettingsPage icon="⏰" title="Alertes et rappels" intro="Quand prévenir le dispatch et les administrateurs. 0 = pas d'alerte.">
     <template v-if="form">
-      <UnassignedAlertsBlock :form="form" />
+      <UnassignedAlertsBlock data-guide="block-unassignedAlerts" :form="form" />
       <HoldAlertBlock :form="form" />
       <FieldReminderBlock :form="form" />
       <WeeklyReportBlock :form="form" />

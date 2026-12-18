@@ -2,7 +2,7 @@
   <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h1 class="text-xl font-bold">Utilisateurs</h1>
-      <button v-if="auth.can('users.manage')" class="btn-primary" @click="openForm()">+ Nouveau</button>
+      <button v-if="auth.can('users.manage')" data-guide="user-add" class="btn-primary" @click="openForm()">+ Nouveau</button>
     </div>
 
     <!-- Compteurs -->

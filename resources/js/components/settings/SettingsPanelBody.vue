@@ -3,7 +3,7 @@
     <div class="flex-1 space-y-4 overflow-y-auto px-5 py-4">
       <p v-if="!form" class="text-sm text-slate-600">Chargement…</p>
       <template v-else>
-        <component :is="BLOCKS[key].component" v-for="key in blocks" :key="key" :form="form" panel />
+        <component :is="BLOCKS[key].component" :data-guide="`block-${key}`" v-for="key in blocks" :key="key" :form="form" panel />
       </template>
     </div>
     <div class="border-t bg-slate-50 px-5 py-3">

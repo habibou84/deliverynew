@@ -11,7 +11,7 @@
             <option v-for="p in personalPlans" :key="p.id" :value="p.id">{{ p.name }}</option>
           </optgroup>
         </select>
-        <button class="btn-secondary" @click="creator.open = true">+ Nouveau plan</button>
+        <button class="btn-secondary" data-guide="pay-plans" @click="creator.open = true">+ Nouveau plan</button>
       </div>
     </div>
 

@@ -1,6 +1,8 @@
 <template>
   <RouterLink
     :to="to"
+    :data-guide="`menu:${to}`"
+    :data-guide-label="label"
     :class="['flex min-h-10 items-center gap-3 rounded-lg px-2.5 py-2 hover:bg-white/15', below ? 'bg-white/20' : '']"
     :active-class="prefix ? 'bg-white/20' : ''"
     :exact-active-class="prefix ? '' : 'bg-white/20'"
