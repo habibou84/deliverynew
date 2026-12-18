@@ -15,6 +15,7 @@ use App\Services\Platform\AppOptions;
 use App\Services\Platform\Billing;
 use App\Services\Platform\BillingSettings;
 use App\Services\Platform\DeliveryBilling;
+use App\Services\Platform\Features;
 use App\Services\Platform\PlanCouriers;
 use App\Services\Platform\Subscription;
 use App\Services\Platform\WavePayments;
@@ -255,9 +256,19 @@ class SubscriptionController extends Controller
      */
     private static function offer(Plan $p): array
     {
+        // Avantages affichés sur la carte : modules compris, modules en option payante (allumés pour la plateforme)
+        $features = app(Features::class);
+        $modules = array_values(array_filter(PlatformFeature::modules(), fn (PlatformFeature $f) => $f->parent() === null && $features->enabled($f)));
+
         return ['id' => $p->id, 'name' => $p->name, 'description' => $p->description, 'pricing' => $p->pricing ?: Plan::FLAT,
             'price_monthly' => $p->price_monthly, 'included_orders' => $p->included_orders, 'overage_per_order' => $p->overage_per_order,
-            'max_couriers' => $p->max_couriers, 'percent_rate' => $p->percent_rate];
+            'max_couriers' => $p->max_couriers, 'percent_rate' => $p->percent_rate,
+            'extra_courier_price' => $p->allowsExtraCouriers() ? $p->extra_courier_price : null,
+            'ai_points' => (int) ($p->ai_points ?? 0),
+            'features' => array_values(array_map(fn (PlatformFeature $f) => ['key' => $f->value, 'label' => $f->label()],
+                array_filter($modules, fn (PlatformFeature $f) => $p->mode($f) === Plan::INCLUDED))),
+            'options' => array_values(array_map(fn (PlatformFeature $f) => ['key' => $f->value, 'label' => $f->label(), 'price' => $p->optionPrice($f)],
+                array_filter($modules, fn (PlatformFeature $f) => $p->mode($f) === Plan::OPTION)))];
     }
 
     /**

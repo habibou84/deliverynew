@@ -23,10 +23,11 @@
             <p class="font-semibold">{{ o.name }}</p>
             <p class="text-base font-bold">{{ o.pricing === 'percent' ? `${Number(o.percent_rate)} % des frais de livraison` : `${money(o.price_monthly)} / mois` }}</p>
             <p v-if="o.description" class="text-slate-600">{{ o.description }}</p>
-            <p class="flex-1 text-xs text-slate-600">
+            <p class="text-xs text-slate-600">
               <template v-if="o.pricing !== 'percent'">{{ o.included_orders !== null ? `${o.included_orders} courses incluses par mois` : 'Courses illimitées' }}</template>
               <template v-if="o.max_couriers"> · {{ o.max_couriers }} livreur{{ o.max_couriers > 1 ? 's' : '' }}</template>
             </p>
+            <OfferBenefits :offer="o" class="flex-1" />
             <button class="btn-primary !py-1" :disabled="choosing" @click="choosePlan(o)">Choisir cette formule</button>
           </div>
         </div>
@@ -50,11 +51,12 @@
             <p class="font-semibold">{{ o.name }}</p>
             <p class="text-base font-bold">{{ money(o.price_monthly) }} / mois</p>
             <p v-if="o.description" class="text-slate-600">{{ o.description }}</p>
-            <p class="flex-1 text-xs text-slate-600">
+            <p class="text-xs text-slate-600">
               {{ o.included_orders !== null ? `${o.included_orders} courses incluses par mois` : 'Courses illimitées' }}
               <template v-if="o.max_couriers"> · {{ o.max_couriers }} livreur{{ o.max_couriers > 1 ? 's' : '' }}</template>
               <template v-else> · livreurs illimités</template>
             </p>
+            <OfferBenefits :offer="o" :current="currentKeys" class="flex-1" />
             <p class="text-xs">Aujourd'hui : <b>{{ money(o.amount) }}</b> jusqu'au {{ day(o.to) }}</p>
             <button class="btn-primary !py-1" :disabled="choosing" @click="upgrade(o)">Prendre cette formule</button>
           </div>
@@ -410,6 +412,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import http, { apiErrorMessage } from '../../bootstrap/axios'
 import InvoiceStatus from '../../components/InvoiceStatus.vue'
+import OfferBenefits from '../../components/OfferBenefits.vue'
 import Modal from '../../components/Modal.vue'
 import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toasts'
@@ -452,6 +455,9 @@ const cheapest = computed(() => {
   const list = summary.value?.comparison ?? []
   return list.length ? list.reduce((a, b) => (b.amount < a.amount ? b : a)).plan_id : null
 })
+
+// Modules compris dans la formule actuelle (pour marquer ce qu'une autre formule apporte en plus)
+const currentKeys = computed(() => (summary.value?.features ?? []).filter((f) => f.included).map((f) => f.key))
 
 const CYCLES = [
   { value: 'monthly', label: 'Au mois', help: 'Payé d\'avance pour 30 jours : la facture arrive 5 jours avant, à payer le premier jour.' },
