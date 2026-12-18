@@ -101,14 +101,14 @@ class FeatureOptionsTest extends TestCase
         Sanctum::actingAs($this->owner);
         $this->patchJson('/api/v1/console/plans/'.$this->plan->id, [
             'features' => ['automation', 'stock'],
-            'feature_modes' => ['return_trips' => 'inherit', 'door_wave' => 'option', 'relays' => 'option'],
+            'feature_modes' => ['return_trips' => 'inherit', 'door_wave' => 'option', 'day_advice' => 'option'],
             'feature_options' => ['stock' => 5000, 'door_wave' => 1500, 'api' => 8000, 'return_trips' => 2000],
         ])->assertOk()
             ->assertJsonPath('data.feature_options', ['door_wave' => 1500, 'api' => 8000])
             ->assertJsonPath('data.feature_modes.door_wave', 'option')
             ->assertJsonPath('data.feature_modes.return_trips', 'inherit')
             // « En option » sans prix : la ligne revient à sa règle
-            ->assertJsonPath('data.feature_modes.relays', 'included');
+            ->assertJsonPath('data.feature_modes.day_advice', 'included');
 
         $plan = $this->plan->fresh();
         $this->assertSame(Plan::INCLUDED, $plan->mode(PlatformFeature::Stock));
