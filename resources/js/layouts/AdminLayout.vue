@@ -395,8 +395,9 @@ const menu = computed(() => {
         // Éteint dans la console : caché (sauf niveaux déjà créés)
         { to: '/admin/premium', icon: 'premium', label: 'Programme Premium', permission: 'merchants.view', show: auth.user?.company?.premium_program !== false },
         { to: '/admin/stock', icon: 'stock', label: 'Stock', permission: 'stock.manage', feature: 'stock', pro: 'stock' },
-        // Inscriptions en ligne, annuaire, modifications des courses par les e-commerçants, parrainage
-        { to: '/admin/reglages/e-commercants', icon: 'reglages-clients', label: 'Réglages clients', permission: 'settings.manage' },
+        // Inscriptions en ligne, annuaire, modifications des courses par les e-commerçants : seulement avec l'espace
+        // e-commerçant de l'entreprise (sans lui, ce qui reste utile est dans la page E-commerçants)
+        { to: '/admin/reglages/e-commercants', icon: 'reglages-clients', label: 'Réglages clients', permission: 'settings.manage', show: auth.merchantSpace },
       ],
     },
     {

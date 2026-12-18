@@ -18,6 +18,7 @@ import RescheduleBlock from './RescheduleBlock.vue'
 import ReturnTripBlock from './ReturnTripBlock.vue'
 import UnassignedAlertsBlock from './UnassignedAlertsBlock.vue'
 import ValidationBlock from './ValidationBlock.vue'
+import { useAuthStore } from '../../../stores/auth'
 import WeeklyReportBlock from './WeeklyReportBlock.vue'
 
 const short = (list, value) => list.find((m) => m.value === value)?.short ?? list.find((m) => m.value === value)?.label ?? '—'
@@ -76,7 +77,14 @@ export const BLOCKS = {
     fields: ['cash_alert_hours', 'cash_alert_amount', 'cash_alert_courier', 'cash_close_reminder_at', 'cash_close_summary'],
     summary: (f) => [['Argent gardé', f.cash_alert_hours ? `alerte après ${f.cash_alert_hours} h` : 'pas d\'alerte']],
   },
-  merchantSignup: { component: MerchantSignupBlock, fields: ['merchant_signup', 'merchant_signup_verify'], summary: (f) => [['Inscriptions', f.merchant_signup ? (f.merchant_signup_verify === false ? 'ouvertes, sans vérification' : 'ouvertes') : 'sur demande']] },
+  merchantSignup: {
+    component: MerchantSignupBlock,
+    fields: ['merchant_signup', 'merchant_signup_verify'],
+    // Sans espace e-commerçant, le réglage ne décide plus que de l'arrivée des e-commerçants de Jibiat Marchand
+    summary: (f) => (useAuthStore().merchantSpace
+      ? [['Inscriptions', f.merchant_signup ? (f.merchant_signup_verify === false ? 'ouvertes, sans vérification' : 'ouvertes') : 'sur demande']]
+      : [['Venus de Jibiat Marchand', f.merchant_signup ? 'acceptés tout seuls' : 'sur demande']]),
+  },
   directory: { component: DirectoryBlock, fields: ['directory_listed', 'directory_pitch'], summary: (f) => [['Annuaire', f.directory_listed ? 'visible' : 'absent']] },
 }
 
