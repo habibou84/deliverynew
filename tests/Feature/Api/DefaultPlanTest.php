@@ -234,6 +234,9 @@ class DefaultPlanTest extends TestCase
         $this->assertNotContains('api', $pro['features']);
         $this->assertSame('Pro', $pro['plans']['stock']);
         $this->assertFalse($this->company->fresh()->hasFeature(PlatformFeature::Stock));
+        // La carte de la formule Pro montre ses avantages
+        $offer = $this->getJson('/api/v1/subscription')->json('data.upgrade_offers.0');
+        $this->assertEqualsCanonicalizing(['api', 'stock'], array_column($offer['features'], 'key'));
 
         // Formule Pro payée : toujours marqué « PRO », compris dans la formule
         $invoice = $this->postJson('/api/v1/subscription/upgrade', ['plan_id' => $this->pro->id])->assertCreated()->json('data.invoice');
