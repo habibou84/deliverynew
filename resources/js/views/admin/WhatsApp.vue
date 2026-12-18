@@ -70,7 +70,7 @@
             </p>
           </template>
           <p v-if="signupError" class="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{{ signupError }}</p>
-          <button type="button" :class="s.account.status === 'connected' ? 'btn-secondary' : 'btn-success'" :disabled="signingUp" @click="oneClick">
+          <button type="button" data-guide="whatsapp-connect" :class="s.account.status === 'connected' ? 'btn-secondary' : 'btn-success'" :disabled="signingUp" @click="oneClick">
             {{ signingUp ? 'Connexion en cours…' : (s.account.status === 'connected' ? 'Connecter un autre numéro' : 'Connecter WhatsApp') }}
           </button>
         </div>

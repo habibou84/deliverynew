@@ -1,7 +1,9 @@
 <template>
-  <div class="pt-3">
+  <!-- Repères de la mise en route : la visite animée retrouve la rubrique et l'ouvre -->
+  <div class="pt-3" :data-guide-group="label" :data-guide-group-id="id">
     <button
       type="button"
+      data-guide-group-toggle
       class="w-full flex items-center gap-2 px-2 py-1 text-xs font-semibold uppercase tracking-wider text-white/60 hover:text-white"
       :aria-expanded="open"
       @click.stop="toggle"
@@ -20,7 +22,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import SidebarItem from './SidebarItem.vue'
 
@@ -52,6 +54,13 @@ const containsCurrentPage = computed(() => props.items.some((item) => route.path
 watch(containsCurrentPage, (inside) => {
   if (inside) open.value = true
 }, { immediate: true })
+
+// Visite animée de la mise en route : ouvre la rubrique, sans changer le choix enregistré
+function openFromGuide(e) {
+  if (e.detail === props.id) open.value = true
+}
+window.addEventListener('guide:open-group', openFromGuide)
+onBeforeUnmount(() => window.removeEventListener('guide:open-group', openFromGuide))
 
 function toggle() {
   open.value = !open.value

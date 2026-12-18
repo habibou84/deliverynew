@@ -5,7 +5,7 @@
         <h1 v-if="!embedded" class="text-xl font-bold">Planning des livreurs</h1>
         <p class="text-sm text-slate-600">Qui ramasse et qui livre où et quand. Livreur absent ou en pause : son remplaçant prend le relais.</p>
       </div>
-      <button class="btn-primary" @click="openRule()">+ Nouvelle règle</button>
+      <button class="btn-primary" data-guide="planning-add" @click="openRule()">+ Nouvelle règle</button>
     </div>
 
     <!-- Réglage rapide : ce que le planning fait tout seul, les règles des livreurs (relais, code, dépôt) et leurs alertes -->

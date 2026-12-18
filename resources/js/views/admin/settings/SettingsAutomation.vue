@@ -12,7 +12,7 @@
       </RouterLink>
     </div>
     <template v-if="form">
-      <component :is="BLOCKS[key].component" v-for="key in KEYS" :key="key" :form="form" />
+      <component :is="BLOCKS[key].component" :data-guide="`block-${key}`" v-for="key in KEYS" :key="key" :form="form" />
       <SaveBar :dirty="dirty" :saving="saving" :error="error" @save="save" @reset="reset" />
     </template>
   </SettingsPage>

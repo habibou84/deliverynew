@@ -70,6 +70,28 @@ class SetupGuideTest extends TestCase
         $this->assertSame(8, $data['essentials']['total']);
     }
 
+    public function test_three_chapters_and_pro_steps_only_count_when_their_module_is_on(): void
+    {
+        Sanctum::actingAs($this->admin);
+        $data = $this->getJson('/api/v1/setup')->assertOk()->json('data');
+        $steps = collect($data['steps']);
+
+        $this->assertSame(['ready', 'better', 'pro'], $steps->pluck('chapter')->unique()->values()->all());
+        $this->assertSame(8, $steps->where('chapter', 'ready')->count());
+        // Chaque étape sait où la visite animée l'emmène
+        $steps->each(fn ($s) => $this->assertArrayHasKey('menu', $s) && $this->assertNotEmpty($s['hint']));
+
+        $pro = $steps->where('chapter', 'pro');
+        $this->assertSame(['automation', 'door_payment', 'payment_ask', 'stock'], $pro->pluck('key')->values()->all());
+        $off = $pro->where('available', false)->pluck('key')->all();
+        $counted = $steps->where('essential', false)->where('available', true)->count();
+        $this->assertSame($counted, $data['recommended']['total']);
+        // Un module éteint ne se remet pas à plus tard : il n'y a rien à régler
+        foreach ($off as $key) {
+            $this->postJson('/api/v1/setup/skip', ['step' => $key, 'skipped' => true])->assertJsonValidationErrors('step');
+        }
+    }
+
     public function test_only_recommended_steps_can_wait_and_admins_only(): void
     {
         Sanctum::actingAs($this->admin);

@@ -4,7 +4,7 @@
       <h1 class="text-xl font-bold">Stock</h1>
       <button v-if="tab === 'products'" class="btn-primary" @click="openProduct()">+ Nouveau produit</button>
       <button v-if="tab === 'hubs' && canSettings" class="btn-primary" @click="openHub()">+ Nouvel entrepôt</button>
-      <button v-if="tab === 'contracts' && canContracts" class="btn-primary" @click="openContract()">+ Nouveau contrat</button>
+      <button v-if="tab === 'contracts' && canContracts" data-guide="storage-contract" class="btn-primary" @click="openContract()">+ Nouveau contrat</button>
     </div>
 
     <div class="flex gap-2 overflow-x-auto">
