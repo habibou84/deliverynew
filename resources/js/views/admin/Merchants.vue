@@ -11,7 +11,11 @@
       </div>
     </div>
 
-    <SettingsShortcut :blocks="['merchantSignup', 'directory']" title="E-commerçants" intro="Comment les e-commerçants rejoignent votre entreprise." more="/admin/reglages/e-commercants" />
+    <SettingsShortcut :blocks="['merchantSignup', 'directory']" title="E-commerçants" :intro="auth.merchantSpace ? 'Comment les e-commerçants rejoignent votre entreprise.' : 'Vos e-commerçants s\'inscrivent sur Jibiat Marchand : votre lien d\'invitation les relie à vous tout de suite.'" :more="auth.merchantSpace ? '/admin/reglages/e-commercants' : '/admin/reglages'" />
+
+    <!-- Sans espace e-commerçant, pas de page Réglages clients : ce qui reste utile est ici -->
+    <LiveOfferBlock v-if="!auth.merchantSpace && auth.can('settings.manage')" />
+    <ReferralDue v-if="auth.can('settings.manage')" />
 
     <ConnectRequests v-if="auth.can('merchants.manage')" @accepted="load(meta?.current_page)" />
 
@@ -225,6 +229,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import http, { apiErrorMessage } from '../../bootstrap/axios'
 import ConnectRequests from '../../components/ConnectRequests.vue'
+import LiveOfferBlock from '../../components/settings/LiveOfferBlock.vue'
+import ReferralDue from '../../components/merchant/ReferralDue.vue'
 import LocationPicker from '../../components/LocationPicker.vue'
 import Modal from '../../components/Modal.vue'
 import { openInvite } from '../../composables/useInviteMerchant'

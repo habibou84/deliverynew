@@ -254,7 +254,9 @@ class SetupGuide
             $ready > 0 ? self::DONE : ($merchants->isEmpty() ? self::TODO : self::PARTIAL),
             array_values(array_filter([
                 $merchants->isEmpty() ? 'Aucun e-commerçant pour le moment.' : $merchants->count().' e-commerçant(s) actif(s), dont '.$ready.' avec zone et adresse de ramassage.',
-                'Inscriptions en ligne '.($c->merchant_signup ? 'ouvertes.' : 'fermées : vous créez vous-même les comptes.'),
+                $c->hasFeature(PlatformFeature::MerchantSpace)
+                    ? 'Inscriptions en ligne '.($c->merchant_signup ? 'ouvertes.' : 'fermées : vous créez vous-même les comptes.')
+                    : 'Invitez-les sur Jibiat Marchand avec votre lien ; ceux qui vous y choisissent '.($c->merchantSignupOpen() ? 'sont acceptés tout seuls.' : 'vous envoient une demande à valider.'),
             ])),
             '/admin/marchands', 'Gérer les e-commerçants');
     }

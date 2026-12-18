@@ -47,6 +47,8 @@ export const useAuthStore = defineStore('auth', {
       const features = state.user?.company?.features
       return !Array.isArray(features) || features.includes(feature)
     },
+    // Espace e-commerçant de l'entreprise (accordé par Jibiat) ; fermé : ses e-commerçants passent par Jibiat Marchand
+    merchantSpace: (state) => state.user?.company?.merchant_space !== false,
     // À la course livrée : solde du Pro, modules qui en dépendent, message d'accueil (null à l'abonnement)
     pro: (state) => state.user?.company?.pro ?? null,
     // Module qui marche avec le Pro et s'arrête sans lui
