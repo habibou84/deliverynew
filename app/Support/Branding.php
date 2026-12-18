@@ -57,8 +57,8 @@ class Branding
             'email' => $company?->email,
             'address' => $company?->address,
             'logo_url' => self::logoUrl($company),
-            // Inscription en ligne des e-commerçants ouverte
-            'signup_open' => (bool) $company?->merchantSignupOpen(),
+            // Inscription en ligne sur l'espace e-commerçant de l'entreprise ouverte (fermée sans cet espace)
+            'signup_open' => (bool) $company?->merchantSignupFormOpen(),
             // Espace e-commerçant de l'entreprise coupé : ses e-commerçants passent par Jibiat Marchand
             'merchant_space' => $company === null || $company->hasFeature(PlatformFeature::MerchantSpace),
             'jibiat_marchand_url' => $company?->jibiatMarchandInviteUrl(),

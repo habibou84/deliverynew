@@ -26,7 +26,7 @@
       <DeliveryDayBar v-if="isStaff && auth.can('orders.dispatch')" @changed="load(1); dispatchCounts.fetchCounts().catch(() => {})" />
 
       <div class="ml-auto flex items-center gap-2">
-        <SettingsShortcut v-if="isStaff" compact :blocks="['validation', 'editApproval', 'day', 'autoPickup', 'autoDelivery']" title="Courses" intro="S'applique à toutes les nouvelles courses de l'entreprise." more="/admin/automatisation" />
+        <SettingsShortcut v-if="isStaff" compact :blocks="courseBlocks" title="Courses" intro="S'applique à toutes les nouvelles courses de l'entreprise." more="/admin/automatisation" />
         <RouterLink v-if="auth.can('orders.create')" :to="`${auth.homeRoute}/courses/import`" class="btn-secondary"><Icone nom="importer" /> Importer</RouterLink>
         <RouterLink v-if="auth.can('orders.create')" :to="`${auth.homeRoute}/courses/nouvelle`" :class="['btn-primary', isStaff ? 'hidden 2xl:inline-flex' : '']"><Icone nom="ajouter" /> Nouvelle course</RouterLink>
       </div>
@@ -403,6 +403,8 @@ const router = useRouter()
 const route = useRoute()
 
 const isStaff = computed(() => !auth.user?.merchant_id)
+// Modifications des e-commerçants : sans espace e-commerçant, Jibiat Marchand n'y passe pas, le réglage est caché
+const courseBlocks = computed(() => ['validation', ...(auth.merchantSpace ? ['editApproval'] : []), 'day', 'autoPickup', 'autoDelivery'])
 
 const isoDay = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
 const todayIso = isoDay(new Date())

@@ -144,7 +144,7 @@ const routes = [
       // Rangé dans Messages › Messages prédéfinis (onglet E-commerçants)
       { path: 'reglages/messages-e-commercants', redirect: '/admin/whatsapp/messages' },
       { path: 'reglages/alertes', component: () => import('../views/admin/settings/SettingsAlerts.vue'), meta: { permission: 'settings.manage' } },
-      { path: 'reglages/e-commercants', component: () => import('../views/admin/settings/SettingsMerchants.vue'), meta: { permission: 'settings.manage' } },
+      { path: 'reglages/e-commercants', component: () => import('../views/admin/settings/SettingsMerchants.vue'), meta: { permission: 'settings.manage', merchantSpace: true } },
       { path: 'reglages/reprise', component: () => import('../views/admin/settings/SettingsLegacy.vue'), meta: { permission: 'settings.manage' } },
       { path: 'reglages/reprise/brancher', component: () => import('../views/admin/settings/LegacyStep.vue'), meta: { permission: 'settings.manage', step: 'connect' } },
       { path: 'reglages/reprise/comptes', component: () => import('../views/admin/settings/LegacyStep.vue'), meta: { permission: 'settings.manage', step: 'accounts' } },
@@ -331,6 +331,9 @@ router.beforeEach(async (to) => {
   if (missingFeature && auth.isPro(to.meta.feature) && to.path.startsWith('/admin/') && (!roles || roles.includes(auth.role)) && (!permission || auth.can(permission))) {
     return { path: '/admin/pro', query: { module: to.meta.feature, vers: to.fullPath } }
   }
+
+  // Page de l'espace e-commerçant de l'entreprise, fermé : ses réglages utiles sont dans la page E-commerçants
+  if (to.meta.merchantSpace && !auth.merchantSpace) return '/admin/marchands'
 
   if (to.meta.guest || to.path === '/' || (roles && !roles.includes(auth.role)) || (permission && !auth.can(permission)) || missingFeature) {
     return auth.homeRoute === to.path ? true : auth.homeRoute

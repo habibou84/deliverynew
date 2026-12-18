@@ -137,12 +137,18 @@ const ALL = computed(() => {
       description: 'Limite d\'annulations par jour pour l\'équipe, validation d\'un administrateur et alertes.',
       keywords: 'annulation annuler limite validation alerte refus motif',
     },
-    {
+    auth.merchantSpace ? {
       key: 'merchants', group: 'merchants', icon: '🏪', title: 'Réglages clients', to: '/admin/reglages/e-commercants', permission: 'settings.manage',
       also: [{ to: '/admin/marchands', label: 'E-commerçants' }],
-      description: 'Inscriptions en ligne des e-commerçants, vérification du numéro, annuaire, modifications de leurs courses, parrainage.',
+      description: 'Inscriptions en ligne des e-commerçants, vérification du numéro, annuaire, modifications de leurs courses, invitation sur Jibiat Marchand.',
       summary: c && (c.merchant_signup ? `Inscriptions en ligne ouvertes${c.merchant_signup_verify === false ? ', sans vérification du numéro' : ''}` : 'Inscriptions en ligne fermées'),
-      keywords: 'inscription en ligne créer compte e-commerçant marchand client vérification sms code otp annuaire modification approbation parrainage',
+      keywords: 'inscription en ligne créer compte e-commerçant marchand client vérification sms code otp annuaire modification approbation invitation lien jibiat marchand',
+    } : {
+      // Sans espace e-commerçant : ils viennent par Jibiat Marchand, réglé depuis la page E-commerçants
+      key: 'merchants', group: 'merchants', icon: '🏪', title: 'Arrivée des e-commerçants', to: '/admin/marchands', permission: 'settings.manage',
+      description: 'Lien d\'invitation sur Jibiat Marchand, e-commerçants qui vous y choisissent, annuaire. Réglages de la page E-commerçants.',
+      summary: c && (c.merchant_signup ? 'Venus de Jibiat Marchand : acceptés tout seuls' : 'Venus de Jibiat Marchand : demande à valider'),
+      keywords: 'inscription e-commerçant marchand client annuaire invitation inviter lien jibiat marchand demande accepter',
     },
     {
       key: 'team', group: 'company', icon: '🛵', title: 'Équipe et paie',
