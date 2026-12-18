@@ -56,7 +56,7 @@
               <template v-if="o.max_couriers"> · {{ o.max_couriers }} livreur{{ o.max_couriers > 1 ? 's' : '' }}</template>
               <template v-else> · livreurs illimités</template>
             </p>
-            <OfferBenefits :offer="o" :current="currentKeys" class="flex-1" />
+            <OfferBenefits :offer="o" class="flex-1" />
             <p class="text-xs">Aujourd'hui : <b>{{ money(o.amount) }}</b> jusqu'au {{ day(o.to) }}</p>
             <button class="btn-primary !py-1" :disabled="choosing" @click="upgrade(o)">Prendre cette formule</button>
           </div>
@@ -455,9 +455,6 @@ const cheapest = computed(() => {
   const list = summary.value?.comparison ?? []
   return list.length ? list.reduce((a, b) => (b.amount < a.amount ? b : a)).plan_id : null
 })
-
-// Modules compris dans la formule actuelle (pour marquer ce qu'une autre formule apporte en plus)
-const currentKeys = computed(() => (summary.value?.features ?? []).filter((f) => f.included).map((f) => f.key))
 
 const CYCLES = [
   { value: 'monthly', label: 'Au mois', help: 'Payé d\'avance pour 30 jours : la facture arrive 5 jours avant, à payer le premier jour.' },
