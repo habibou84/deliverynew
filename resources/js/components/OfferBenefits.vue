@@ -4,7 +4,7 @@
     <ul v-if="offer.features?.length || offer.ai_points" class="space-y-0.5">
       <li v-for="f in offer.features" :key="f.key" class="flex items-start gap-1.5">
         <span class="text-emerald-700" aria-hidden="true">✓</span>
-        <span>{{ f.label }}<span v-if="current && !current.includes(f.key)" class="ml-1 rounded bg-amber-100 px-1 font-semibold text-amber-900">en plus</span></span>
+        <span>{{ f.label }}</span>
       </li>
       <li v-if="offer.ai_points" class="flex items-start gap-1.5">
         <span class="text-emerald-700" aria-hidden="true">✓</span><span>{{ offer.ai_points }} points Jibiat IA par mois</span>
@@ -25,7 +25,5 @@ import { money } from '../utils/format'
 
 defineProps({
   offer: { type: Object, required: true },
-  // Modules déjà compris dans la formule actuelle : les autres sont marqués « en plus »
-  current: { type: Array, default: null },
 })
 </script>
