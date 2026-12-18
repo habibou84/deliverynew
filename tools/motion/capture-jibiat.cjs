@@ -52,6 +52,11 @@ const SHOTS = [
   ['j-retour-reglage', 'admin', '/admin/planning', null, ['Chemin retour'], ['Chemin retour', 'Actif', 'Le retour commence']],
   ['j-retour-livreur', 'admin', '/admin/livreurs/1', null, ['Communes retour'], ['Communes retour', 'Yopougon', 'Adjamé']],
   ['j-retour-mission', 'courier', '/livreur', null, [0, 'Chemin retour'], ['Chemin retour', 'Angré', 'Yopougon']],
+  // Relais entre livreurs (Pro) : « À remettre », QR code à montrer au livreur qui livre (php tools/motion/demo-relais.php avant)
+  ['j-relais', 'courier', '/livreur/relais', async (page) => {
+    await page.getByRole('button', { name: /À remettre/ }).first().click()
+    await page.waitForTimeout(1500)
+  }, [0], ['scanne ce QR code', 'Code']],
   ['j-livreur', 'courier', '/livreur', null, [0], ['Disponible', 'À verser à la caisse', 'Mon itinéraire', 'À livrer']],
   ['j-livreur-caisse', 'courier', '/livreur/caisse', null, [0], ['À verser à la caisse', 'Gagné aujourd', 'Colis à rapporter']],
   ['j-ecommercant-message', 'merchant', '/marchand/courses/nouvelle', async (page) => {

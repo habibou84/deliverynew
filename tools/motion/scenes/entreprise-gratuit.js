@@ -69,11 +69,17 @@ window.SCENE = {
       pill: { at: 4, text: 'Des livreurs plus sérieux', x: 195, y: 400 },
     },
     {
-      type: 'phone', dur: 8.3, app: 'livreur', src: 'assets/j-retour-mission-2.png',
+      type: 'phone', dur: 8.35, app: 'livreur', src: 'assets/j-retour-mission-2.png',
       title: 'Le *chemin retour*', sub: 'Des colis à livrer en rentrant : chaque trajet rapporte.',
       zoom: [1, 1.5], focus: [195, 160], ring: { at: 1.4, x: 16, y: 74, w: 358, h: 100 },
       pill: { at: 4, text: 'Plus de livraisons, même équipe', x: 195, y: 300 },
     },
-    { type: 'end', dur: 10.45, brands: ['jibiat'], tagline: 'Gratuit en saisie manuelle\n*Pro* : abonnement mensuel', cta: 'Créer mon espace gratuit · jibiat.com' },
+    {
+      type: 'phone', dur: 12.97, app: 'livreur', src: 'assets/j-relais.png',
+      title: 'Le *relais* entre livreurs', sub: 'Le colis passe d’un livreur à l’autre : un QR code à scanner.',
+      zoom: [1, 1.3], focus: [195, 480], ring: { at: 1.4, x: 30, y: 318, w: 330, h: 378 },
+      pill: { at: 6.5, text: 'Sans repasser par la base', x: 195, y: 260 },
+    },
+    { type: 'end', dur: 10.42, brands: ['jibiat'], tagline: 'Gratuit en saisie manuelle\n*Pro* : abonnement mensuel', cta: 'Créer mon espace gratuit · jibiat.com' },
   ],
 }

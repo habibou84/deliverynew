@@ -317,6 +317,7 @@ début de sa phrase, d'après les temps des mots donnés par ElevenLabs. On dit 
 12. Prenez les paiements Wave et Orange Money directement à la porte : ils sont vérifiés automatiquement. Moins de cash dans la main de vos livreurs, moins d'argent qui manque le soir.
 13. Les appels du livreur au client sont notés sur la course, avec l'heure et la durée réelles. Un client « injoignable » a-t-il vraiment été appelé ? Vous le savez. Moins de courses échouées pour rien, et des livreurs plus sérieux. (Phrases ajoutées après coup (annuaire, preuve d'appel) : voix/campagne/entreprise-gratuit.mp3 est déjà monté.)
 14. En fin de tournée, le chemin retour confie à vos livreurs des colis à livrer en rentrant. Chaque trajet rapporte : plus de livraisons par jour, avec la même équipe.
+14 bis. Avec le relais, vos livreurs se passent les colis sur le terrain : celui qui a ramassé le colis le remet à celui qui va le livrer, en scannant un QR code. Plus besoin de repasser par la base. Moins de trajets, et des colis livrés plus tôt. (Pro ; démo : php tools/motion/demo-relais.php, capture j-relais.)
 15. Enregistrez vos courses vous-même : c'est gratuit, pour toujours. Le Pro, en abonnement au mois, automatise tout le reste. Commencez sur jibiat point com.
 
 **entreprise-dispatch-main** (voix « Tony », `voix/campagne/entreprise-dispatch-main.mp3` → `voix/campagne/entreprise-dispatch-main-voix.m4a`)
