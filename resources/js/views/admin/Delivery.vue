@@ -34,7 +34,7 @@
     <LegacyAddresses v-if="tab === 'anciennes'" />
 
     <template v-if="gridId">
-      <ZonePrices v-if="tab === 'zones'" :key="`z${gridId}`" :grid-id="gridId" :is-default="!!grid?.is_default" />
+      <ZonePrices v-if="tab === 'zones'" data-guide="zones" :key="`z${gridId}`" :grid-id="gridId" :is-default="!!grid?.is_default" />
       <template v-else-if="tab === 'supplements'">
         <SurchargesEditor :key="`s${gridId}`" :grid-id="gridId" />
         <ReturnFeeSettings />

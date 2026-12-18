@@ -15,6 +15,7 @@ use App\Models\Order;
 use App\Models\PayPlan;
 use App\Models\PricingGrid;
 use App\Models\PricingRule;
+use App\Models\StorageContract;
 use App\Models\User;
 use App\Models\WhatsAppAccount;
 use App\Models\Zone;
@@ -52,15 +53,25 @@ class SetupGuide
             $this->messages($company),
             $this->team($company),
             $this->alerts($company),
-            $this->automation($company),
+            $this->planning($company),
             $this->integrations($company),
-            $this->billing($company),
+            // Le Pro : une étape par module ; module éteint, l'étape reste pour la découverte (available false)
+            $this->automation($company),
+            $this->doorPayment($company),
+            $this->paymentAsk($company),
+            $this->stock($company),
         ]));
 
-        $steps = array_map(fn (array $s) => [...$s, 'skipped' => ! $s['essential'] && $s['status'] !== self::DONE && in_array($s['key'], $skipped, true)], $steps);
+        $steps = array_map(fn (array $s) => [
+            ...$s,
+            ...self::TOUR[$s['key']],
+            'chapter' => $s['feature'] !== null ? 'pro' : ($s['essential'] ? 'ready' : 'better'),
+            'skipped' => ! $s['essential'] && $s['status'] !== self::DONE && in_array($s['key'], $skipped, true),
+        ], $steps);
+        // Un module du Pro éteint ne compte pas : il n'y a rien à régler
         $count = fn (bool $essential) => [
-            'done' => count(array_filter($steps, fn ($s) => $s['essential'] === $essential && $s['status'] === self::DONE)),
-            'total' => count(array_filter($steps, fn ($s) => $s['essential'] === $essential)),
+            'done' => count(array_filter($steps, fn ($s) => $s['essential'] === $essential && $s['available'] && $s['status'] === self::DONE)),
+            'total' => count(array_filter($steps, fn ($s) => $s['essential'] === $essential && $s['available'])),
         ];
         $essentials = $count(true);
 
@@ -123,8 +134,33 @@ class SetupGuide
     /** Clés des étapes conseillées, les seules qu'on peut remettre à plus tard */
     public function recommendedKeys(Company $company): array
     {
-        return array_column(array_filter($this->for($company)['steps'], fn ($s) => ! $s['essential']), 'key');
+        return array_column(array_filter($this->for($company)['steps'], fn ($s) => ! $s['essential'] && $s['available']), 'key');
     }
+
+    /**
+     * Visite animée de chaque étape (« Montre-moi ») : l'entrée du menu à montrer (adresse de l'entrée, ou un bouton
+     * du menu : invite, new-order ; null : rien dans le menu, l'élément est sur la page du parcours), l'élément de la
+     * page à éclairer (sélecteur CSS, cherché après l'ouverture de la page) et ce qu'en dit la bulle.
+     */
+    public const TOUR = [
+        'company' => ['menu' => '/admin/reglages', 'field' => '#phone', 'hint' => 'Le numéro que vos clients et vos e-commerçants appellent : il s\'affiche sur le suivi des colis. Ajoutez aussi l\'adresse et le logo.'],
+        'zones' => ['menu' => '/admin/livraison', 'field' => '[data-guide="zones"]', 'hint' => 'Ajoutez d\'abord les communes que vous desservez, puis leurs quartiers si besoin.'],
+        'pricing' => ['menu' => '/admin/livraison', 'field' => '[data-guide="zones"]', 'hint' => 'Donnez un prix à chaque trajet entre communes : un trajet sans prix bloque la course.'],
+        'order_rules' => ['menu' => '/admin/automatisation', 'field' => '[data-guide="block-day"]', 'hint' => 'Avant l\'heure limite, la course est livrée le jour même ; après, le lendemain. Réglez aussi le nombre de tentatives.'],
+        'couriers' => ['menu' => '/admin/livreurs', 'field' => '[data-guide="courier-add"]', 'hint' => 'Ajoutez chaque livreur avec ses zones : il reçoit les courses de ses zones dans son application.'],
+        'pay' => ['menu' => '/admin/paie-livreurs', 'field' => '[data-guide="pay-plans"]', 'hint' => 'Le plan par défaut compte ce que gagne le livreur à chaque course : créez-le ici, puis donnez le montant par course.'],
+        'merchants' => ['menu' => 'invite', 'field' => '[data-guide="merchant-invite"]', 'hint' => 'Envoyez votre lien : l\'e-commerçant s\'inscrit sur Jibiat Marchand et ses courses arrivent chez vous toutes seules.'],
+        'first_delivery' => ['menu' => null, 'field' => '[data-guide="test-order"]', 'hint' => 'La Boutique d\'essai vous envoie un colis : un livreur le ramasse et le livre avec le code, de bout en bout.'],
+        'messages' => ['menu' => '/admin/whatsapp', 'field' => '[data-guide="whatsapp-connect"]', 'hint' => 'Connectez le numéro de l\'entreprise : les messages aux clients et aux e-commerçants partent tout seuls.'],
+        'team' => ['menu' => '/admin/utilisateurs', 'field' => '[data-guide="user-add"]', 'hint' => 'Un compte pour le dispatch, un pour la caisse : chaque action porte un nom.'],
+        'alerts' => ['menu' => '/admin/reglages', 'field' => '[data-guide="block-unassignedAlerts"]', 'hint' => 'Passé ce délai, une course sans livreur est signalée au dispatch.'],
+        'planning' => ['menu' => '/admin/planning', 'field' => '[data-guide="planning-add"]', 'hint' => 'Le planning dit qui ramasse et qui livre où, jour par jour.'],
+        'integrations' => ['menu' => '/admin/reglages', 'field' => 'main h1', 'hint' => 'Une clé d\'accès par boutique en ligne : ses courses arrivent toutes seules.'],
+        'automation' => ['menu' => '/admin/automatisation', 'field' => '[data-guide="block-autoPickup"]', 'hint' => 'Commencez par le mode « à l\'essai » : Jibiat propose le livreur, vous validez. Passez en automatique ensuite.'],
+        'door_payment' => ['menu' => '/admin/reglages/courses', 'field' => '[data-guide="block-doorPayment"]', 'hint' => 'Le client paie par Wave ou Orange Money à la porte ; le paiement est confirmé tout seul.'],
+        'payment_ask' => ['menu' => '/admin/reglages/courses', 'field' => '[data-guide="block-paymentAsk"]', 'hint' => 'Le matin, chaque client reçoit un WhatsApp qui annonce sa livraison et demande comment il paiera.'],
+        'stock' => ['menu' => '/admin/stock', 'field' => '[data-guide="storage-contract"]', 'hint' => 'Un contrat par e-commerçant : le stockage se facture tout seul.'],
+    ];
 
     private function company(Company $c): array
     {
@@ -206,7 +242,7 @@ class SetupGuide
 
         return $this->step('order_rules', 'Les règles des courses', true,
             'Elles décident quand une course est validée, jusqu\'à quelle heure on livre le jour même et combien de fois on essaie.',
-            $c->daily_cutoff_time ? self::DONE : self::PARTIAL, $lines, '/admin/automatisation', 'Régler l\'automatisation');
+            $c->daily_cutoff_time ? self::DONE : self::PARTIAL, $lines, '/admin/automatisation', 'Régler la journée');
     }
 
     private function couriers(Company $c): array
@@ -320,16 +356,69 @@ class SetupGuide
             '/admin/reglages/alertes', 'Régler les alertes');
     }
 
+    private function planning(Company $c): array
+    {
+        $rules = CourierRule::withoutGlobalScopes()->where('company_id', $c->id)->where('is_active', true)->count();
+
+        return $this->step('planning', 'Le planning des livreurs', false,
+            'Le planning dit qui ramasse et qui livre où, jour par jour : le dispatch sait à qui confier chaque course.',
+            $rules > 0 ? self::DONE : self::TODO,
+            [$rules ? "{$rules} règle(s) au planning." : 'Aucune règle au planning pour le moment.'],
+            '/admin/planning', 'Ouvrir le planning');
+    }
+
     private function automation(Company $c): array
     {
         $rules = CourierRule::withoutGlobalScopes()->where('company_id', $c->id)->where('is_active', true)->count();
         $auto = ($c->auto_pickup ?? 'off') !== 'off' || ($c->auto_delivery ?? 'off') !== 'off';
 
-        return $this->step('automation', 'L\'assignation automatique', false,
-            'Le planning dit qui ramasse et qui livre où ; les courses peuvent ensuite être assignées automatiquement aux livreurs. Commencez par le mode « à l\'essai ».',
+        return $this->pro($c, PlatformFeature::Automation, $this->step('automation', 'L\'assignation automatique', false,
+            'Les ramassages et les livraisons sont confiés seuls au bon livreur, selon le planning, ses zones et sa charge. Commencez par le mode « à l\'essai ».',
             $rules > 0 && $auto ? self::DONE : ($rules > 0 || $auto ? self::PARTIAL : self::TODO),
             [($rules ? "{$rules} règle(s) au planning" : 'Aucune règle au planning').' · automatismes '.($auto ? 'en marche' : 'désactivés').'.'],
-            '/admin/planning', 'Ouvrir le planning');
+            '/admin/automatisation', 'Régler l\'automatisation'));
+    }
+
+    private function doorPayment(Company $c): array
+    {
+        $means = array_values(array_filter([filled($c->wave_door_link) ? 'Wave' : null, filled($c->orange_door_number) ? 'Orange Money' : null]));
+
+        return $this->pro($c, PlatformFeature::DoorPayment, $this->step('door_payment', 'Le paiement à la porte', false,
+            'Le client paie par Wave ou Orange Money ; le paiement est confirmé tout seul et validé à la caisse.',
+            $means ? self::DONE : self::TODO,
+            [$means ? 'Paiement à la porte : '.implode(' et ', $means).'.' : 'Ni Wave ni Orange Money réglé pour le moment.'],
+            '/admin/reglages/courses', 'Régler le paiement à la porte'));
+    }
+
+    private function paymentAsk(Company $c): array
+    {
+        return $this->pro($c, PlatformFeature::ClientConfirmation, $this->step('payment_ask', 'La confirmation du matin', false,
+            'Chaque client reçoit un WhatsApp qui annonce sa livraison et demande comment il paiera ; sa réponse s\'affiche chez le livreur.',
+            $c->payment_ask ? self::DONE : self::TODO,
+            [$c->payment_ask ? 'Confirmation du client allumée.' : 'Confirmation du client éteinte.'],
+            '/admin/reglages/courses', 'Allumer la confirmation'));
+    }
+
+    private function stock(Company $c): array
+    {
+        $contracts = StorageContract::withoutGlobalScopes()->where('company_id', $c->id)->count();
+
+        return $this->pro($c, PlatformFeature::Stock, $this->step('stock', 'Le stock et l\'entrepôt', false,
+            'Les produits des e-commerçants stockés chez vous, leurs mouvements et la facturation du stockage.',
+            $contracts > 0 ? self::DONE : self::TODO,
+            [$contracts ? "{$contracts} contrat(s) de stockage." : 'Aucun contrat de stockage pour le moment.'],
+            '/admin/stock?tab=contracts', 'Ouvrir le stock'));
+    }
+
+    /**
+     * Étape d'un module du Pro : à régler quand il est ouvert, sinon montrée pour la découverte (sans compter).
+     *
+     * @param  array<string, mixed>  $step
+     * @return array<string, mixed>
+     */
+    private function pro(Company $c, PlatformFeature $feature, array $step): array
+    {
+        return [...$step, 'feature' => $feature->value, 'available' => $c->hasFeature($feature)];
     }
 
     private function integrations(Company $c): ?array
@@ -346,25 +435,13 @@ class SetupGuide
             '/admin/integrations', 'Relier une boutique');
     }
 
-    private function billing(Company $c): ?array
-    {
-        if ($c->plan_id === null) {
-            return null;
-        }
-        $plan = $c->loadMissing('plan')->plan;
-
-        return $this->step('billing', 'L\'abonnement', false,
-            'Votre formule décide des modules disponibles et du nombre de courses par mois.',
-            self::DONE, ['Formule '.($plan?->name ?? '—').'.'], '/admin/abonnement', 'Voir l\'abonnement');
-    }
-
     /**
      * @param  list<string>  $lines
      * @return array<string, mixed>
      */
     private function step(string $key, string $title, bool $essential, string $why, string $status, array $lines, string $to, string $action): array
     {
-        return compact('key', 'title', 'essential', 'why', 'status', 'lines') + ['action' => ['to' => $to, 'label' => $action]];
+        return compact('key', 'title', 'essential', 'why', 'status', 'lines') + ['action' => ['to' => $to, 'label' => $action], 'feature' => null, 'available' => true];
     }
 
     /** « le téléphone, l'adresse et le logo » */

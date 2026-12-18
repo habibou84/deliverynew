@@ -7,7 +7,7 @@
       </div>
       <div class="flex flex-wrap gap-2">
         <button v-if="auth.can('settings.manage')" class="btn-secondary" @click="reports?.openSettings()">⭐ Réglages des notes</button>
-        <button v-if="auth.can('users.manage')" type="button" class="btn-primary" @click="creating = true">+ Nouveau livreur</button>
+        <button v-if="auth.can('users.manage')" type="button" data-guide="courier-add" class="btn-primary" @click="creating = true">+ Nouveau livreur</button>
       </div>
     </div>
 

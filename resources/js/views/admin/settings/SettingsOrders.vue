@@ -1,7 +1,7 @@
 <template>
   <SettingsPage icon="🛵" title="Règles de livraison" intro="Le travail des livreurs sur le terrain (relais entre livreurs, code de livraison, hors connexion, retours, dépôt) la confirmation du client le matin et les courses pas ramassées à leur date. La validation, la journée et l'automatisation sont dans Livraison › Automatisation.">
     <template v-if="form">
-      <component :is="BLOCKS[key].component" v-for="key in KEYS" :key="key" :form="form" />
+      <component :is="BLOCKS[key].component" :data-guide="`block-${key}`" v-for="key in KEYS" :key="key" :form="form" />
       <SaveBar :dirty="dirty" :saving="saving" :error="error" @save="save" @reset="reset" />
     </template>
   </SettingsPage>
