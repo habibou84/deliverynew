@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\WhatsAppAccount;
 use App\Notifications\MerchantSignedUp;
 use App\Services\Messaging\Gateways\SmsGateway;
+use App\Services\Platform\Features;
 use App\Services\WhatsApp\Conversation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -102,6 +103,25 @@ class MerchantSignupTest extends TestCase
         $this->getJson('/api/v1/signup')->assertJsonPath('data.open', false)->assertJsonPath('data.zones', []);
         $this->postJson('/api/v1/signup', $this->signupData())->assertUnprocessable()
             ->assertJsonPath('message', 'Les inscriptions en ligne sont fermées. Contactez-nous pour ouvrir un compte.');
+    }
+
+    public function test_without_the_merchant_space_the_form_is_closed_but_jibiat_marchand_arrivals_keep_the_setting(): void
+    {
+        // Espace e-commerçant non accordé (cas par défaut en production) : un compte créé ici ne pourrait pas se connecter
+        config(['platform.features_granted' => []]);
+        app(Features::class)->forget();
+        $company = $this->company->fresh();
+        $this->assertTrue((bool) $company->merchant_signup);
+
+        $this->getJson('/api/v1/branding')->assertJsonPath('data.signup_open', false)->assertJsonPath('data.merchant_space', false);
+        $this->getJson('/api/v1/signup')->assertJsonPath('data.open', false)->assertJsonPath('data.zones', []);
+        $this->postJson('/api/v1/signup', $this->signupData())->assertUnprocessable()
+            ->assertJsonPath('message', 'Les inscriptions en ligne sont fermées. Contactez-nous pour ouvrir un compte.');
+        $this->assertFalse(Merchant::where('phone', self::PHONE)->exists());
+
+        // La case décide encore si un e-commerçant venu de Jibiat Marchand est accepté sans validation
+        $this->assertTrue($company->merchantSignupOpen());
+        $this->assertFalse($company->merchantSignupFormOpen());
     }
 
     public function test_signup_without_verification_opens_the_account_at_once(): void

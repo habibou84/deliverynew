@@ -440,6 +440,15 @@ class Company extends Model
     }
 
     /**
+     * Formulaire d'inscription sur l'espace e-commerçant de l'entreprise : il faut aussi cet espace. Sans lui,
+     * merchantSignupOpen() ne dit plus que si un e-commerçant venu de Jibiat Marchand est accepté sans validation.
+     */
+    public function merchantSignupFormOpen(): bool
+    {
+        return $this->merchantSignupOpen() && $this->hasFeature(PlatformFeature::MerchantSpace);
+    }
+
+    /**
      * Facturée à la course livrée (travail manuel gratuit, Pro payé d'avance en packs de courses) plutôt qu'à
      * l'abonnement.
      */
