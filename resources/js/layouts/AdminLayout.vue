@@ -359,15 +359,24 @@ const menu = computed(() => {
       ],
     },
     {
-      // Livraison : où et à quel prix, ce qui se fait tout seul (validation, journée, ramassage et livraison automatiques), et les règles des livreurs
+      // Livreurs : ce que la répartition utilise chaque jour
+      id: 'livreurs',
+      label: 'Livreurs',
+      items: [
+        { to: '/admin/livreurs', icon: 'livreur', label: 'Livreurs', permission: 'orders.dispatch' },
+        { to: '/admin/planning', icon: 'planning', label: 'Planning', permission: 'orders.dispatch' },
+        { to: '/admin/vehicules', icon: 'vehicule', label: 'Véhicules', permission: 'orders.dispatch' },
+      ],
+    },
+    {
+      // Livraison : où et à quel prix, et les règles réglées par l'administrateur
       id: 'livraison',
       label: 'Livraison',
       items: [
         { to: '/admin/livraison', icon: 'adresse', label: 'Zones et tarifs', permission: 'settings.manage' },
-        { to: '/admin/automatisation', icon: 'automatisation', label: 'Automatisation', permission: 'settings.manage', pro: 'automation' },
-        { to: '/admin/planning', icon: 'planning', label: 'Planning des livreurs', permission: 'orders.dispatch' },
         // Relais entre livreurs, code de livraison, hors connexion, retours, dépôt, message du soir
-        { to: '/admin/reglages/courses', icon: 'regles-livreurs', label: 'Règles des livreurs', permission: 'settings.manage' },
+        { to: '/admin/reglages/courses', icon: 'regles-livreurs', label: 'Règles de livraison', permission: 'settings.manage' },
+        { to: '/admin/automatisation', icon: 'automatisation', label: 'Automatisation', permission: 'settings.manage', pro: 'automation' },
       ],
     },
     {
@@ -400,21 +409,14 @@ const menu = computed(() => {
       ],
     },
     {
-      id: 'equipe',
-      label: 'Équipe',
-      items: [
-        { to: '/admin/livreurs', icon: 'livreur', label: 'Livreurs', permission: 'orders.dispatch' },
-        { to: '/admin/vehicules', icon: 'vehicule', label: 'Véhicules', permission: 'orders.dispatch' },
-        { to: '/admin/utilisateurs', icon: 'utilisateurs', label: 'Utilisateurs', permission: 'users.view' },
-      ],
-    },
-    {
       id: 'configuration',
       label: 'Configuration',
       // Intégrations, abonnement… : tout passe par la page Réglages, rangée par thèmes
       items: [
         // Point rouge : alertes du bilan de santé
         { to: '/admin/reglages', icon: 'reglages', label: 'Réglages', permission: ['settings.manage', 'integrations.manage', 'users.view'], badge: (setup.value?.health || []).filter((h) => h.level === 'alert').length },
+        // Comptes et accès de l'équipe
+        { to: '/admin/utilisateurs', icon: 'utilisateurs', label: 'Utilisateurs', permission: 'users.view' },
       ],
     },
   ]

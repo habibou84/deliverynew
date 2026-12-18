@@ -12,9 +12,13 @@
     </label>
     <!-- Relais entre livreurs : coupés, possibles ou obligatoires (deux réglages : relays_enabled et relay_required) -->
     <fieldset>
-      <legend class="label">Relais entre livreurs</legend>
+      <legend class="label flex items-center gap-2">Relais entre livreurs<ProBadge feature="relays" /></legend>
       <p class="text-xs text-slate-600 mb-2">Quand le colis est chez un livreur et que la livraison est confiée à un autre.</p>
-      <div :class="['grid gap-2', panel ? '' : 'sm:grid-cols-3']">
+      <p v-if="!auth.hasFeature('relays')" class="mb-2 rounded bg-amber-50 p-2 text-xs text-amber-900">
+        {{ auth.pro ? 'Les relais font partie du Pro, à l\'arrêt pour le moment.' : 'Les relais ne sont pas compris dans votre formule.' }}
+        <RouterLink v-if="auth.can('settings.manage')" to="/admin/abonnement" class="font-semibold underline">Voir mon abonnement</RouterLink>
+      </p>
+      <div v-else :class="['grid gap-2', panel ? '' : 'sm:grid-cols-3']">
         <label v-for="m in RELAY_MODES" :key="m.value" :class="['rounded-lg border p-3 text-sm cursor-pointer', relayMode === m.value ? 'border-slate-900 ring-1 ring-slate-900' : 'border-slate-200']">
           <input v-model="relayMode" type="radio" :value="m.value" :name="`relay-mode${uid}`" class="mr-1">
           <strong>{{ m.label }}</strong>
@@ -66,11 +70,14 @@
 
 <script setup>
 import SettingsBlock from '../SettingsBlock.vue'
+import ProBadge from '../../pro/ProBadge.vue'
+import { useAuthStore } from '../../../stores/auth'
 import MoreHelp from '../MoreHelp.vue'
 import { computed } from 'vue'
 import { CUSTODY_MODES, RELAY_MODES, relayMode as modeOf } from '../../../views/admin/settings/options'
 
 const props = defineProps({ form: { type: Object, required: true }, panel: Boolean })
+const auth = useAuthStore()
 const uid = props.panel ? '-panel' : ''
 
 // Un seul choix pour l'utilisateur, deux réglages enregistrés

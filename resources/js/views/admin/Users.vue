@@ -214,7 +214,7 @@ import { useToastStore } from '../../stores/toasts'
 import { date, dateTime } from '../../utils/format'
 import { confirmDialog } from '../../composables/useDialog'
 
-/** Équipe › Utilisateurs : onglets, compteurs, recherche, actions par compte, historique */
+/** Configuration › Utilisateurs : onglets, compteurs, recherche, actions par compte, historique */
 const TABS = [
   { key: 'team', label: 'Équipe' },
   { key: 'couriers', label: 'Livreurs' },

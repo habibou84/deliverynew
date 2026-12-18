@@ -98,7 +98,7 @@ const routes = [
           { path: 'disponibles', component: () => import('../views/admin/CourierAvailability.vue'), meta: { permission: 'orders.dispatch' } },
           { path: 'colis', component: () => import('../views/admin/HeldParcels.vue'), meta: { permission: 'orders.dispatch' } },
           { path: 'remontees', component: () => import('../views/admin/FieldReports.vue'), meta: { permission: 'orders.dispatch' } },
-          // Le planning est dans Livraison › Planning des livreurs
+          // Le planning est dans Livreurs › Planning
           { path: 'planning', redirect: (to) => ({ path: '/admin/planning', query: to.query }) },
           { path: 'mural', component: () => import('../views/admin/activity/WallScreen.vue'), meta: { permission: 'orders.dispatch' } },
         ],
@@ -110,7 +110,7 @@ const routes = [
       { path: 'borne-depot', component: () => import('../views/admin/DepotKiosk.vue'), meta: { title: 'Borne de dépôt' } },
       { path: 'colis-livreurs', redirect: (to) => ({ path: '/admin/activite/colis', query: to.query }) },
       { path: 'terrain', redirect: (to) => ({ path: '/admin/activite/remontees', query: to.query }) },
-      // Livraison › Planning des livreurs
+      // Livreurs › Planning
       { path: 'planning', component: () => import('../views/admin/Planning.vue'), meta: { permission: 'orders.dispatch' } },
       { path: 'retours', component: () => import('../views/admin/MerchantReturns.vue'), meta: { permission: 'orders.dispatch' } },
       { path: 'livreurs', component: () => import('../views/admin/Couriers.vue'), meta: { permission: 'orders.dispatch' } },

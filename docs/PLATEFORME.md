@@ -247,6 +247,9 @@ Modules **PRO** à l'abonnement : un module compris dans une formule payante mai
 la pastille « PRO » (menu, réglages). S'il manque à la formule de l'entreprise, il reste au menu et sa page dit quelle
 formule le contient, avec un lien vers « Mon abonnement ».
 
+Les **relais entre livreurs** (`relays`) sont un module du Pro : compris dans les formules payantes (ajouté à celles qui
+existaient), pas dans la formule gratuite ; à la course livrée, ils marchent avec le Pro.
+
 ### Périodes de 30 jours (pas de mois civil)
 
 Une formule se paie pour **30 jours à partir du jour où elle est payée ou commence** (7 jours au rythme de la semaine) :
