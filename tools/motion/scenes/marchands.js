@@ -34,7 +34,7 @@
       zoom: [1.1, 1.6], zoomAt: [0, 1], focus: [195, 500], ring: { at: 0.4, x: 28, y: 384, w: 334, h: 226 } },
     { at: 32.76, type: 'phone', app: 'marchand', src: 'assets/marchands-boost-pixel.png', title: 'Votre pixel *reçoit bien* vos ventes',
       caption: 'Et vous vérifiez que votre pixel Facebook reçoit bien vos visites et vos ventes.',
-      zoom: [1, 1.5], zoomAt: [0.4, 2], focus: [195, 210], ring: { at: 2, x: 28, y: 100, w: 334, h: 228 } },
+      zoom: [1, 1.4], zoomAt: [0.4, 2], focus: [195, 330], ring: { at: 2, x: 28, y: 100, w: 334, h: 228 } },
 
     // 3. Deuxième conseil : le stock chez l'entreprise de livraison
     { at: 38.19, type: 'photo', src: S(7), pos: '50% 50%', title: 'Conseil n° 2 : *déposez votre stock* chez votre livreur',
