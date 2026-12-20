@@ -230,7 +230,7 @@
           preload.src = shot.src
           preload.style.display = 'none'
         } else if (shot.type === 'end') {
-          const end = el('div', 'end', s.root)
+          const end = el('div', shot.brands?.length === 0 ? 'end bare' : 'end', s.root)
           const logos = el('div', 'logos', end)
           ;(shot.brands ?? [scene.brand]).forEach((name, i) => {
             if (i > 0) el('div', 'plus', logos, '+')
@@ -246,6 +246,8 @@
           s.logos = logos
           s.words = words(el('div', 'tagline', end), shot.tagline, scene.brand)
           if (shot.cta) s.cta = el('div', 'cta', end, shot.cta)
+          // Mention discrète en bas (vidéos de conseils, sans logo)
+          if (shot.signature) s.signature = el('div', 'signature', s.root, shot.signature)
         }
         return s
       })
@@ -429,6 +431,7 @@
               s.cta.style.opacity = clamp(kc)
               s.cta.style.transform = `scale(${0.7 + 0.3 * kc})`
             }
+            if (s.signature) s.signature.style.opacity = clamp(ease.out(prog(lt, 1.2, 1.8))) * 0.85
           }
         }
       }

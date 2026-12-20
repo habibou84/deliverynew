@@ -237,3 +237,12 @@ html, body {
 .cover-logo { width: 72px; height: 72px; border-radius: 18px; overflow: hidden; display: grid; place-items: center; }
 .cover-logo img { width: 100%; height: 100%; object-fit: cover; }
 .fmt-f .cover-brand { font-size: 34px; } .fmt-f .cover-logo { width: 60px; height: 60px; }
+
+/* Mention discrète des vidéos de conseils */
+.end ~ .signature, .signature { position: absolute; left: 0; right: 0; text-align: center; font-weight: 700; letter-spacing: .02em; color: rgba(255, 255, 255, .85); }
+.fmt-v .signature { bottom: 150px; font-size: 40px; }
+.fmt-f .signature { bottom: 60px; font-size: 32px; }
+.fmt-w .signature { bottom: 50px; font-size: 30px; }
+.fmt-v .end.bare .tagline { font-size: 124px; }
+.fmt-f .end.bare .tagline { font-size: 100px; }
+.fmt-w .end.bare .tagline { font-size: 108px; }

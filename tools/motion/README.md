@@ -37,6 +37,7 @@ Jibiat · Facebook et TikTok ».
 | `stockage`, `stockage-court` | E-commerçants : stocker chez son entreprise de livraison, puis Jibiat Marchand et Jibiat (voix off, photos) | 1 min 55 · 38 s |
 | `marchands`, `marchands-court` | E-commerçants : mesurer ses pubs (Boost) et déposer son stock (voix off, photos) | 1 min 21 · 27 s |
 | `entreprises`, `entreprises-court` | Entreprises de livraison : trois constats, stocker au lieu de ramasser, puis Jibiat (voix off, photos) | 2 min 25 · 30 s |
+| `stockage-conseils`, `marchands-conseils`, `entreprises-conseils` | Les trois vidéos en simples conseils, sans publicité (photos seulement, mention discrète à la fin) | 57 s · 59 s · 1 min 27 |
 
 Trois formats par scène, dans `out/` (non versionné) :
 
@@ -133,6 +134,18 @@ trancher), avec Jibiat servie comme ci-dessus ; les autres écrans viennent des 
 node tools/motion/capture-entreprises.cjs   # ajoute deux écarts de démonstration s'il n'y en a pas
 node tools/motion/render.cjs entreprises v f w --audio=tools/motion/voix/entreprises/voix-et-musique-complete.mp3
 node tools/motion/render.cjs entreprises-court v f w --audio=tools/motion/voix/entreprises/voix-et-musique-courte.mp3
+```
+
+### Versions « conseils » (`stockage-conseils`, `marchands-conseils`, `entreprises-conseils`)
+
+Les mêmes idées en simples conseils, sans publicité : aucun écran d'application, aucun logo, seulement la mention
+discrète « Les conseils Jibiat Marchand » (« Les conseils Jibiat » pour les entreprises) sous le slogan de fin
+(carte de fin `brands: []` et `signature`). Voix off et musique dans `voix/conseils/`.
+
+```bash
+node tools/motion/render.cjs stockage-conseils v f w --audio=tools/motion/voix/conseils/voix-et-musique-stockage.mp3
+node tools/motion/render.cjs marchands-conseils v f w --audio=tools/motion/voix/conseils/voix-et-musique-marchands.mp3
+node tools/motion/render.cjs entreprises-conseils v f w --audio=tools/motion/voix/conseils/voix-et-musique-entreprises.mp3
 ```
 
 Musique ou voix off : `node tools/motion/render.cjs <scène> v --audio=fichier.mp3` (le son est coupé à la fin
