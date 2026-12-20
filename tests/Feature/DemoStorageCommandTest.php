@@ -12,6 +12,7 @@ use App\Services\Connect\Directory;
 use Database\Seeders\IncidentReasonsSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -25,6 +26,7 @@ class DemoStorageCommandTest extends TestCase
     public function test_it_sets_up_the_directory_and_the_warehouse(): void
     {
         $this->seed([RolesAndPermissionsSeeder::class, IncidentReasonsSeeder::class]);
+        Storage::fake('local');
 
         $this->artisan('demo:stockage')->assertSuccessful();
         // Relancée : rien en double, deux commandes de plus à préparer
@@ -33,6 +35,9 @@ class DemoStorageCommandTest extends TestCase
         $baobab = Company::where('slug', 'baobab-express')->firstOrFail();
         $this->assertTrue($baobab->directory_listed);
         $this->assertTrue((bool) $baobab->merchant_signup);
+        // Logo de démonstration posé, servi à l'annuaire
+        $this->assertSame("branding/company-{$baobab->id}/logo-demo.png", $baobab->logo_path);
+        Storage::disk('local')->assertExists($baobab->logo_path);
 
         // Annuaire : Baobab Express d'abord, chiffres affichés (plus de 20 courses arrivées au bout)
         Directory::forget();
@@ -42,6 +47,7 @@ class DemoStorageCommandTest extends TestCase
         $this->assertNotNull($entries[0]['stats']['success_rate']);
         $this->assertGreaterThan(0.9, $entries[0]['stats']['success_rate']);
         $this->assertNotNull($entries[0]['stats']['average_delivery_hours']);
+        $this->assertNotNull($entries[0]['logo_url']);
 
         // Aminata Mode : contrat par commande préparée, commandes d'entrepôt dans chaque état
         $aminata = $baobab->merchants()->where('business_name', 'Aminata Mode')->firstOrFail();

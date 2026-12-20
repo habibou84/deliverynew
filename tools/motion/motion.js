@@ -138,6 +138,8 @@
           s.img.src = shot.src
           s.rect = r
           s.pad = r.w * 0.026
+          // Marge de l'écran en pixels : en %, elle se calculerait sur la largeur de l'image, pas du téléphone
+          s.phone.style.padding = `${s.pad}px`
           s.unit = (r.w - 2 * s.pad) / SCREEN_W
           if (shot.app) {
             const app = APPS[shot.app]
@@ -184,6 +186,22 @@
             el('span', null, node, p.text)
             return { ...p, node }
           })
+        } else if (shot.type === 'photo') {
+          // Photo plein cadre (vertical) ; à l'horizontale, photo en carte à droite sur son propre flou, titre à gauche
+          if (fmt === 'w') {
+            const bg = el('div', 'photo-blur', s.root)
+            bg.style.backgroundImage = `url(${shot.src})`
+          }
+          s.frame = el('div', `photo-frame${fmt === 'w' ? ' photo-card' : ''}`, s.root)
+          s.photo = el('div', 'photo', s.frame)
+          s.photo.style.backgroundImage = `url(${shot.src})`
+          s.photo.style.backgroundPosition = shot.pos ?? '50% 50%'
+          s.photo.style.transformOrigin = shot.origin ?? '50% 50%'
+          el('div', 'photo-shade', s.root)
+          if (shot.title) s.words = words(el('div', 'photo-title', s.root), shot.title, scene.brand)
+          const preload = el('img', null, s.root)
+          preload.src = shot.src
+          preload.style.display = 'none'
         } else if (shot.type === 'end') {
           const end = el('div', 'end', s.root)
           const logos = el('div', 'logos', end)
@@ -360,6 +378,17 @@
             renderPhone(s, lt)
           } else if (s.type === 'screen') {
             renderScreen(s, lt)
+          } else if (s.type === 'photo') {
+            // Fondu enchaîné court, lent zoom (Ken Burns), titre mot après mot
+            const kIn = ease.out(prog(lt, 0, 0.45))
+            const kOut = ease.inOut(prog(lt, s.dur - 0.3, s.dur))
+            s.root.style.opacity = s === shots.at(-1) ? kIn : kIn * (1 - kOut)
+            const kb = s.kb ?? [1.04, 1.14]
+            s.photo.style.transform = `scale(${lerp(kb[0], kb[1], prog(lt, 0, s.dur))})`
+            if (s.words) {
+              revealWords(s.words, lt - 0.15)
+              s.root.querySelector('.photo-title').style.opacity = 1 - kOut
+            }
           } else if (s.type === 'end') {
             const k = ease.out(prog(lt, 0, 0.6))
             s.root.style.background = `radial-gradient(circle at 50% 35%, ${brand.color}, ${brand.deep} 75%)`

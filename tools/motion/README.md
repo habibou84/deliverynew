@@ -77,6 +77,30 @@ node tools/motion/render.cjs deux-applications v f w
 tools/motion/render-all.sh                    # tout (environ 3 minutes par vidéo et par format)
 ```
 
+### Vidéo du stockage (`stockage`, `stockage-court`)
+
+Conseil aux e-commerçants (stocker chez son entreprise de livraison), puis Jibiat Marchand et les entreprises qui
+utilisent Jibiat. Photos de situation dans `assets/stockage/`, voix off et musique dans `voix/stockage/`. Les deux
+applications tournent en local avec plusieurs entreprises (sous-domaines `*.jibiat.test`) :
+
+```bash
+echo "127.0.0.1 jibiat.test baobab-express.jibiat.test lagune-colis.jibiat.test sika-livraison.jibiat.test" >> /etc/hosts
+# Jibiat
+export PLATFORM_DOMAIN=jibiat.test PLATFORM_SCHEME=http
+php artisan migrate:fresh --seed && php artisan demo:stockage
+APP_URL=http://jibiat.test BROADCAST_CONNECTION=log QUEUE_CONNECTION=sync CONNECT_JIBIAT_MARCHAND_SECRET=demo \
+  CONNECT_JIBIAT_MARCHAND_HOSTS=localhost,*.localhost JIBIAT_MARCHAND_URL=http://localhost:8000 \
+  php artisan serve --host=0.0.0.0 --port=80
+# Jibiat Marchand : php artisan migrate:fresh --seed && php artisan demo:stockage, puis
+# APP_URL=http://localhost:8000 BROADCAST_CONNECTION=log QUEUE_CONNECTION=sync DELIVERY_APP_DOMAINS=jibiat.test \
+#   DELIVERY_APP_SCHEME=http DELIVERY_APP_DIRECTORY_URL=http://jibiat.test/api/public/directory \
+#   CONNECT_JIBIAT_MARCHAND_SECRET=demo php artisan serve --host=0.0.0.0 --port=8000
+
+node tools/motion/capture-stockage.cjs      # connecte vraiment la boutique à Baobab Express : demo:stockage avant de recommencer
+node tools/motion/render.cjs stockage v f w --audio=tools/motion/voix/stockage/voix-et-musique.mp3
+node tools/motion/render.cjs stockage-court v f w --audio=tools/motion/voix/stockage/voix-et-musique-courte.mp3
+```
+
 Musique ou voix off : `node tools/motion/render.cjs <scène> v --audio=fichier.mp3` (le son est coupé à la fin
 de la vidéo). Copies légères pour les sites (sans le son, avec leur image d'attente) :
 `tools/motion/site-copies.sh public/marketing/videos deux-applications-v deux-applications-w …`.

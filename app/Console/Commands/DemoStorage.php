@@ -25,10 +25,13 @@ use App\Services\Orders\OrderDispatcher;
 use App\Services\Orders\OrderService;
 use App\Services\Orders\OrderWorkflow;
 use App\Services\Stock\StockKeeper;
+use App\Support\Appearance;
+use App\Support\LogoColors;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Décor de la vidéo « Deux colis, ça compte aussi » (docs/VIDEO-STOCKAGE.md) : trois entreprises de livraison dans
@@ -169,12 +172,13 @@ class DemoStorage extends Command
         Directory::forget();
 
         $this->info('Décor de la vidéo du stockage prêt : '.collect($companies)->map(fn ($c) => $c['company']->name)->implode(', ').'.');
-        $this->table(['Compte', 'Identifiant', 'Mot de passe'], [
-            ...collect($companies)->values()->map(fn ($c, $i) => ["Administrateur {$c['company']->name} (/admin)", '07110001'.($i + 1).'0', self::PASSWORD]),
-            ['Agent de dépôt Baobab Express (/admin)', '0711000141', self::PASSWORD],
-            ['Livreur Koffi Yao (/livreur)', '0711000142', self::PASSWORD],
-            ['Livreuse Awa Koné (/livreur)', '0711000143', self::PASSWORD],
-            ['E-commerçante Aminata Mode (/)', '0511000101', self::PASSWORD],
+        // Adresse complète de chaque compte : de quoi se connecter sans chercher
+        $this->table(['Compte', 'Adresse', 'Identifiant', 'Mot de passe'], [
+            ...collect($companies)->values()->map(fn ($c, $i) => ["Administrateur {$c['company']->name}", $c['company']->url('/admin'), '07110001'.($i + 1).'0', self::PASSWORD]),
+            ['Agent de dépôt Baobab Express', $baobab->url('/admin'), '0711000141', self::PASSWORD],
+            ['Livreur Koffi Yao', $baobab->url('/livreur'), '0711000142', self::PASSWORD],
+            ['Livreuse Awa Koné', $baobab->url('/livreur'), '0711000143', self::PASSWORD],
+            ['E-commerçante Aminata Mode', $baobab->url('/'), '0511000101', self::PASSWORD],
         ]);
 
         return self::SUCCESS;
@@ -207,8 +211,26 @@ class DemoStorage extends Command
             'require_delivery_code' => false,
             'ask_recipient_rating' => false,
         ])->save();
+        $this->logo($company);
 
         return $company;
+    }
+
+    /**
+     * Logo de démonstration (resources/demo/logos), posé comme le ferait l'administrateur, avec la couleur de
+     * l'espace e-commerçant tirée du logo. Un logo déjà déposé n'est jamais remplacé.
+     */
+    private function logo(Company $company): void
+    {
+        $source = resource_path("demo/logos/{$company->slug}.png");
+        if ($company->logo_path !== null || ! is_file($source)) {
+            return;
+        }
+
+        $path = "branding/company-{$company->id}/logo-demo.png";
+        Storage::disk('local')->put($path, (string) file_get_contents($source));
+        $company->forceFill(['logo_path' => $path])->save();
+        Appearance::applyLogoPalette($company, LogoColors::for($company)['palettes'][0] ?? null);
     }
 
     /**

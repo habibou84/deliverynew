@@ -192,3 +192,23 @@ html, body {
 
 .fmt-v .screen-title { top: 150px; max-width: 980px; font-size: 62px; text-wrap: balance; }
 .fmt-f .screen-title { top: 50px; max-width: 980px; font-size: 50px; text-wrap: balance; }
+
+/* Photos (plans de situation) : plein cadre en vertical, carte à droite sur fond flou à l'horizontale */
+.photo-blur { position: absolute; inset: -60px; background-size: cover; background-position: center; filter: blur(40px) brightness(.45); }
+.photo-frame { position: absolute; inset: 0; overflow: hidden; }
+.photo { position: absolute; inset: 0; background-size: cover; will-change: transform; }
+.photo-card { inset: auto; right: 150px; top: 70px; width: 529px; height: 940px; border-radius: 28px;
+  box-shadow: 0 60px 120px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .12); }
+.photo-shade { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(5, 8, 15, .78) 0%, rgba(5, 8, 15, .25) 30%, rgba(5, 8, 15, 0) 50%, rgba(5, 8, 15, .45) 100%); }
+.fmt-w .photo-shade { background: linear-gradient(90deg, rgba(5, 8, 15, .7) 0%, rgba(5, 8, 15, .2) 60%, rgba(5, 8, 15, 0) 100%); }
+.photo-title { position: absolute; z-index: 6; font-weight: 800; letter-spacing: -0.035em; line-height: 1.05;
+  text-shadow: 0 6px 30px rgba(0, 0, 0, .55); }
+.photo-title .w { display: inline-block; white-space: pre; will-change: transform, opacity; }
+.photo-title .hl-jibiat { color: var(--jibiat); }
+.photo-title .hl-marchand { color: #6be79a; }
+.fmt-v .photo-title { left: 80px; right: 80px; top: 170px; font-size: 92px; text-align: center; }
+.fmt-f .photo-title { left: 70px; right: 70px; top: 80px; font-size: 76px; text-align: center; }
+.fmt-w .photo-title { left: 140px; width: 980px; top: 230px; font-size: 88px; }
+.fmt-w .caption-photo { left: 140px; right: auto; width: 980px; top: 640px; bottom: auto; justify-content: flex-start; }
+.fmt-w .caption-photo span { background: none; box-shadow: none; padding: 0; text-align: left; color: #e2e8f0; font-size: 44px; }

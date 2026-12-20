@@ -32,7 +32,8 @@ Format 9:16, environ 1 min 45 (et une version de 30 s). Les scènes de vie vienn
 3. À vérifier une fois sur la préproduction de Jibiat Marchand : `DELIVERY_APP_DIRECTORY_URL` pointe sur l'annuaire
    de la préproduction de Jibiat (`https://preprod.jibiat.com/api/public/directory`) et son domaine est dans
    `DELIVERY_APP_DOMAINS` ; dans la console de Jibiat, l'annuaire et l'inscription des e-commerçants sont allumés.
-4. Ajouter un logo aux trois entreprises (Réglages › Apparence) : sans logo, l'annuaire affiche des initiales.
+4. Rien à faire pour les logos : `demo:stockage` pose un logo de démonstration à chacune des trois entreprises
+   (`resources/demo/logos/`), avec les couleurs de l'application assorties.
 
 ### Comptes (mot de passe `password`)
 
