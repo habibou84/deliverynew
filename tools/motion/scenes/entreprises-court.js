@@ -28,8 +28,11 @@
     { at: 21.7, type: 'end', brands: ['jibiat'], tagline: 'Ne ramassez plus.\n*Stockez, livrez, suivez.*',
       cta: 'Essai gratuit · jibiat.com', caption: 'Jibiat : stockez, livrez, suivez.' },
   ]
+  // Miniature : première image (voix off décalée d'autant au rendu)
+  const cover = { type: 'cover', dur: 1, src: 'assets/entreprises/photo-02.jpg', pos: '50% 40%', posW: '50% 45%', lift: 1.3, brands: ['jibiat'],
+    kicker: '3 constats', title: 'Pourquoi tant d’entreprises de livraison *ferment*' }
   window.SCENE = {
     brand: 'jibiat',
-    shots: shots.map(({ at, ...shot }, i) => ({ ...shot, dur: +((shots[i + 1]?.at ?? END) - at).toFixed(3) })),
+    shots: [cover, ...shots.map(({ at, ...shot }, i) => ({ ...shot, dur: +((shots[i + 1]?.at ?? END) - at).toFixed(3) }))],
   }
 })()

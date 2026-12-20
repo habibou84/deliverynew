@@ -80,8 +80,11 @@
     { at: 107.27, type: 'end', brands: ['marchand', 'jibiat'], tagline: 'Petites ventes,\n*grande tranquillité*',
       cta: 'jibiat-marchand.com · jibiat.com', caption: 'Petites ventes, grande tranquillité.' },
   ]
+  // Miniature : première image (voix off décalée d'autant au rendu)
+  const cover = { type: 'cover', dur: 1, src: 'assets/stockage/photo-07.jpg', pos: '50% 40%', posW: '50% 35%', brands: ['marchand', 'jibiat'],
+    kicker: 'Le conseil qui change tout', title: 'Déposez votre stock *chez votre livreur*' }
   window.SCENE = {
     brand: 'marchand',
-    shots: shots.map(({ at, ...shot }, i) => ({ ...shot, dur: +((shots[i + 1]?.at ?? END) - at).toFixed(3) })),
+    shots: [cover, ...shots.map(({ at, ...shot }, i) => ({ ...shot, dur: +((shots[i + 1]?.at ?? END) - at).toFixed(3) }))],
   }
 })()

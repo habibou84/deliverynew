@@ -23,8 +23,11 @@
     { at: 29.52, type: 'end', brands: ['marchand', 'jibiat'], tagline: 'Vendez avec *Jibiat Marchand*\nLivrez avec _Jibiat_',
       cta: 'jibiat-marchand.com · jibiat.com', caption: 'Vendez avec Jibiat Marchand. Livrez avec Jibiat.' },
   ]
+  // Miniature : première image (voix off décalée d'autant au rendu)
+  const cover = { type: 'cover', dur: 1, src: 'assets/stockage/photo-07.jpg', pos: '50% 40%', posW: '50% 35%', brands: ['marchand', 'jibiat'],
+    kicker: 'Le conseil qui change tout', title: 'Déposez votre stock *chez votre livreur*' }
   window.SCENE = {
     brand: 'marchand',
-    shots: shots.map(({ at, ...shot }, i) => ({ ...shot, dur: +((shots[i + 1]?.at ?? END) - at).toFixed(3) })),
+    shots: [cover, ...shots.map(({ at, ...shot }, i) => ({ ...shot, dur: +((shots[i + 1]?.at ?? END) - at).toFixed(3) }))],
   }
 })()

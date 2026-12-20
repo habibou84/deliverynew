@@ -28,8 +28,11 @@
     { at: 21.65, type: 'end', brands: ['marchand', 'jibiat'], tagline: 'Des pubs *qui vendent*\nDes colis *qui partent tout seuls*',
       cta: 'jibiat-marchand.com', caption: 'Jibiat Marchand.' },
   ]
+  // Miniature : première image (voix off décalée d'autant au rendu)
+  const cover = { type: 'cover', dur: 1, src: 'assets/marchands/photo-01.jpg', pos: '50% 35%', posW: '50% 30%', brands: ['marchand'],
+    kicker: '2 conseils aux e-commerçants', title: 'Vos pubs Facebook *rapportent-elles vraiment* ?' }
   window.SCENE = {
     brand: 'marchand',
-    shots: shots.map(({ at, ...shot }, i) => ({ ...shot, dur: +((shots[i + 1]?.at ?? END) - at).toFixed(3) })),
+    shots: [cover, ...shots.map(({ at, ...shot }, i) => ({ ...shot, dur: +((shots[i + 1]?.at ?? END) - at).toFixed(3) }))],
   }
 })()

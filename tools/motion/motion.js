@@ -202,6 +202,33 @@
           const preload = el('img', null, s.root)
           preload.src = shot.src
           preload.style.display = 'none'
+        } else if (shot.type === 'cover') {
+          // Miniature : première image de la vidéo, tout affiché d'emblée (c'est elle que les réseaux montrent)
+          s.frame = el('div', 'photo-frame', s.root)
+          s.photo = el('div', 'photo', s.frame)
+          s.photo.style.backgroundImage = `url(${shot.src})`
+          s.photo.style.backgroundPosition = (fmt === 'w' ? shot.posW : null) ?? shot.pos ?? '50% 50%'
+          // `lift` : agrandir la photo par le bas pour remonter le visage au-dessus du texte (vertical et carré)
+          const lift = fmt === 'w' ? null : shot.lift
+          s.photo.style.transformOrigin = lift ? '50% 100%' : '50% 50%'
+          s.photo.style.transform = `scale(${lift ?? 1.04})`
+          el('div', 'cover-shade', s.root)
+          const box = el('div', 'cover', s.root)
+          if (shot.kicker) el('div', 'cover-kicker', box, shot.kicker)
+          words(el('div', 'cover-title', box), shot.title, scene.brand)
+          const logos = el('div', 'cover-brands', box)
+          ;(shot.brands ?? [scene.brand]).forEach((name) => {
+            const b = BRANDS[name]
+            const chip = el('div', 'cover-brand', logos)
+            const logo = el('div', 'cover-logo', chip)
+            logo.style.background = b.tile ?? b.color
+            if (b.logo) el('img', null, logo).src = b.logo
+            else logo.textContent = b.letter
+            el('span', null, chip, b.name)
+          })
+          const preload = el('img', null, s.root)
+          preload.src = shot.src
+          preload.style.display = 'none'
         } else if (shot.type === 'end') {
           const end = el('div', 'end', s.root)
           const logos = el('div', 'logos', end)
@@ -389,6 +416,8 @@
               revealWords(s.words, lt - 0.15)
               s.root.querySelector('.photo-title').style.opacity = 1 - kOut
             }
+          } else if (s.type === 'cover') {
+            s.root.style.opacity = 1
           } else if (s.type === 'end') {
             const k = ease.out(prog(lt, 0, 0.6))
             s.root.style.background = `radial-gradient(circle at 50% 35%, ${brand.color}, ${brand.deep} 75%)`
@@ -406,6 +435,8 @@
 
       window.render = render
       window.DURATION = duration
+      // La voix off commence après la miniature
+      window.AUDIO_DELAY = shots[0]?.type === 'cover' ? shots[0].dur : 0
       const images = [...document.images]
       window.MOTION_READY = Promise.all(images.map((img) => (img.complete ? null : new Promise((ok) => { img.onload = img.onerror = ok })))).then(() => document.fonts.ready)
       render(0)

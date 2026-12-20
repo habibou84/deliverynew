@@ -2,7 +2,8 @@
  * Filme une scène image par image et la monte en MP4 (H.264, 30 images/s).
  *   node tools/motion/render.cjs <scène> [v|f|w ...] [--audio=fichier.mp3]
  * v : 1080 × 1920 (TikTok, Reels, Stories) · f : 1080 × 1350 (fil Facebook) · w : 1920 × 1080 (sites)
- * Sortie : tools/motion/out/<scène>-<format>.mp4 (et une affiche .jpg prise au milieu)
+ * Sortie : tools/motion/out/<scène>-<format>.mp4 (et une affiche .jpg prise au milieu ; avec un plan `cover` en tête,
+ * la miniature <scène>-<format>-miniature.jpg et la voix off décalée d'autant)
  */
 const path = require('path')
 const fs = require('fs')
@@ -33,6 +34,7 @@ fs.mkdirSync(OUT, { recursive: true })
     await page.waitForFunction(() => window.MOTION_READY)
     await page.evaluate(() => window.MOTION_READY)
     const duration = await page.evaluate(() => window.DURATION)
+    const delay = await page.evaluate(() => window.AUDIO_DELAY || 0)
     const frames = Math.round(duration * FPS)
     // Capture directe par Chrome (plus rapide que page.screenshot)
     const cdp = await page.context().newCDPSession(page)
@@ -41,7 +43,7 @@ fs.mkdirSync(OUT, { recursive: true })
     const input = ['-y', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-']
     const sound = audio ? ['-i', audio] : ['-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=48000']
     const ffmpeg = spawn('ffmpeg', [...input, ...sound,
-      '-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p',
+      ...(delay ? ['-filter_complex', `[1:a]adelay=${Math.round(delay * 1000)}:all=1[a]`, '-map', '0:v', '-map', '[a]'] : ['-map', '0:v', '-map', '1:a']), '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p',
       '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', file], { stdio: ['pipe', 'ignore', 'inherit'] })
 
     for (let i = 0; i < frames; i++) {
@@ -50,6 +52,7 @@ fs.mkdirSync(OUT, { recursive: true })
       const jpg = Buffer.from(data, 'base64')
       if (!ffmpeg.stdin.write(jpg)) await new Promise((ok) => ffmpeg.stdin.once('drain', ok))
       if (i === Math.round(frames * 0.42)) fs.writeFileSync(path.join(OUT, `${scene}-${f}.jpg`), jpg)
+      if (i === 0 && delay) fs.writeFileSync(path.join(OUT, `${scene}-${f}-miniature.jpg`), jpg)
     }
     ffmpeg.stdin.end()
     await new Promise((ok) => ffmpeg.on('close', ok))

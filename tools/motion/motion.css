@@ -212,3 +212,28 @@ html, body {
 .fmt-w .photo-title { left: 140px; width: 980px; top: 230px; font-size: 88px; }
 .fmt-w .caption-photo { left: 140px; right: auto; width: 980px; top: 640px; bottom: auto; justify-content: flex-start; }
 .fmt-w .caption-photo span { background: none; box-shadow: none; padding: 0; text-align: left; color: #e2e8f0; font-size: 44px; }
+
+/* Miniature (plan « cover ») : photo plein cadre, étiquette, accroche en gros, marques */
+.cover-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 8, 15, .55) 0%, rgba(5, 8, 15, .1) 30%, rgba(5, 8, 15, .55) 58%, rgba(5, 8, 15, .92) 100%); }
+.fmt-w .cover-shade { background: linear-gradient(90deg, rgba(5, 8, 15, .92) 0%, rgba(5, 8, 15, .7) 45%, rgba(5, 8, 15, .05) 80%); }
+.cover { position: absolute; z-index: 6; display: flex; flex-direction: column; gap: 34px; }
+.fmt-v .cover { left: 70px; right: 70px; bottom: 380px; align-items: center; text-align: center; }
+.fmt-f .cover { left: 60px; right: 60px; bottom: 70px; align-items: center; text-align: center; gap: 26px; }
+.fmt-w .cover { left: 120px; width: 1000px; top: 0; bottom: 0; justify-content: center; }
+.cover-kicker { align-self: inherit; padding: 12px 30px; border-radius: 999px; font-weight: 800; font-size: 44px; letter-spacing: .02em; text-transform: uppercase; background: var(--jibiat); color: #fff; }
+.brand-marchand .cover-kicker { background: #039a45; }
+.fmt-w .cover-kicker { align-self: flex-start; }
+.fmt-f .cover-kicker { font-size: 36px; }
+.cover-title { font-weight: 900; letter-spacing: -0.04em; line-height: 1.0; color: #fff; text-shadow: 0 6px 40px rgba(0, 0, 0, .55); }
+.fmt-v .cover-title { font-size: 124px; }
+.fmt-f .cover-title { font-size: 98px; }
+.fmt-w .cover-title { font-size: 104px; }
+.cover-title .w { display: inline-block; white-space: pre; }
+.cover-title .hl-jibiat { color: var(--jibiat); }
+.cover-title .hl-marchand { color: #6be79a; }
+.cover-brands { display: flex; gap: 26px; flex-wrap: wrap; }
+.fmt-v .cover-brands, .fmt-f .cover-brands { justify-content: center; }
+.cover-brand { display: flex; align-items: center; gap: 16px; padding: 10px 26px 10px 10px; border-radius: 999px; background: rgba(255, 255, 255, .14); backdrop-filter: blur(8px); font-weight: 800; font-size: 40px; color: #fff; }
+.cover-logo { width: 72px; height: 72px; border-radius: 18px; overflow: hidden; display: grid; place-items: center; }
+.cover-logo img { width: 100%; height: 100%; object-fit: cover; }
+.fmt-f .cover-brand { font-size: 34px; } .fmt-f .cover-logo { width: 60px; height: 60px; }

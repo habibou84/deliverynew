@@ -34,6 +34,9 @@ Jibiat · Facebook et TikTok ».
 | `marchand-ia-chiffres` | E-commerçants : une question sur ses chiffres, les conseils du jour | 15 s |
 | `marchand-presentation` | E-commerçants : présentation générale de Jibiat Marchand, voix off et sous-titres (jibiat-marchand.com) | 1 min 33 |
 | `marchand-essai-pro` | E-commerçants : un mois de l'offre Pro offert | 19 s |
+| `stockage`, `stockage-court` | E-commerçants : stocker chez son entreprise de livraison, puis Jibiat Marchand et Jibiat (voix off, photos) | 1 min 55 · 38 s |
+| `marchands`, `marchands-court` | E-commerçants : mesurer ses pubs (Boost) et déposer son stock (voix off, photos) | 1 min 21 · 27 s |
+| `entreprises`, `entreprises-court` | Entreprises de livraison : trois constats, stocker au lieu de ramasser, puis Jibiat (voix off, photos) | 2 min 25 · 30 s |
 
 Trois formats par scène, dans `out/` (non versionné) :
 
@@ -46,6 +49,9 @@ Trois formats par scène, dans `out/` (non versionné) :
 - `scenes/<scène>.js` : les plans (accroche, téléphone, fin). Un plan téléphone donne la capture, le titre
   (`*mots*` en couleur de la marque, `_mots_` en couleur de l'autre), l'approche (`zoom`, `focus`), un cadre
   (`ring`), un toucher (`tap`) et des pastilles (`pill`/`pills`), en coordonnées de la capture (390 × 844).
+- Miniature : un plan `cover` en tête (photo, étiquette `kicker`, accroche `title`, marques `brands`) est montré
+  entier dès la première image, celle que Facebook et TikTok prennent comme miniature ; au rendu, la voix off est
+  décalée de sa durée et l'image est aussi enregistrée seule (`out/<scène>-<format>-miniature.jpg`).
 - `motion.js`, `motion.css`, `player.html` : le moteur ; `player.html?scene=<scène>&f=v&play` montre la scène
   dans un navigateur.
 - `capture.cjs` : captures des deux applications (téléphone, échelle 3) dans `assets/` ; `probe.cjs` : position
