@@ -101,6 +101,20 @@ node tools/motion/render.cjs stockage v f w --audio=tools/motion/voix/stockage/v
 node tools/motion/render.cjs stockage-court v f w --audio=tools/motion/voix/stockage/voix-et-musique-courte.mp3
 ```
 
+### Vidéo des e-commerçants (`marchands`, `marchands-court`)
+
+Deux conseils aux e-commerçants : mesurer ses pubs (Boost de Jibiat Marchand : lien suivi par produit, commandes et
+ventes de chaque pub, pixel) et déposer son stock chez son entreprise de livraison. Photos dans `assets/marchands/` et
+`assets/stockage/`, voix off et musique dans `voix/marchands/`. Écrans Boost : `demo:stockage` de Jibiat Marchand
+(compte publicitaire, pixel, boosts et commandes de démonstration, sans appel à Meta), servi comme ci-dessus avec
+`php artisan storage:link` pour les photos des produits ; la partie stock reprend les captures du stockage.
+
+```bash
+node tools/motion/capture-marchands.cjs
+node tools/motion/render.cjs marchands v f w --audio=tools/motion/voix/marchands/voix-et-musique-complete.mp3
+node tools/motion/render.cjs marchands-court v f w --audio=tools/motion/voix/marchands/voix-et-musique-courte.mp3
+```
+
 Musique ou voix off : `node tools/motion/render.cjs <scène> v --audio=fichier.mp3` (le son est coupé à la fin
 de la vidéo). Copies légères pour les sites (sans le son, avec leur image d'attente) :
 `tools/motion/site-copies.sh public/marketing/videos deux-applications-v deux-applications-w …`.
