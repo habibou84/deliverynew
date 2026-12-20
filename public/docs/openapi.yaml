@@ -34,7 +34,7 @@ info:
 
     ## Webhooks
     Déclarez une adresse HTTPS dans **Profil › Intégrations** (ou par `POST /webhooks`) pour recevoir les événements
-    `order.created`, `order.status_changed`, `order.incident`, `order.updated`, `payout.paid`, `stock.low` et `return_handover.updated`.
+    `order.created`, `order.status_changed`, `order.incident`, `order.updated`, `payout.paid`, `stock.low`, `stock.arrival_received` et `return_handover.updated`.
     `order.updated` signale un changement **sans changement de statut** : date de livraison (modifiée, décalée parce que la
     journée est fermée, nouvelle date d'un report), adresse, montant, retour demandé… La liste des champs changés est dans
     `data.change.fields` ; la course complète, à jour, est dans `data.order`.
@@ -645,6 +645,74 @@ paths:
         - { name: per_page, in: query, schema: { type: integer, maximum: 200, default: 50 } }
       responses:
         '200': { description: Mouvements }
+  /stock/arrivals:
+    get:
+      tags: [Stock]
+      summary: Vos dépôts annoncés (arrivages) et leur réception
+      description: Portée `stock:read`. Les plus récents d'abord. Contrat `stock-arrival-list`.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [announced, received, cancelled] } }
+      responses:
+        '200': { description: Arrivages }
+    post:
+      tags: [Stock]
+      summary: Annoncer un dépôt de marchandise à l'entrepôt
+      description: >-
+        Portée `stock:write`. L'entreprise compte la marchandise à la réception : son compte fait foi et le stock de
+        l'entrepôt est mis à jour. Webhook `stock.arrival_received` à la réception. Contrat `stock-arrival-create` →
+        `stock-arrival-response`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expected_date, lines]
+              properties:
+                hub_id: { type: integer, description: 'Entrepôt ; par défaut celui où se trouve déjà votre stock' }
+                expected_date: { type: string, format: date, description: 'Jour du dépôt (aujourd''hui à 60 jours)' }
+                method: { type: string, enum: [drop_off] }
+                note: { type: string, maxLength: 500 }
+                lines:
+                  type: array
+                  items:
+                    type: object
+                    required: [product_id, quantity]
+                    properties:
+                      product_id: { type: integer }
+                      quantity: { type: integer, minimum: 1 }
+      responses:
+        '201': { description: Dépôt annoncé }
+        '422': { description: 'Produit inconnu ou jour invalide' }
+  /stock/arrivals/{arrival}:
+    patch:
+      tags: [Stock]
+      summary: Modifier un dépôt encore attendu
+      description: Portée `stock:write`. Contrat `stock-arrival-update` → `stock-arrival-response`.
+      parameters:
+        - { name: arrival, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expected_date: { type: string, format: date }
+                note: { type: string, maxLength: 500 }
+                lines: { type: array, items: { type: object, properties: { product_id: { type: integer }, quantity: { type: integer } } } }
+      responses:
+        '200': { description: Dépôt modifié }
+        '422': { description: 'Dépôt déjà reçu ou annulé' }
+  /stock/arrivals/{arrival}/cancel:
+    post:
+      tags: [Stock]
+      summary: Annuler un dépôt encore attendu
+      description: Portée `stock:write`. Contrat `stock-arrival-response`.
+      parameters:
+        - { name: arrival, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Dépôt annulé }
+        '422': { description: 'Dépôt déjà reçu' }
   /products:
     post:
       tags: [Stock]
@@ -811,7 +879,7 @@ paths:
               required: [url, events]
               properties:
                 url: { type: string, format: uri }
-                events: { type: array, items: { type: string, enum: [order.created, order.status_changed, order.incident, order.updated, payout.paid, stock.low, return_handover.updated] } }
+                events: { type: array, items: { type: string, enum: [order.created, order.status_changed, order.incident, order.updated, payout.paid, stock.low, stock.arrival_received, return_handover.updated] } }
                 description: { type: string, maxLength: 255 }
       responses:
         '201':

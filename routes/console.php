@@ -14,6 +14,7 @@ use App\Services\Payments\DoorPayments;
 use App\Services\Payments\GatewayHealth;
 use App\Services\Platform\PlatformHealth;
 use App\Services\Platform\WavePayments;
+use App\Services\Stock\StockArrivals;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -123,3 +124,6 @@ Schedule::command('accounts:erase-deleted')->dailyAt('03:40')->withoutOverlappin
 Schedule::call(fn () => Company::query()->get()->filter->isActive()
     ->each(fn (Company $company) => app(Cancellations::class)->alertMerchantRates($company)))
     ->dailyAt('09:05')->name('cancellations:merchant-rates')->withoutOverlapping();
+
+// Arrivages annoncés pour un jour passé, pas encore reçus : les agents de dépôt sont prévenus une fois, le matin
+Schedule::call(fn () => app(StockArrivals::class)->notifyLate())->name('stock-arrivals-late')->dailyAt('07:40')->withoutOverlapping();
