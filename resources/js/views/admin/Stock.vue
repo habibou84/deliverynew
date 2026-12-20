@@ -140,7 +140,8 @@
             <RouterLink :to="`/admin/courses/${o.id}`" class="font-mono font-semibold text-blue-700">{{ o.tracking_code }}</RouterLink>
             <span class="text-slate-600">{{ o.pickup.hub_name }}</span>
           </div>
-          <p>{{ o.merchant?.business_name }} → {{ o.delivery.zone_name }} · {{ o.recipient.name || o.recipient.phone }}</p>
+          <p>{{ o.merchant?.business_name }}<template v-if="o.merchant_reference"> · commande {{ o.merchant_reference }}</template> → {{ o.delivery.zone_name }} · {{ o.recipient.name || o.recipient.phone }}</p>
+          <p class="font-medium" :class="promisedDay(o) === 'aujourd\'hui' ? 'text-orange-700' : 'text-slate-700'">Promise au client : livraison {{ promisedDay(o) }}</p>
           <ul class="rounded bg-slate-50 p-2 space-y-0.5">
             <li v-for="item in o.items" :key="item.id"><strong>{{ item.quantity }} ×</strong> {{ item.label }}</li>
           </ul>
@@ -372,6 +373,16 @@ function setTab(value) {
   loadTab()
 }
 
+// Jour de livraison promis au client (sans date : le jour même)
+function promisedDay(o) {
+  const day = o.delivery.scheduled_date
+  if (!day || day <= today()) return 'aujourd\'hui'
+  const tomorrow = new Date(`${today()}T00:00:00`)
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  const label = new Date(`${day}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  return day === `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}` ? `demain (${label})` : `le ${label}`
+}
+
 function level(p, hubId) {
   return p?.levels?.find((l) => (l.hub_id ?? null) === (hubId ?? null))
 }
@@ -407,7 +418,9 @@ async function loadMovements(page = 1) {
 }
 
 async function loadToPrepare() {
-  toPrepare.value = (await http.get('/orders', { params: { queue: 'to_prepare', per_page: 100 } })).data.data
+  // Dans l'ordre du jour promis au client (sans date : livraison du jour)
+  const rows = (await http.get('/orders', { params: { queue: 'to_prepare', per_page: 100 } })).data.data
+  toPrepare.value = rows.sort((a, b) => (a.delivery.scheduled_date ?? '').localeCompare(b.delivery.scheduled_date ?? ''))
 }
 
 async function loadContracts() {
