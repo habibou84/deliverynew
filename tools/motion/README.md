@@ -115,6 +115,20 @@ node tools/motion/render.cjs marchands v f w --audio=tools/motion/voix/marchands
 node tools/motion/render.cjs marchands-court v f w --audio=tools/motion/voix/marchands/voix-et-musique-courte.mp3
 ```
 
+### Vidéo des entreprises de livraison (`entreprises`, `entreprises-court`)
+
+Trois constats (une livraison, c'est aussi le ramassage et le retour, que personne ne paie ; des matinées perdues à
+ramasser ; sans suivi, des livreurs trichent), la solution (stocker au lieu de ramasser), puis Jibiat. Photos dans
+`assets/entreprises/` et `assets/stockage/`, voix off et musique dans `voix/entreprises/` (la musique est bouclée sur
+ses phrases pour changer d'ambiance sur « Avec Jibiat »). Nouvel écran : les colis non reçus (écart de remise à
+trancher), avec Jibiat servie comme ci-dessus ; les autres écrans viennent des vidéos précédentes.
+
+```bash
+node tools/motion/capture-entreprises.cjs   # ajoute deux écarts de démonstration s'il n'y en a pas
+node tools/motion/render.cjs entreprises v f w --audio=tools/motion/voix/entreprises/voix-et-musique-complete.mp3
+node tools/motion/render.cjs entreprises-court v f w --audio=tools/motion/voix/entreprises/voix-et-musique-courte.mp3
+```
+
 Musique ou voix off : `node tools/motion/render.cjs <scène> v --audio=fichier.mp3` (le son est coupé à la fin
 de la vidéo). Copies légères pour les sites (sans le son, avec leur image d'attente) :
 `tools/motion/site-copies.sh public/marketing/videos deux-applications-v deux-applications-w …`.
