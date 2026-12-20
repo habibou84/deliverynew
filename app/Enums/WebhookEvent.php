@@ -12,6 +12,7 @@ enum WebhookEvent: string
     case StockLow = 'stock.low';
     case ReturnHandoverUpdated = 'return_handover.updated';
     case AvailabilityChanged = 'availability.changed';
+    case StockArrivalReceived = 'stock.arrival_received';
 
     public function label(): string
     {
@@ -24,6 +25,7 @@ enum WebhookEvent: string
             self::StockLow => 'Stock bas',
             self::ReturnHandoverUpdated => 'Remise des retours (livreur chez le marchand, confirmée, contestée)',
             self::AvailabilityChanged => 'Disponibilité des livreurs près du lieu de ramassage (formule Pro de l\'entreprise)',
+            self::StockArrivalReceived => 'Arrivage de stock reçu et compté à l\'entrepôt',
         };
     }
 

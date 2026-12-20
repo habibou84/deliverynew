@@ -4,6 +4,7 @@ namespace Tests\Feature\Api;
 
 use App\Enums\LedgerEntryType;
 use App\Enums\OrderStatus;
+use App\Enums\Role;
 use App\Enums\StockMovementType;
 use App\Enums\WebhookEvent;
 use App\Models\ApiKey;
@@ -15,9 +16,12 @@ use App\Models\MerchantPaymentMethod;
 use App\Models\Order;
 use App\Models\OrderAttachment;
 use App\Models\Product;
+use App\Models\StockArrival;
 use App\Models\User;
 use App\Models\WebhookSubscription;
+use App\Notifications\StockArrivalNotice;
 use App\Services\Merchants\PlaceName;
+use App\Services\Stock\StockArrivals;
 use App\Services\Stock\StockKeeper;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -290,6 +294,58 @@ class PublicContractTest extends TestCase
         $this->json('POST', '/api/public/v1/products', ['name' => 'Sac'], ['Authorization' => 'Bearer '.$readOnly])->assertForbidden();
     }
 
+    public function test_a_stock_arrival_is_announced_then_counted_and_sent_back(): void
+    {
+        $hooks = $this->captureWebhooks(['stock.arrival_received']);
+        $hub = Hub::create(['company_id' => $this->company->id, 'name' => 'Entrepôt Cocody', 'zone_id' => $this->cocody->id, 'is_active' => true]);
+        $robe = $this->api('POST', 'products', ['name' => 'Robe wax M', 'sku' => 'ROBE-WAX-M'])->assertCreated()->json('data.id');
+        $body = $this->api('POST', 'products', ['name' => 'Body coton', 'sku' => 'BODY-COTON'])->assertCreated()->json('data.id');
+
+        // Le marchand annonce son dépôt (sans entrepôt : celui de l'entreprise), puis le corrige
+        $announced = $this->api('POST', 'stock/arrivals', ['expected_date' => today()->addDay()->toDateString(), 'note' => 'Je passe vers 10 h',
+            'lines' => [['product_id' => $robe, 'quantity' => 20], ['product_id' => $body, 'quantity' => 6]]])
+            ->assertCreated()->assertJsonPath('data.status', 'announced')->assertJsonPath('data.hub.id', $hub->id)->assertJsonPath('data.announced_total', 26)
+            ->assertJsonPath('data.received_total', null)->assertJsonPath('data.lines.0.received', null);
+        $this->assertContract('stock-arrival-response', $announced->json());
+        $id = $announced->json('data.id');
+        $this->assertContract('stock-arrival-response', $this->api('PATCH', "stock/arrivals/{$id}", ['lines' => [['product_id' => $robe, 'quantity' => 10], ['product_id' => $body, 'quantity' => 6]]])
+            ->assertOk()->assertJsonPath('data.announced_total', 16)->json());
+        $this->assertDatabaseHas('notifications', ['type' => StockArrivalNotice::class]);
+
+        // Produit d'un autre marchand, date passée : refusés
+        $foreign = Product::create(['merchant_id' => Merchant::factory()->create(['company_id' => $this->company->id])->id, 'name' => 'Ailleurs']);
+        $this->api('POST', 'stock/arrivals', ['expected_date' => today()->toDateString(), 'lines' => [['product_id' => $foreign->id, 'quantity' => 1]]])->assertStatus(422);
+        $this->api('POST', 'stock/arrivals', ['expected_date' => today()->subDay()->toDateString(), 'lines' => [['product_id' => $robe, 'quantity' => 1]]])->assertJsonValidationErrors('expected_date');
+
+        // L'agent compte : une robe de moins, l'écart doit être expliqué
+        $arrival = StockArrival::with('lines')->findOrFail($id);
+        $counts = ['lines' => [['id' => $arrival->lines[0]->id, 'received' => 9], ['id' => $arrival->lines[1]->id, 'received' => 6]]];
+        Sanctum::actingAs($this->userWithRole(Role::HubAgent));
+        $this->getJson('/api/v1/stock/arrivals')->assertOk()->assertJsonPath('data.0.reference', $arrival->reference())->assertJsonPath('counts.announced', 1);
+        $this->postJson("/api/v1/stock/arrivals/{$id}/receive", $counts)->assertStatus(422);
+        $this->postJson("/api/v1/stock/arrivals/{$id}/receive", $counts + ['difference_note' => '1 robe tachée, rendue à la boutique'])->assertOk()
+            ->assertJsonPath('data.status', 'received')->assertJsonPath('data.received_total', 15);
+        $this->postJson("/api/v1/stock/arrivals/{$id}/receive", $counts)->assertStatus(422);
+        $this->app['auth']->forgetGuards();
+
+        // Le stock de l'entrepôt a les quantités comptées ; la boutique reçoit l'arrivage compté
+        $onHand = collect($this->api('GET', 'products')->json('data'))->map(fn ($p) => $p['levels'][0]['on_hand'] ?? 0)->sort()->values()->all();
+        $this->assertSame([6, 9], $onHand);
+        $hook = collect($hooks())->firstWhere('event', 'stock.arrival_received');
+        $this->assertContract('stock-arrival-webhook', $hook);
+        $this->assertSame([9, '1 robe tachée, rendue à la boutique'], [$hook['data']['arrival']['lines'][0]['received'], $hook['data']['arrival']['difference_note']]);
+        $this->assertContract('stock-arrival-list', $this->api('GET', 'stock/arrivals')->assertOk()->assertJsonCount(1, 'data')->json());
+        $this->api('POST', "stock/arrivals/{$id}/cancel")->assertStatus(422);
+
+        // Un arrivage annoncé s'annule ; en retard, les agents sont prévenus une seule fois
+        $other = $this->api('POST', 'stock/arrivals', ['expected_date' => today()->toDateString(), 'lines' => [['product_id' => $body, 'quantity' => 2]]])->json('data.id');
+        $this->assertContract('stock-arrival-response', $this->api('POST', "stock/arrivals/{$other}/cancel")->assertOk()->assertJsonPath('data.status', 'cancelled')->json());
+        $late = $this->api('POST', 'stock/arrivals', ['expected_date' => today()->toDateString(), 'lines' => [['product_id' => $body, 'quantity' => 2]]])->json('data.id');
+        $this->travel(2)->days();
+        $this->assertSame([1, 0], [app(StockArrivals::class)->notifyLate(), app(StockArrivals::class)->notifyLate()]);
+        $this->api('GET', 'stock/arrivals?status=announced')->assertJsonPath('data.0.id', $late)->assertJsonPath('data.0.is_late', true);
+    }
+
     public function test_reports_follow_the_contract(): void
     {
         // Rien encore : les taux sont nuls, le contrat tient
@@ -383,7 +439,7 @@ class PublicContractTest extends TestCase
 
         foreach (Contract::REQUESTS as $route => $name) {
             [$verb, $path] = explode(' ', $route);
-            $uri = ltrim(str_replace(['{tracking_code}', '{method}', '{product}', '{reference}'], [$order->tracking_code, $method->id, $product->id, 'R-0000'], $path), '/');
+            $uri = ltrim(str_replace(['{tracking_code}', '{method}', '{product}', '{reference}', '{arrival}'], [$order->tracking_code, $method->id, $product->id, 'R-0000', '999999'], $path), '/');
             $rules = [];
             $this->api($verb, $uri, [], ['Idempotency-Key' => 'schema-'.md5($route)]);
             if ($name === null) {

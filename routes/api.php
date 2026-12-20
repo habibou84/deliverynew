@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\PublicV1\PublicApiController;
 use App\Http\Controllers\Api\PublicV1\PublicMoneyController;
 use App\Http\Controllers\Api\PublicV1\PublicReturnHandoverController;
 use App\Http\Controllers\Api\PublicV1\PublicSettingsController;
+use App\Http\Controllers\Api\PublicV1\PublicStockArrivalController;
 use App\Http\Controllers\Api\PublicV1\PublicStockController;
 use App\Http\Controllers\Api\PublicV1\SharedLabelController;
 use App\Http\Controllers\Api\V1\AccountDeletionController;
@@ -119,6 +120,7 @@ use App\Http\Controllers\Api\V1\SetupGuideController;
 use App\Http\Controllers\Api\V1\ShopController;
 use App\Http\Controllers\Api\V1\SignupController;
 use App\Http\Controllers\Api\V1\StatisticsController;
+use App\Http\Controllers\Api\V1\StockArrivalController;
 use App\Http\Controllers\Api\V1\StockMovementController;
 use App\Http\Controllers\Api\V1\StorageContractController;
 use App\Http\Controllers\Api\V1\SubscriptionController;
@@ -207,6 +209,13 @@ Route::prefix('public/v1')->name('public.')->middleware(['api.key', 'throttle:pu
         Route::post('products', 'store')->middleware('api.scope:'.ApiScope::StockWrite->value)->name('products.store');
         Route::patch('products/{product}', 'update')->middleware('api.scope:'.ApiScope::StockWrite->value)->whereNumber('product')->name('products.update');
         Route::get('stock/movements', 'movements')->middleware('api.scope:'.ApiScope::StockRead->value)->name('stock.movements');
+    });
+    // Contrat 1.27 : arrivages annoncés par le marchand, comptés par l'entreprise à la réception
+    Route::controller(PublicStockArrivalController::class)->group(function () {
+        Route::get('stock/arrivals', 'index')->middleware('api.scope:'.ApiScope::StockRead->value)->name('stock.arrivals.index');
+        Route::post('stock/arrivals', 'store')->middleware('api.scope:'.ApiScope::StockWrite->value)->name('stock.arrivals.store');
+        Route::patch('stock/arrivals/{arrival}', 'update')->middleware('api.scope:'.ApiScope::StockWrite->value)->whereNumber('arrival')->name('stock.arrivals.update');
+        Route::post('stock/arrivals/{arrival}/cancel', 'cancel')->middleware('api.scope:'.ApiScope::StockWrite->value)->whereNumber('arrival')->name('stock.arrivals.cancel');
     });
     // Contrat 1.14 : remise des retours confirmée par le marchand (tout reçu, il en manque)
     Route::controller(PublicReturnHandoverController::class)->group(function () use ($read, $write) {
@@ -1003,6 +1012,8 @@ Route::prefix('v1')->name('v1.')->group(function () {
         });
         Route::middleware('feature:stock')->group(function () {
             Route::get('stock/movements', [StockMovementController::class, 'index'])->name('stock.movements.index');
+            Route::get('stock/arrivals', [StockArrivalController::class, 'index'])->name('stock.arrivals.index');
+            Route::post('stock/arrivals/{arrival}/receive', [StockArrivalController::class, 'receive'])->whereNumber('arrival')->name('stock.arrivals.receive');
             Route::post('stock/movements', [StockMovementController::class, 'store'])->name('stock.movements.store');
             Route::apiResource('storage-contracts', StorageContractController::class)->except('show');
         });

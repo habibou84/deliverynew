@@ -150,6 +150,37 @@
       </div>
     </template>
 
+    <!-- Arrivages annoncés par les marchands -->
+    <template v-if="tab === 'arrivals'">
+      <div class="flex gap-2 text-sm">
+        <button v-for="[value, label] in [['announced', 'À recevoir'], ['received', 'Reçus'], ['cancelled', 'Annulés']]" :key="value" type="button"
+                class="rounded-full border px-3 py-1" :class="arrivalsStatus === value ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 text-slate-700'"
+                @click="arrivalsStatus = value; loadArrivals()">{{ label }}</button>
+      </div>
+      <div v-if="!arrivals.length" class="card p-6 text-center text-slate-600">
+        {{ arrivalsStatus === 'announced' ? 'Aucun arrivage annoncé. Les marchands annoncent leurs dépôts depuis Jibiat Marchand.' : 'Rien ici pour le moment.' }}
+      </div>
+      <div class="grid md:grid-cols-2 gap-3">
+        <div v-for="a in arrivals" :key="a.id" class="card p-4 space-y-2 text-sm">
+          <div class="flex justify-between gap-2">
+            <span class="font-semibold">{{ a.merchant.business_name }} <span class="font-mono font-normal text-slate-500">· {{ a.reference }}</span></span>
+            <span v-if="arrivalDay(a)" class="shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold" :class="arrivalDay(a)[1]">{{ arrivalDay(a)[0] }}</span>
+          </div>
+          <p class="text-slate-600">{{ a.hub.name }} · {{ a.announced_total }} article(s) · dépôt par la boutique</p>
+          <p v-if="a.note" class="text-slate-600">« {{ a.note }} »</p>
+          <ul class="rounded bg-slate-50 p-2 space-y-0.5">
+            <li v-for="l in a.lines" :key="l.id">
+              <strong>{{ a.status === 'received' ? l.received : l.announced }} ×</strong> {{ l.product.name }}
+              <span v-if="a.status === 'received' && l.received !== l.announced" class="text-amber-700">(annoncé : {{ l.announced }})</span>
+            </li>
+          </ul>
+          <p v-if="a.status === 'received'" class="text-slate-600">Reçu le {{ dateTime(a.received_at) }}<template v-if="a.received_by"> par {{ a.received_by }}</template><template v-if="a.difference_note"> · écart : {{ a.difference_note }}</template></p>
+          <button v-if="a.status === 'announced'" class="btn-success w-full" @click="openReception(a)">📥 Réceptionner</button>
+        </div>
+      </div>
+      <p class="text-sm text-slate-600">Une entrée sans annonce se fait toujours par Produits › Entrée.</p>
+    </template>
+
     <!-- Entrepôts -->
     <template v-if="tab === 'hubs'">
       <div class="card overflow-x-auto">
@@ -226,6 +257,23 @@
     </Modal>
 
     <!-- Produit -->
+    <Modal :open="reception.open" :title="`Arrivage ${reception.arrival?.reference || ''} · ${reception.arrival?.merchant.business_name || ''}`" @close="reception.open = false">
+      <form v-if="reception.arrival" class="space-y-3" @submit.prevent="saveReception">
+        <p class="text-sm text-slate-600">Comptez chaque article. Le nombre annoncé est déjà inscrit : corrigez-le s'il en manque ou s'il y en a plus.</p>
+        <div v-for="l in reception.arrival.lines" :key="l.id" class="flex items-center gap-3">
+          <label class="flex-1 text-sm" :for="`rc-${l.id}`"><span class="block font-medium">{{ l.product.name }}</span><span class="text-slate-500">Annoncé : {{ l.announced }}</span></label>
+          <input :id="`rc-${l.id}`" v-model.number="reception.counts[l.id]" type="number" min="0" class="input w-24 text-right"
+                 :class="Number(reception.counts[l.id]) !== l.announced ? 'border-amber-500' : ''">
+        </div>
+        <div v-if="receptionDiffers">
+          <label class="label" for="rc-note">Écart * <span class="font-normal text-slate-500">(envoyé à la boutique)</span></label>
+          <input id="rc-note" v-model="reception.note" class="input" required maxlength="500" placeholder="Ex. : 1 robe tachée, rendue à la boutique">
+        </div>
+        <p v-if="reception.error" class="text-sm text-red-600">{{ reception.error }}</p>
+        <button class="btn-success w-full" :disabled="reception.saving">Valider la réception · {{ receptionTotal }} article(s)</button>
+      </form>
+    </Modal>
+
     <Modal :open="product.open" :title="product.id ? 'Modifier le produit' : 'Nouveau produit'" @close="product.open = false">
       <form class="space-y-3" @submit.prevent="saveProduct">
         <div v-if="!product.id">
@@ -358,10 +406,18 @@ const move = reactive({ open: false, product: null, action: 'receipt', hub_id: n
 const product = reactive({ open: false, id: null, form: {}, error: '' })
 const hub = reactive({ open: false, id: null, form: {}, error: '' })
 const contract = reactive({ open: false, id: null, charged: false, form: {}, error: '' })
+// Arrivages annoncés par les marchands (contrat 1.27) : à recevoir, puis reçus
+const arrivals = ref([])
+const arrivalsCount = ref(0)
+const arrivalsStatus = ref('announced')
+const reception = reactive({ open: false, arrival: null, counts: {}, note: '', error: '', saving: false })
+const receptionTotal = computed(() => Object.values(reception.counts).reduce((sum, n) => sum + (Number(n) || 0), 0))
+const receptionDiffers = computed(() => reception.arrival?.lines.some((l) => Number(reception.counts[l.id]) !== l.announced))
 
 const tabs = computed(() => [
   { value: 'products', label: 'Produits' },
   { value: 'prepare', label: 'À préparer', badge: toPrepare.value.length || null },
+  { value: 'arrivals', label: 'Arrivages', badge: arrivalsCount.value || null },
   { value: 'movements', label: 'Mouvements' },
   { value: 'hubs', label: 'Entrepôts' },
   ...(canContracts.value || auth.can('finance.view') ? [{ value: 'contracts', label: 'Contrats de stockage' }] : []),
@@ -423,6 +479,40 @@ async function loadToPrepare() {
   toPrepare.value = rows.sort((a, b) => (a.delivery.scheduled_date ?? '').localeCompare(b.delivery.scheduled_date ?? ''))
 }
 
+async function loadArrivals() {
+  const { data } = await http.get('/stock/arrivals', { params: { status: arrivalsStatus.value } })
+  arrivals.value = data.data
+  arrivalsCount.value = data.counts.announced
+}
+
+// Jour annoncé : en retard, aujourd'hui, demain ou la date
+function arrivalDay(a) {
+  if (a.status !== 'announced') return null
+  if (a.is_late) return ['En retard : ' + date(a.expected_date), 'bg-red-50 text-red-700 border-red-200']
+  if (a.expected_date === today()) return ['Aujourd\'hui', 'bg-amber-50 text-amber-800 border-amber-200']
+  return [date(a.expected_date), 'bg-blue-50 text-blue-700 border-blue-200']
+}
+
+function openReception(a) {
+  Object.assign(reception, { open: true, arrival: a, counts: Object.fromEntries(a.lines.map((l) => [l.id, l.announced])), note: '', error: '', saving: false })
+}
+
+async function saveReception() {
+  reception.saving = true
+  reception.error = ''
+  try {
+    const lines = reception.arrival.lines.map((l) => ({ id: l.id, received: Number(reception.counts[l.id]) || 0 }))
+    await http.post(`/stock/arrivals/${reception.arrival.id}/receive`, { lines, difference_note: reception.note || null })
+    toasts.success(`${reception.arrival.reference} reçu : ${receptionTotal.value} article(s) entrés en stock. La boutique est prévenue.`)
+    reception.open = false
+    loadArrivals()
+  } catch (e) {
+    reception.error = apiErrorMessage(e)
+  } finally {
+    reception.saving = false
+  }
+}
+
 async function loadContracts() {
   contracts.value = (await http.get('/storage-contracts')).data.data
 }
@@ -435,6 +525,7 @@ function loadTab() {
   if (tab.value === 'products') loadProducts()
   if (tab.value === 'movements') loadMovements()
   if (tab.value === 'prepare') loadToPrepare()
+  if (tab.value === 'arrivals') loadArrivals()
   if (tab.value === 'contracts') loadContracts()
   if (tab.value === 'hubs') loadHubs()
 }
@@ -568,5 +659,6 @@ onMounted(async () => {
   zones.value = z.data.data
   loadTab()
   if (tab.value !== 'prepare') loadToPrepare()
+  if (tab.value !== 'arrivals') loadArrivals().catch(() => {})
 })
 </script>
