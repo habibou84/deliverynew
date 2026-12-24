@@ -241,7 +241,7 @@
       quartier(lt, dur) {
         reset()
         const k = smooth(prog(lt, 0, dur))
-        camAt(new THREE.Vector3(0, 0, 0), lerp(78, 66, k) * zoomFmt, lerp(0.55, 0.3, k), 0.98)
+        camAt(new THREE.Vector3(0, 0, -2.5), lerp(50, 42, k) * zoomFmt, lerp(0.5, 0.3, k), 0.86)
         tag('Entrepôt', '#f27a1a', P.entrepot.clone().setY(7.5), smooth(prog(lt, 0.4, 0.8)))
         tag('Vendeur', '#2f9e5b', P.vendeur.clone().setY(5.5), smooth(prog(lt, 0.8, 1.2)))
         tag('Client', '#3b6fb6', P.client1.clone().setY(5), smooth(prog(lt, 1.2, 1.6)))
@@ -250,17 +250,19 @@
       trajets(lt, dur) {
         reset()
         const third = (dur - 0.6) / 3
-        camAt(new THREE.Vector3(2, 0, 0), lerp(70, 62, smooth(prog(lt, 0, dur))) * zoomFmt, lerp(0.15, 0.4, smooth(prog(lt, 0, dur))), 0.98)
         ride(0, 'ramassage', smooth(prog(lt, 0.2, 0.2 + third)), '1. Ramassage', '#f2a516')
         ride(0, 'livraison', smooth(prog(lt, 0.2 + third, 0.2 + 2 * third)), '2. Livraison', '#2fbf6b')
         ride(0, 'retour', smooth(prog(lt, 0.2 + 2 * third, 0.2 + 3 * third)), '3. Retour', '#e0483a')
+        // la caméra suit la moto, de près
+        const m0 = motos[0].visible ? motos[0].position : P.entrepot
+        camAt(m0.clone().add(new THREE.Vector3(0, 0, -3)), 32 * zoomFmt, lerp(0.15, 0.45, smooth(prog(lt, 0, dur))), 0.84)
         tag('Client absent', '#e0483a', P.client1.clone().setY(5.4), smooth(prog(lt, 0.2 + 2 * third - 0.3, 0.2 + 2 * third + 0.1)) * (1 - smooth(prog(lt, dur - 0.8, dur - 0.3))))
       },
       // Le vendeur dépose son stock une fois : les cartons volent de la boutique aux étagères
       depot(lt, dur) {
         reset()
         const k = smooth(prog(lt, 0, dur))
-        camAt(new THREE.Vector3(0, 1, 1), lerp(54, 46, k) * zoomFmt, lerp(0.45, 0.2, k), 0.9)
+        camAt(P.vendeur.clone().lerp(P.entrepot, smooth(prog(lt, 0.2, dur - 0.5))).setY(1), 30 * zoomFmt, lerp(0.45, 0.2, k), 0.84)
         const from = P.vendeur.clone().add(new THREE.Vector3(0, 1.2, 2.2))
         const n = slots.length
         const span = Math.max(0.8, dur - 1.6)
@@ -284,10 +286,10 @@
         reset()
         stockState(slots.length - 3)
         const k = smooth(prog(lt, 0, dur))
-        camAt(new THREE.Vector3(-2, 0, 0), lerp(72, 64, k) * zoomFmt, lerp(-0.3, 0.1, k), 0.98)
         ride(0, 'direct1', smooth(prog(lt, 0.3, dur - 0.6)), null)
         ride(1, 'direct2', smooth(prog(lt, 0.6, dur - 0.4)), null)
         ride(2, 'direct3', smooth(prog(lt, 0.9, dur - 1.0)), null)
+        camAt(P.entrepot.clone().lerp(motos[0].visible ? motos[0].position : P.entrepot, 0.65).add(new THREE.Vector3(0, 0, -2)), 36 * zoomFmt, lerp(-0.25, 0.1, k), 0.84)
         tag('Dès le matin', '#2fbf6b', P.entrepot.clone().setY(8), smooth(prog(lt, 0.3, 0.7)))
         ;[P.client1, P.client2, P.client3].forEach((p, i) => tag('Livré', '#2fbf6b', p.clone().setY(5), smooth(prog(lt, dur - 0.7 - [0.6, 0.4, 1.0][i] + 0.1, dur - 0.4 - [0.6, 0.4, 1.0][i] + 0.1))))
       },
@@ -298,7 +300,7 @@
         stockState(slots.length)
         const k = smooth(prog(lt, 0, dur))
         const target = P.entrepot.clone().add(new THREE.Vector3(0.5, 1.6, -1.5))
-        camAt(target, lerp(24, 18, k) * zoomFmt, lerp(0.35, 0.15, k), 0.38)
+        camAt(target, lerp(19, 15, k) * zoomFmt, lerp(0.35, 0.15, k), 0.38)
         const last = cartons[back]
         const u = smooth(prog(lt, 0.6, 1.8))
         last.visible = true
