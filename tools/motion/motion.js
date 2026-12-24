@@ -202,6 +202,12 @@
           const preload = el('img', null, s.root)
           preload.src = shot.src
           preload.style.display = 'none'
+        } else if (shot.type === 'scene3d') {
+          // Animation 3D (three.js) : un monde de three/<monde>.js, un « temps » (beat) par plan ; titre et étiquettes en HTML
+          s.holder = el('div', 'scene3d', s.root)
+          el('div', 'scene3d-shade', s.root)
+          if (shot.title) s.words = words(el('div', 'photo-title scene3d-title', s.root), shot.title, scene.brand)
+          s.tags = []
         } else if (shot.type === 'cover') {
           // Miniature : première image de la vidéo, tout affiché d'emblée (c'est elle que les réseaux montrent)
           s.frame = el('div', 'photo-frame', s.root)
@@ -382,6 +388,41 @@
         })
       }
 
+      // Mondes 3D : un seul moteur WebGL partagé, son canevas passe d'un plan à l'autre
+      const gl = { renderer: null, worlds: {} }
+      function render3d(s, lt) {
+        if (!gl.renderer) {
+          gl.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+          gl.renderer.setPixelRatio(1)
+          gl.renderer.setSize(W, H)
+          gl.renderer.shadowMap.enabled = true
+          gl.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+        }
+        const world = (gl.worlds[s.world] ??= window.WORLDS[s.world](THREE, fmt))
+        if (gl.renderer.domElement.parentNode !== s.holder) s.holder.appendChild(gl.renderer.domElement)
+        world.beats[s.beat](lt, s.dur, s.opts ?? {})
+        gl.renderer.render(world.scene, world.camera)
+        // Étiquettes : projetées depuis la 3D
+        world.labels.forEach((l, i) => {
+          const node = (s.tags[i] ??= el('div', 'tag3d', s.root))
+          const p = l.at.clone().project(world.camera)
+          node.textContent = l.text
+          node.style.background = l.color
+          node.style.left = `${(p.x + 1) / 2 * W}px`
+          node.style.top = `${(1 - p.y) / 2 * H}px`
+          node.style.opacity = clamp(l.k)
+          node.style.transform = `translate(-50%, -100%) scale(${0.6 + 0.4 * ease.back(clamp(l.k))})`
+        })
+        s.tags.slice(world.labels.length).forEach((node) => { node.style.opacity = 0 })
+        const kIn = ease.out(prog(lt, 0, 0.35))
+        const kOut = ease.inOut(prog(lt, s.dur - 0.25, s.dur))
+        s.root.style.opacity = s === shots.at(-1) ? kIn : kIn * (1 - kOut)
+        if (s.words) {
+          revealWords(s.words, lt - 0.15)
+          s.root.querySelector('.photo-title').style.opacity = 1 - kOut
+        }
+      }
+
       function render(t) {
         // Fond : halos qui dérivent
         halos.forEach((h, i) => {
@@ -418,6 +459,8 @@
               revealWords(s.words, lt - 0.15)
               s.root.querySelector('.photo-title').style.opacity = 1 - kOut
             }
+          } else if (s.type === 'scene3d') {
+            render3d(s, lt)
           } else if (s.type === 'cover') {
             s.root.style.opacity = 1
           } else if (s.type === 'end') {
