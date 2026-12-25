@@ -38,6 +38,7 @@ Jibiat · Facebook et TikTok ».
 | `marchands`, `marchands-court` | E-commerçants : mesurer ses pubs (Boost) et déposer son stock (voix off, photos) | 1 min 21 · 27 s |
 | `entreprises`, `entreprises-court` | Entreprises de livraison : trois constats, stocker au lieu de ramasser, puis Jibiat (voix off, photos) | 2 min 25 · 30 s |
 | `stockage-conseils`, `marchands-conseils`, `entreprises-conseils` | Les trois vidéos en simples conseils, sans publicité (photos seulement, mention discrète à la fin) | 57 s · 59 s · 1 min 27 |
+| `stockage-3d`, `marchands-3d`, `entreprises-3d` | Les versions « conseils » en animations 3D (ville miniature), mêmes voix | 57 s · 59 s · 1 min 27 |
 
 Trois formats par scène, dans `out/` (non versionné) :
 
@@ -146,6 +147,20 @@ discrète « Les conseils Jibiat Marchand » (« Les conseils Jibiat » pour les
 node tools/motion/render.cjs stockage-conseils v f w --audio=tools/motion/voix/conseils/voix-et-musique-stockage.mp3
 node tools/motion/render.cjs marchands-conseils v f w --audio=tools/motion/voix/conseils/voix-et-musique-marchands.mp3
 node tools/motion/render.cjs entreprises-conseils v f w --audio=tools/motion/voix/conseils/voix-et-musique-entreprises.mp3
+```
+
+### Animations 3D (`stockage-3d`, `marchands-3d`, `entreprises-3d`)
+
+Plan `scene3d` : un monde three.js (`three/<monde>.js`, three.js 0.149 dans `vendor/`, licence MIT) rendu dans
+Chromium, image par image. `three/ville.js` est une ville miniature (entrepôt en coupe, boutique, clients, routes,
+motos qui tracent leur trajet, cartons, pièces, balance, téléphone des pubs…) ; chaque plan choisit un temps
+(`beat: 'trajets'`, `'depot'`, `'matin'`…), fonction pure du temps local. Les étiquettes sont du HTML projeté
+depuis la 3D. Les scènes reprennent les voix et le minutage des versions « conseils ».
+
+```bash
+node tools/motion/render.cjs stockage-3d v f w --audio=tools/motion/voix/conseils/voix-et-musique-stockage.mp3
+node tools/motion/render.cjs marchands-3d v f w --audio=tools/motion/voix/conseils/voix-et-musique-marchands.mp3
+node tools/motion/render.cjs entreprises-3d v f w --audio=tools/motion/voix/conseils/voix-et-musique-entreprises.mp3
 ```
 
 Musique ou voix off : `node tools/motion/render.cjs <scène> v --audio=fichier.mp3` (le son est coupé à la fin

@@ -408,8 +408,9 @@
           const p = l.at.clone().project(world.camera)
           node.textContent = l.text
           node.style.background = l.color
-          node.style.left = `${(p.x + 1) / 2 * W}px`
-          node.style.top = `${(1 - p.y) / 2 * H}px`
+          const half = node.offsetWidth / 2 + 24
+          node.style.left = `${clamp((p.x + 1) / 2 * W, half, W - half)}px`
+          node.style.top = `${clamp((1 - p.y) / 2 * H, node.offsetHeight + 24, H - 24)}px`
           node.style.opacity = clamp(l.k)
           node.style.transform = `translate(-50%, -100%) scale(${0.6 + 0.4 * ease.back(clamp(l.k))})`
         })
