@@ -429,7 +429,7 @@
           r.scale.setScalar(0.6 + u * 2.4)
           r.material.opacity = 1 - u
         })
-        camAt(P.client1.clone().add(new THREE.Vector3(0, 1.5, -1)), lerp(22, 18, smooth(prog(lt, 0, dur))) * zoomFmt, 0.3, 0.6)
+        camAt(P.client1.clone().add(new THREE.Vector3(0, 1.5, -1)), lerp(30, 26, smooth(prog(lt, 0, dur))) * zoomFmt, Math.PI + 0.3, 0.82)
         tag('Appel… pas de réponse', '#e0483a', P.client1.clone().setY(8), smooth(prog(lt, 0.5, 0.9)))
       },
       // Le colis revient : un retour que personne ne paie
