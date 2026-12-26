@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;width:390px;height:844px;font-family:Inter,system-ui,sans-serif;background:#efeae2;display:flex;flex-direction:column;overflow:hidden}
+.top{background:#075e54;color:#fff;padding:44px 14px 12px;display:flex;align-items:center;gap:10px;flex:none}.av{width:40px;height:40px;border-radius:99px;background:#14532d;color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px}
+.top b{display:block;font-size:17px}.top span{font-size:13px;color:#cfe9e5}
+.chat{flex:1;padding:12px 10px;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;overflow:hidden;background-image:radial-gradient(#00000008 1px,transparent 1px);background-size:14px 14px}
+.m{max-width:82%;padding:7px 9px 5px;border-radius:10px;font-size:15px;line-height:1.35;box-shadow:0 1px 1px #0002}
+.me{align-self:flex-end;background:#d9fdd3}.them{align-self:flex-start;background:#fff}.m i{display:block;text-align:right;font-size:11px;color:#667781;font-style:normal;margin-top:2px}
+.m img{width:100%;border-radius:7px;display:block;margin-bottom:6px;aspect-ratio:1;object-fit:cover;max-height:190px}
+.bt{align-self:flex-start;width:82%;display:flex;flex-direction:column;gap:3px;margin-top:-4px}
+.bt div{background:#fff;border-radius:8px;text-align:center;color:#027eb5;font-weight:600;font-size:15px;padding:9px;box-shadow:0 1px 1px #0002}
+.bt div.on{background:#d1f4ff;box-shadow:0 0 0 3px #00a5f4}
+.day{align-self:center;background:#fff;border-radius:8px;padding:4px 10px;font-size:12px;color:#54656f}
+.ad{align-self:flex-end;max-width:82%;background:#d9fdd3;border-radius:10px;padding:6px;font-size:13px;color:#54656f;box-shadow:0 1px 1px #0002}
+.ad div{background:#c8ecc1;border-radius:7px;padding:6px 8px;border-left:4px solid #25d366}.ad b{color:#111;display:block}
+.bar{background:#f0f2f5;padding:10px;display:flex;gap:8px;flex:none}.bar div{flex:1;background:#fff;border-radius:99px;padding:10px 14px;color:#8696a0;font-size:15px}
+</style></head><body>
+<div class="top"><span style="font-size:22px">‹</span><div class="av">AM</div><div><b>Aminata Mode</b><span>Compte professionnel</span></div></div>
+<div class="chat" id="chat">
+<div class="day">AUJOURD'HUI</div>
+<div class="ad" data-step="1"><div><b>Aminata Mode · Sponsorisé</b>Ensemble pagne deux pièces</div></div>
+<div class="m me" data-step="1">Bonjour, je suis intéressé(e) par : Ensemble pagne deux pièces<i>19:42 ✓✓</i></div>
+<div class="m them" data-step="2"><img src="ensemble.jpg">Merci pour votre message 😍<br><b>Ensemble pagne deux pièces</b> : 18&nbsp;000&nbsp;F<br>Tailles disponibles : S, M, L<i>19:42</i></div>
+<div class="bt" data-step="2"><div data-tap="3">🛍️ Commander</div><div>🛵 Livraison</div><div>📞 Le vendeur</div></div>
+<div class="m them" data-step="4">Super choix 😍 <b>Ensemble pagne deux pièces</b><br>Quelle taille ?<i>19:42</i></div>
+<div class="bt" data-step="4"><div>S</div><div data-tap="5">M</div><div>L</div></div>
+<div class="m them" data-step="6">✅ <b>C'est noté !</b><br>Ensemble pagne deux pièces · M · 18&nbsp;000&nbsp;F<br>🛍️ 1 article dans votre commande<i>19:43</i></div>
+<div class="bt" data-step="6"><div>➕ Un autre modèle</div><div data-tap="7">✅ Terminer</div></div>
+<div class="m them" data-step="8">📍 <b>DERNIÈRE ÉTAPE : L'ADRESSE</b><br><br>👇 Touchez <b>« Choisir ma commune »</b> ci-dessous<i>19:43</i></div>
+<div class="m me" data-step="9">Cocody · Riviera 3<i>19:43 ✓✓</i></div>
+<div class="m them" data-step="10">🧾 <b>COMMANDE N° 1042</b><br>• Ensemble pagne deux pièces · M : 18&nbsp;000&nbsp;F<br>🛵 Livraison (Riviera 3) : 1&nbsp;500&nbsp;F<br>💰 <b>Total à payer : 19&nbsp;500&nbsp;F</b><br><i style="text-align:left;font-size:14px;color:#111">Paiement à la livraison</i><br>👇 <b>Touchez « Je confirme » pour valider</b><i>19:44</i></div>
+<div class="bt" data-step="10"><div data-tap="11">✅ Je confirme</div><div>Changer l'adresse</div><div>Ajouter un article</div></div>
+<div class="m them" data-step="12">🎉 <b>COMMANDE CONFIRMÉE !</b><br><br>Merci Grâce 🙏<br>🧾 N° 1042<br>💰 <b>19&nbsp;500&nbsp;F</b> à payer à la livraison<br>🛵 Riviera 3 : le livreur vous appelle avant de passer.<i>19:44</i></div>
+</div>
+<div class="bar"><div>Message</div></div>
+<script>
+const q=new URLSearchParams(location.search),n=+(q.get('n')||99),from=+(q.get('from')||0)
+document.querySelectorAll('[data-step]').forEach(e=>{const s=+e.dataset.step;if(s>n||s<from)e.remove()})
+document.querySelectorAll('[data-tap]').forEach(e=>{if(+e.dataset.tap===n)e.classList.add('on')})
+</script>
+</body></html>

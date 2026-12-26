@@ -39,6 +39,8 @@ Jibiat · Facebook et TikTok ».
 | `entreprises`, `entreprises-court` | Entreprises de livraison : trois constats, stocker au lieu de ramasser, puis Jibiat (voix off, photos) | 2 min 25 · 30 s |
 | `stockage-conseils`, `marchands-conseils`, `entreprises-conseils` | Les trois vidéos en simples conseils, sans publicité (photos seulement, mention discrète à la fin) | 57 s · 59 s · 1 min 27 |
 | `stockage-3d`, `marchands-3d`, `entreprises-3d` | Les versions « conseils » en animations 3D (ville miniature), mêmes voix | 57 s · 59 s · 1 min 27 |
+| `boost-whatsapp`, `boost-whatsapp-court` | E-commerçants : le Boost WhatsApp (la pub ouvre une discussion, la vente automatique prend la commande, « Mes boosts » compte), avec appel | 59 s · 24 s |
+| `boost-whatsapp-conseil` | Conseils sans publicité : répondre vite et complètement aux clients venus d'une pub | 59 s |
 
 Trois formats par scène, dans `out/` (non versionné) :
 
@@ -161,6 +163,23 @@ depuis la 3D. Les scènes reprennent les voix et le minutage des versions « con
 node tools/motion/render.cjs stockage-3d v f w --audio=tools/motion/voix/conseils/voix-et-musique-stockage.mp3
 node tools/motion/render.cjs marchands-3d v f w --audio=tools/motion/voix/conseils/voix-et-musique-marchands.mp3
 node tools/motion/render.cjs entreprises-3d v f w --audio=tools/motion/voix/conseils/voix-et-musique-entreprises.mp3
+```
+
+### Boost WhatsApp (`boost-whatsapp`, `boost-whatsapp-court`, `boost-whatsapp-conseil`)
+
+Une paire : la vidéo de fonction (écrans, appel « 1 mois de l'offre Pro offert ») et la vidéo de conseils (aucun
+écran d'application, mention discrète). Écrans : `php artisan demo:stockage` dans Jibiat Marchand (boutique Aminata
+Mode et sa pub « messages WhatsApp »), servie en local, puis `capture-boost-whatsapp.cjs` ; ce qui vient de Meta
+(comptes, page, public estimé, textes de l'IA) est joué dans le navigateur. La pub Facebook et le WhatsApp du client
+sont des maquettes (`props/boost-wa/`) qui reprennent les messages du bot (`ReplyBot`, `ModelsOnWhatsApp`,
+`LiveCheckout`). Voix off et musique dans `voix/boost-whatsapp/`. `focusLift` remonte les zones filmées de près
+au-dessus des sous-titres.
+
+```bash
+node tools/motion/capture-boost-whatsapp.cjs
+node tools/motion/render.cjs boost-whatsapp v f w --audio=tools/motion/voix/boost-whatsapp/voix-et-musique-fonction.mp3
+node tools/motion/render.cjs boost-whatsapp-court v f w --audio=tools/motion/voix/boost-whatsapp/voix-et-musique-courte.mp3
+node tools/motion/render.cjs boost-whatsapp-conseil v f w --audio=tools/motion/voix/boost-whatsapp/voix-et-musique-conseil.mp3
 ```
 
 Musique ou voix off : `node tools/motion/render.cjs <scène> v --audio=fichier.mp3` (le son est coupé à la fin

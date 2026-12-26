@@ -1,0 +1,26 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;width:390px;height:844px;font-family:Inter,system-ui,sans-serif;background:#f0f2f5;color:#050505}
+.top{background:#fff;padding:44px 14px 10px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ddd}
+.top b{color:#1877f2;font-size:28px;font-weight:800;letter-spacing:-1px}.ic{display:flex;gap:10px}.ic span{width:34px;height:34px;border-radius:99px;background:#e4e6eb;display:grid;place-items:center;font-size:16px}
+.post{background:#fff;margin-top:8px}.hd{display:flex;gap:10px;align-items:center;padding:12px 14px}
+.av{width:40px;height:40px;border-radius:99px;background:#14532d;color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px}
+.hd b{display:block;font-size:15px}.hd small{color:#65676b;font-size:13px}
+.txt{padding:0 14px 10px;font-size:15px;line-height:1.35}
+.img{width:390px;height:390px;object-fit:cover;display:block}
+.cta{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#f0f2f5}
+.cta div small{display:block;color:#65676b;font-size:12px}.cta div b{font-size:15px}
+.btn{background:#e4e6eb;border-radius:8px;padding:9px 12px;font-weight:700;font-size:14px;display:flex;gap:6px;align-items:center;white-space:nowrap}
+.btn.on{background:#25d366;color:#fff;box-shadow:0 0 0 4px #25d36655}
+.act{display:flex;justify-content:space-around;padding:10px;color:#65676b;font-size:14px;font-weight:600;border-top:1px solid #e4e6eb}
+.wa{width:18px;height:18px}
+</style></head><body>
+<div class="top"><b>facebook</b><div class="ic"><span>＋</span><span>🔍</span><span>💬</span></div></div>
+<div class="post">
+<div class="hd"><div class="av">AM</div><div><b>Aminata Mode</b><small>Sponsorisé · 🌍</small></div></div>
+<div class="txt">Tu cherches une tenue pour les fêtes ? 💃 L’ensemble pagne deux pièces à 18 000 F, livré chez toi à Abidjan. Écris-nous sur WhatsApp 👇</div>
+<img class="img" src="ensemble.jpg">
+<div class="cta"><div><small>WHATSAPP</small><b>Ensemble pagne deux pièces</b></div><div class="btn" id="btn"><svg class="wa" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Z"/></svg>Envoyer un message</div></div>
+<div class="act"><span>👍 J’aime</span><span>💬 Commenter</span><span>↗ Partager</span></div>
+</div>
+<script>if(new URLSearchParams(location.search).get('on'))document.getElementById('btn').classList.add('on')</script>
+</body></html>

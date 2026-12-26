@@ -283,7 +283,9 @@
         const focus = s.focus ?? [SCREEN_W / 2, SCREEN_H / 2]
         const ox = s.pad + focus[0] * s.unit
         const oy = s.pad + focus[1] * s.unit
-        const [txT, tyT] = focusTarget(fmt)
+        const [txT, tyBase] = focusTarget(fmt)
+        // Scène dont les zones filmées de près descendent sous les sous-titres : placées plus haut (focusLift par format)
+        const tyT = tyBase - (scene.focusLift?.[fmt] ?? 0)
         const tx = (txT - (s.rect.left + ox)) * kz * (zoom[1] > 1 ? 1 : 0)
         const ty = (tyT - (s.rect.top + oy)) * kz * (zoom[1] > 1 ? 1 : 0)
         const enter = (1 - kIn) * 260
